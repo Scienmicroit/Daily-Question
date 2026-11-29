@@ -1,6 +1,5 @@
 export const T = {
   title: '考研每日一题',
-  subtitle: '每天每科一道题，答案独立校验后才会发布',
   tabs: { today: '今日题目', review: '今日复习', all: '全部', favorite: '收藏', wrong: '错题本' },
   tabEmpty: {
     review: '这个科目今天没有到期的错题。答错的题会安排在之后复习。',

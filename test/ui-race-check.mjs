@@ -312,6 +312,32 @@ assert.equal(f.state.get(4),'favorite');assert.equal(f.state.get(8).kind,'favori
   assert.equal(settings.props('SettingsModal').locked, false)
 }
 
+{
+  const calls = []
+  const boot = { settings: { subjects: [], targetYear: 2028 }, subjects: [], yearOptions: [2028, 2029],
+    countdown: { year: 2028, status: 'estimated' } }
+  const ui = fixture((op, args) => {
+    calls.push([op, args])
+    if (op === 'saveSettings') {
+      boot.settings.targetYear = args.targetYear
+      boot.countdown.year = args.targetYear
+    }
+    return { ok: true, countdown: boot.countdown }
+  }, false, boot)
+  assert.equal(ui.props('CountdownLines').countdown.year, 2028)
+  assert.throws(() => ui.node('ExamDateSettings'), /缺少ExamDateSettings/, '练习页不显示日期控件')
+  ui.props('SubjectNav').onSettings()
+  ui.props('SettingsModal').onPick('exam-date')
+  assert.equal(ui.props('Modal').title, '考研日期')
+  await ui.props('ExamDateSettings').onYearChange(2029)
+  assert.equal(ui.props('CountdownLines').countdown.year, 2029)
+  await ui.props('ExamDateSettings').onRefresh()
+  assert.deepEqual(calls, [
+    ['saveSettings', { targetYear: 2029 }],
+    ['refreshExamDate', { year: 2029 }],
+  ])
+}
+
 const first=deferred(),second=deferred()
 f=fixture((_op,args)=>args.qid==='A'?first.promise:second.promise)
 f.state.set(4,'all');f.state.set(5,'list')
@@ -395,6 +421,23 @@ assert.deepEqual(f.state.get(14),{kind:'subjects',edit:2},'保存科目修改后
 assert.equal(f.props('NotificationBanner').message,'科目设置已保存')
 assert.equal(f.state.get(3),'math2')
 assert.deepEqual(switchCalls.map(([op,args])=>[op,args.activeSubject||args.subjectId]),[['saveSettings','math2'],['ensureDaily','math2']])
+
+{
+  const emptyBoot = { settings: { subjects: [], activeSubject: null }, subjects: [] }
+  const ui = fixture((op, args) => {
+    if (op === 'saveSettings') return { settings: { subjects: args.subjects, activeSubject: args.activeSubject } }
+    if (op === 'ensureDaily') return { status: 'pending-start' }
+  }, false, emptyBoot)
+  const hasToolbar = () => ui.node('main').children.some((node) => node?.props?.className === 'kd-main-toolbar')
+  ui.effect('initialize')
+  await tick()
+  assert.equal(hasToolbar(), false, '未启用科目时隐藏整个练习菜单栏')
+  ui.props('SubjectNav').onSettings()
+  await ui.props('SubjectsModal').onDone({ subjects: ['math1'], customSubjects: [] })
+  assert.equal(hasToolbar(), true, '启用科目后恢复练习菜单栏')
+  await ui.props('SubjectsModal').onDone({ subjects: [], customSubjects: [] })
+  assert.equal(hasToolbar(), false, '停用最后一个科目后立即隐藏练习菜单栏')
+}
 
 const settingsNav = fixture(() => { throw new Error('放弃草稿不应提交设置') })
 settingsNav.state.set(14,{kind:'subjects'})

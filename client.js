@@ -31,7 +31,6 @@ var DailyQuestionClient = (() => {
   // ui/common.js
   var T = {
     title: "考研每日一题",
-    subtitle: "每天每科一道题，答案独立校验后才会发布",
     tabs: { today: "今日题目", review: "今日复习", all: "全部", favorite: "收藏", wrong: "错题本" },
     tabEmpty: {
       review: "这个科目今天没有到期的错题。答错的题会安排在之后复习。",
@@ -184,7 +183,7 @@ var DailyQuestionClient = (() => {
 .kd-stats-scroll { flex:1; min-height:0; overflow:auto; }
 .kd-stats-content, .kd-settings-layout { display:grid; gap:16px; width:100%; max-width:1200px;
   margin:0 auto; padding:24px clamp(14px,4vw,42px) 40px; }
-.kd-stats-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr)); gap:12px; }
+.kd-stats-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr)); gap:12px; }
 .kd-stats-card { min-width:0; padding:18px; border:1px solid var(--kd-border-l1); border-radius:14px; background:var(--kd-surface); }
 .kd-stats-card h2 { margin:0; font-size:15px; }
 .kd-stats-metric h2 { color:var(--kd-label-secondary); font-size:13px; }
@@ -192,13 +191,19 @@ var DailyQuestionClient = (() => {
   font-size:clamp(23px,3vw,32px); line-height:1.25; font-variant-numeric:tabular-nums; }
 .kd-stats-metric p { margin:6px 0 0; }
 .kd-stats-section-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 18px; }
-.kd-stats-legend { display:flex; flex-wrap:wrap; gap:12px; color:var(--kd-label-secondary); font-size:12px; }
+.kd-stats-periods { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.kd-stats-periods .kd-tab { font-size:12px; padding:4px 8px; }
+.kd-stats-chart-body { position:relative; }
+.kd-stats-chart-empty { position:absolute; top:45%; inset-inline:0; margin:0; text-align:center; pointer-events:none; }
+.kd-stats-legend { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:12px; margin-top:8px;
+  color:var(--kd-label-secondary); font-size:12px; }
 .kd-stats-legend span { display:inline-flex; align-items:center; gap:5px; }
 .kd-stats-legend span::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--kd-series); }
 .kd-stats-legend .is-correct, .kd-stats-bar .is-correct { --kd-series:var(--kd-state-success-primary); }
 .kd-stats-legend .is-wrong, .kd-stats-bar .is-wrong { --kd-series:var(--kd-state-error-primary); }
 .kd-stats-legend .is-pending, .kd-stats-bar .is-pending { --kd-series:var(--kd-state-idle-primary); }
-.kd-stats-chart { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; list-style:none; margin:16px 0 0; padding:0; }
+.kd-stats-chart { display:grid; grid-template-columns:repeat(var(--kd-stats-columns),minmax(var(--kd-stats-column-min),1fr));
+  gap:4px; list-style:none; margin:16px 0 0; padding:0; overflow-x:auto; }
 .kd-stats-chart li { min-width:0; text-align:center; color:var(--kd-label-secondary); font-size:11px; }
 .kd-stats-bar-area { --kd-plot-height:134px; height:var(--kd-plot-height); display:flex; flex-direction:column; align-items:center;
   justify-content:flex-end; border-bottom:1px solid var(--kd-border-l1); }
@@ -266,22 +271,21 @@ var DailyQuestionClient = (() => {
 .kd-cd-days strong { font-size:36px; font-weight:700; }
 .kd-cd-secondary { font-size:12px; color:var(--kd-label-secondary); }
 .kd-cd-target { font-size:11px; font-weight:400; color:var(--kd-label-primary); color:light-dark(#000, var(--kd-label-primary)); }
-.kd-exam-strip { display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; padding:8px 0 0;
-  border:0; border-top:1px solid var(--kd-border-l1); background:transparent;
-  font-size:11.5px; color:var(--kd-label-secondary); }
-.kd-strip-item { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
-.kd-strip-warn { color:var(--kd-state-warn-primary); white-space:normal; text-align:left; }
 .kd-shell { flex:1 1 auto; min-height:0; display:flex; }
 .kd-nav { width:204px; flex:0 0 204px; background:var(--kd-surface); border-right:1px solid var(--kd-border-l1);
   padding:24px 14px; overflow:auto; display:flex; flex-direction:column; gap:18px; }
+.kd-nav.is-empty { padding-block-start:0; row-gap:0; }
+.kd-nav-empty { flex:1; display:grid; place-items:center; text-align:center; font-size:13px; color:var(--kd-label-secondary); }
 .kd-nav-group { display:flex; flex-direction:column; gap:4px; }
 .kd-preview-entry { display:flex; align-items:center; justify-content:center; gap:2px; white-space:nowrap; }
-.kd-preview-badge { display:inline-block; border-radius:4px; padding:0 4px; font-size:10px; line-height:1.6;
-  font-weight:500; color:var(--kd-label-secondary); background:var(--kd-bg-layer-2); }
+.kd-preview-entry > .kd-btn { padding-inline-end:4px; }
+.kd-nav .kd-preview-entry { display:grid; justify-content:stretch; }
+.kd-nav .kd-preview-entry > .kd-btn { grid-area:1 / 1; padding-inline-end:48px; }
+.kd-nav .kd-preview-entry > .kd-preview-notice { grid-area:1 / 1; justify-self:end; margin-inline-end:24px; }
+.kd-preview-badge { border:0; border-radius:4px; padding:0 4px; font-size:10px; line-height:1.6;
+  font-weight:500; color:var(--kd-label-secondary); background:var(--kd-bg-layer-2); cursor:help; }
+.kd-preview-badge:is(:hover,:focus-visible) { color:var(--kd-brand-primary); }
 .kd-preview-notice { display:flex; flex:none; align-items:center; }
-.kd-preview-info { display:grid; place-items:center; width:24px; height:26px; padding:0;
-  border:0; border-radius:6px; background:transparent; color:var(--kd-label-secondary); cursor:help; }
-.kd-preview-info:hover, .kd-preview-info:focus-visible { color:var(--kd-brand-primary); background:var(--kd-bg-layer-2); }
 .kd-preview-tooltip { position:fixed; inset:auto; margin:0; width:max-content; max-width:min(260px,calc(100vw - 16px));
   padding:8px 12px; border:1px solid var(--kd-border-l2); border-radius:8px; background:var(--kd-surface);
   color:var(--kd-label-primary); box-shadow:0 4px 16px #0002; font:inherit; font-size:12px; line-height:1.55; white-space:normal; }
@@ -309,6 +313,8 @@ var DailyQuestionClient = (() => {
 .kd-daily-schedule > .kd-btn { min-height:var(--kd-toolbar-control-height); border-radius:12px; }
 .kd-main-scroll { flex:1; min-height:0; overflow:auto; padding:0 28px 48px; scrollbar-gutter:stable; }
 .kd-main-inner { width:100%; margin:0; }
+.kd-main-scroll.is-no-subjects { display:flex; flex-direction:column; padding-block:16px; scrollbar-gutter:stable both-edges; }
+.kd-main-scroll.is-no-subjects > .kd-main-inner { margin-block:auto; }
 .kd-thread { position:relative; width:clamp(280px,calc((100% - 204px) * var(--kd-thread-ratio, .33)),55%); flex:0 0 auto; border-left:1px solid var(--kd-border-l1);
   display:flex; flex-direction:column; min-height:0; background:var(--kd-bg-layer-1); }
 .kd-thread-resize { position:absolute; left:-5px; top:0; bottom:0; width:10px; cursor:col-resize; touch-action:none; z-index:2; }
@@ -445,6 +451,7 @@ var DailyQuestionClient = (() => {
 .kd-btn-primary:hover:not(:disabled) { background:var(--kd-brand-primary); filter:brightness(1.07); }
 .kd-btn-ghost { border-color:transparent; background:transparent; color:var(--kd-label-secondary); }
 .kd-btn-ghost:hover:not(:disabled) { background:var(--kd-bg-layer-2); color:var(--kd-label-primary); }
+.kd-nav-actions .kd-btn { justify-content:flex-start; text-align:left; }
 .kd-btn-danger { color:var(--kd-state-error-primary); background:transparent;
   border-color:color-mix(in srgb, var(--kd-state-error-primary) 40%, transparent); }
 .kd-btn-danger:hover:not(:disabled) { background:color-mix(in srgb, var(--kd-state-error-primary) 10%, transparent); }
@@ -646,7 +653,7 @@ var DailyQuestionClient = (() => {
   box-shadow:inset 0 1px var(--kd-glass-edge), 0 22px 65px rgb(12 25 60 / 20%), 0 4px 14px rgb(12 25 60 / 7%); }
 .kd-presence.is-leaving .kd-overlay { animation:kd-fade-out .16s var(--kd-motion-in) both; pointer-events:none; }
 .kd-presence.is-leaving .kd-modal { animation:kd-modal-out .16s var(--kd-motion-in) both; }
-.kd-presence.is-leaving .kd-fullscreen { animation:kd-fade-out .16s var(--kd-motion-in) both; pointer-events:none; }
+.kd-presence.is-leaving .kd-fullscreen { animation:kd-fullscreen-out .16s ease-in both; pointer-events:none; }
 .kd-thread { animation:kd-drawer .22s var(--kd-motion-out); }
 .kd-presence.is-leaving .kd-thread { animation:kd-drawer-out .16s var(--kd-motion-in) both; pointer-events:none; }
 .kd-modal-head { padding:22px 24px; }
@@ -656,13 +663,19 @@ var DailyQuestionClient = (() => {
 .kd-settings-layout { flex:1; min-width:0; min-height:0; grid-template-columns:164px minmax(0,1fr); }
 .kd-settings-nav { display:flex; flex-direction:column; gap:4px; min-height:0; overflow:auto;
   padding:14px 10px; border:1px solid var(--kd-border-l1); border-radius:14px; background:var(--kd-surface); }
-.kd-settings-option { flex:none; display:flex; align-items:center; gap:9px; width:100%; min-height:38px;
+.kd-settings-option { flex:none; display:flex; align-items:center; justify-content:flex-start; gap:9px; width:100%; min-height:38px;
   border:0; border-radius:8px; padding:7px 10px; background:transparent; color:var(--kd-label-secondary);
   font:inherit; text-align:left; white-space:nowrap; cursor:pointer; }
 .kd-settings-option svg { flex:none; }
-.kd-settings-nav .kd-preview-entry > .kd-settings-option { flex:1; width:auto; min-width:0; padding-inline:5px; gap:4px; }
-.kd-settings-option:hover:not(:disabled) { background:var(--kd-bg-layer-2); color:var(--kd-label-primary); }
-.kd-settings-option[aria-current="page"] { background:color-mix(in srgb, var(--kd-brand-primary) 10%, var(--kd-surface));
+.kd-settings-nav .kd-preview-entry { position:relative; justify-content:flex-start; border-radius:8px; }
+.kd-settings-nav .kd-preview-entry > .kd-settings-option { width:auto; padding-inline-end:4px; background:transparent; }
+.kd-settings-nav .kd-preview-entry > .kd-settings-option::after { content:''; position:absolute; inset:0; }
+.kd-settings-nav .kd-preview-notice { position:relative; z-index:1; }
+.kd-settings-option:hover:not(:disabled),
+.kd-settings-nav .kd-preview-entry:has(> .kd-settings-option:hover:not(:disabled)) { background:var(--kd-bg-layer-2); color:var(--kd-label-primary); }
+.kd-settings-option[aria-current="page"],
+.kd-settings-nav .kd-preview-entry:has(> .kd-settings-option[aria-current="page"]) {
+  background:color-mix(in srgb, var(--kd-brand-primary) 10%, var(--kd-surface));
   color:var(--kd-brand-primary); font-weight:650; }
 .kd-settings-option:focus-visible { outline:2px solid var(--kd-brand-primary); outline-offset:-2px; }
 .kd-settings-option:disabled { opacity:.55; cursor:default; }
@@ -722,6 +735,17 @@ var DailyQuestionClient = (() => {
 .kd-manage-card { padding:12px 14px; border:1px solid var(--kd-border-l1); border-radius:10px; background:var(--kd-bg-base); }
 .kd-manage-card + .kd-manage-card { margin-top:8px; }
 .kd-manage-card.is-enabled { border-color:color-mix(in srgb,var(--kd-brand-primary) 28%,var(--kd-border-l1)); }
+.kd-exam-settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px; }
+.kd-exam-settings > .kd-exam-card { min-width:0; margin:0; padding:16px 18px; }
+.kd-exam-card h3, .kd-exam-year > span { margin:0; font-size:14px; font-weight:650; }
+.kd-exam-year { display:grid; justify-items:start; gap:8px; }
+.kd-exam-year .kd-select { min-height:36px; min-width:min(152px,100%); max-width:100%; }
+.kd-exam-card p { margin:8px 0 0; }
+.kd-exam-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; margin-top:8px;
+  font-size:16px; font-weight:650; color:var(--kd-label-primary); font-variant-numeric:tabular-nums; }
+.kd-exam-date time { white-space:nowrap; }
+.kd-exam-verification { grid-column:1 / -1; }
+.kd-exam-evidence { margin-top:10px; gap:4px 16px; overflow-wrap:anywhere; }
 .kd-manage-file { display:flex; align-items:center; flex-wrap:wrap; gap:10px 12px; }
 .kd-manage-file-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:9px;
   color:var(--kd-brand-primary); background:color-mix(in srgb,var(--kd-brand-primary) 9%,var(--kd-surface)); }
@@ -762,6 +786,7 @@ var DailyQuestionClient = (() => {
 @keyframes kd-fade { from { opacity:0; } to { opacity:1; } }
 @keyframes kd-fade-out { to { opacity:0; } }
 @keyframes kd-enter { from { opacity:0; transform:translateY(8px) scale(.99); } to { opacity:1; transform:none; } }
+@keyframes kd-fullscreen-out { from { opacity:1; transform:none; } to { opacity:0; transform:translateY(8px) scale(.99); } }
 @keyframes kd-content-in { from { opacity:.55; transform:translateY(4px); } to { opacity:1; transform:none; } }
 @keyframes kd-modal-out { to { opacity:0; transform:translateY(6px) scale(.99); } }
 @keyframes kd-drawer { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
@@ -793,16 +818,12 @@ var DailyQuestionClient = (() => {
   .kd-cd-primary { font-size:19px; }
   .kd-tabs, .kd-tab-strip { flex:1; }
   .kd-tab { flex:1 0 auto; justify-content:center; padding-inline:10px; }
-  .kd-strip-item { white-space:normal; }
   .kd-card { padding:16px 14px; }
   .kd-answer-panel-body { padding:14px; }
-  .kd-exam-strip { padding:8px 10px; }
   .kd-settings-layout { grid-template-columns:112px minmax(0,1fr); gap:8px; padding-block:12px; }
   .kd-settings-nav { padding:10px 5px; }
   .kd-settings-option { padding-inline:6px; gap:4px; font-size:12px; }
-  .kd-settings-nav .kd-preview-entry > .kd-settings-option { padding-inline:1px; gap:3px; }
-  .kd-settings-nav .kd-preview-entry > .kd-settings-option svg { display:none; }
-  .kd-settings-nav .kd-preview-info { width:19px; }
+  .kd-settings-nav .kd-preview-entry > .kd-settings-option { padding-inline-end:0; }
   .kd-settings-nav .kd-preview-badge { padding-inline:2px; }
   .kd-settings-section > .kd-modal-head,
   .kd-settings-section > .kd-modal-body, .kd-settings-section > .kd-modal-foot { padding:12px; }
@@ -10303,9 +10324,9 @@ ${lines[index]}`;
       subjects: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 17h6 M17 14v6",
       syllabus: "M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6",
       papers: "M5 5h11v13H5z M8 8h5 M8 11h5 M8 14h3 M19 8v13H8",
+      calendar: "M4 6h16v14H4z M8 4v4 M16 4v4 M4 10h16",
       backup: "M18 8a5.5 5.5 0 0 0-9.5-2L7 8 M7 4v4h4 M4 12h16v3H4z M6 15v6h12v-6 M10 18h4",
       settings: "M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M9 16v4",
-      warning: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7.5v5.5 M12 16h.01",
       info: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 11v5 M12 8h.01",
       stats: "M4 4v16h16 M8 16v-4m5 4V8m5 8V5",
       plus: "M12 5v14M5 12h14",
@@ -10479,13 +10500,6 @@ ${lines[index]}`;
       }
     }
     __name(hostOf, "hostOf");
-    function formatShort(iso) {
-      const date = new Date(iso);
-      if (Number.isNaN(date.getTime())) return String(iso || "");
-      const pad = /* @__PURE__ */ __name((value) => String(value).padStart(2, "0"), "pad");
-      return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-    }
-    __name(formatShort, "formatShort");
     function CountdownLines({ countdown }) {
       const { year, days, approx, lines = {} } = countdown || {};
       const showDays = Number.isInteger(days) && days >= 0;
@@ -10501,50 +10515,89 @@ ${lines[index]}`;
       );
     }
     __name(CountdownLines, "CountdownLines");
-    function ExamStrip({ boot, busy, onRefresh, onYearChange }) {
+    function ExamDateSettings({ boot, busy, changingYear, onRefresh, onYearChange }) {
       const cd = boot.countdown || {};
       const statusTone = cd.status === "official" ? "ok" : cd.status === "estimated" ? "warn" : "bad";
       const statusText = cd.status === "official" ? "官方公布" : cd.status === "estimated" ? "官方未公布 · 估算" : "尚未核实";
       const sourceUrl = cd.status === "official" ? cd.sourceUrl : "";
+      const endDate = boot.examInfo?.endDate;
+      const daySummary = cd.days > 0 ? `${cd.approx ? "约 " : ""}${cd.days} 天后开考` : cd.days === 0 ? cd.approx ? "预计今日开考" : "今日开考" : cd.expired ? "目标日期已过，请选择新的目标年份。" : cd.lines?.primary;
+      const verifiedAt = cd.status === "official" && cd.verifiedAt;
       return h2(
         "div",
-        { className: "kd-exam-strip" },
+        { className: "kd-exam-settings" },
         h2(
-          "label",
-          { className: "kd-strip-item" },
-          h2("select", {
-            className: "kd-select kd-select-sm",
-            value: boot.settings.targetYear,
-            "aria-label": T.year,
-            onChange: /* @__PURE__ */ __name((event) => onYearChange(Number(event.target.value)), "onChange")
-          }, (boot.yearOptions || []).map((year) => h2("option", { key: year, value: year }, `${year} 考研`)))
-        ),
-        h2("span", { className: "kd-strip-item" }, h2(Badge, { tone: statusTone }, statusText)),
-        sourceUrl ? h2(
-          "span",
-          { className: "kd-strip-item", title: cd.source || sourceUrl },
+          "div",
+          { className: "kd-exam-card kd-manage-card" },
           h2(
-            "a",
-            { className: "kd-link", href: sourceUrl, target: "_blank", rel: "noreferrer noopener" },
-            `来源 ${hostOf(sourceUrl) || "官方"}`
+            "label",
+            { className: "kd-exam-year" },
+            h2("span", null, "目标年份"),
+            h2("select", {
+              className: "kd-select",
+              value: boot.settings.targetYear,
+              disabled: busy || changingYear,
+              "aria-label": T.year,
+              onChange: /* @__PURE__ */ __name((event) => onYearChange(Number(event.target.value)), "onChange")
+            }, (boot.yearOptions || []).map((year) => h2("option", { key: year, value: year }, `${year} 考研`)))
+          ),
+          h2(
+            "p",
+            { className: "kd-meta", role: "status" },
+            changingYear ? "正在保存年份…" : "首页倒计时随目标年份更新。"
           )
-        ) : null,
-        cd.status === "official" && cd.verifiedAt ? h2(
-          "span",
-          { className: "kd-strip-item", title: formatDateTime(cd.verifiedAt) },
-          `核验成功 ${formatShort(cd.verifiedAt)}`
-        ) : null,
-        h2(Btn, {
-          small: true,
-          variant: "ghost",
-          disabled: busy,
-          title: "联网核验官方公布的考试日期",
-          onClick: onRefresh
-        }, busy ? h2("span", { className: "kd-spinner" }) : h2(Icon, { name: "refresh", size: 13 }), "核验"),
-        cd.expired ? h2("span", { className: "kd-strip-item kd-strip-warn" }, "目标日期已过，请重新选择考研年份") : cd.status === "unverified" ? h2("span", { className: "kd-strip-item kd-strip-warn", title: cd.note || "" }, "官方日期尚未核实") : null
+        ),
+        h2(
+          "section",
+          { className: "kd-exam-card kd-manage-card", "aria-label": "初试日期" },
+          h2("h3", null, "初试日期"),
+          h2(
+            "div",
+            { className: "kd-exam-date" },
+            cd.targetDate ? [
+              h2("time", { key: "start", dateTime: cd.targetDate }, formatDate(cd.targetDate)),
+              endDate && endDate !== cd.targetDate ? "至" : null,
+              endDate && endDate !== cd.targetDate ? h2("time", { key: "end", dateTime: endDate }, formatDate(endDate)) : null
+            ] : "待官方公布"
+          ),
+          cd.targetDate && daySummary ? h2("p", { className: "kd-meta" }, daySummary) : null
+        ),
+        h2(
+          "section",
+          { className: "kd-exam-card kd-exam-verification kd-manage-card", "aria-label": "官方核验" },
+          h2(
+            "div",
+            { className: "kd-row-between" },
+            h2("div", { className: "kd-row" }, h2("h3", null, "官方核验"), h2(Badge, { tone: statusTone }, statusText)),
+            h2(
+              Btn,
+              { variant: "primary", disabled: busy || changingYear, onClick: onRefresh },
+              busy ? h2("span", { className: "kd-spinner" }) : h2(Icon, { name: "refresh", size: 13 }),
+              busy ? "核验中…" : "核验日期"
+            )
+          ),
+          cd.status !== "official" && cd.note ? h2("p", { className: "kd-meta" }, cd.note) : null,
+          sourceUrl || verifiedAt ? h2(
+            "div",
+            { className: "kd-row kd-exam-evidence" },
+            sourceUrl ? h2("a", {
+              className: "kd-link",
+              href: sourceUrl,
+              target: "_blank",
+              rel: "noreferrer noopener",
+              title: cd.source || void 0
+            }, `官方公告（${hostOf(sourceUrl) || "查看来源"}）`) : null,
+            verifiedAt ? h2(
+              "span",
+              { className: "kd-meta" },
+              "上次核验 ",
+              h2("time", { dateTime: verifiedAt }, verifiedAt.length === 10 ? formatDate(verifiedAt) : formatDateTime(verifiedAt))
+            ) : null
+          ) : null
+        )
       );
     }
-    __name(ExamStrip, "ExamStrip");
+    __name(ExamDateSettings, "ExamDateSettings");
     function UpdateCheck({ currentVersion }) {
       const [state, setState] = useState({ busy: true, result: null, error: "" });
       const checking = useRef(false);
@@ -10622,7 +10675,7 @@ ${lines[index]}`;
         "span",
         { className: "kd-preview-notice" },
         h2("button", {
-          className: "kd-preview-info",
+          className: "kd-preview-badge",
           type: "button",
           "aria-label": label + "测试说明",
           "aria-describedby": id,
@@ -10635,7 +10688,7 @@ ${lines[index]}`;
           }, "onFocus"),
           onBlur: hide,
           onClick: show
-        }, h2(Icon, { name: "warning", size: 15 })),
+        }, "测试"),
         h2("span", { id, ref: tooltip, className: "kd-preview-tooltip", popover: "auto", role: "tooltip" }, message)
       );
     }
@@ -10648,8 +10701,7 @@ ${lines[index]}`;
           Btn,
           { variant: "ghost", small, onClick },
           h2(Icon, { name: "spark", size: small ? 13 : 15 }),
-          "记忆与建议",
-          h2("span", { className: "kd-preview-badge" }, "测试")
+          "记忆与建议"
         ),
         h2(PreviewNotice, { label: "记忆与建议", message: MEMORY_PREVIEW_NOTE })
       );
@@ -10661,6 +10713,7 @@ ${lines[index]}`;
         ["banks", T.manageBanks, "book"],
         ["syllabuses", T.manageSyllabuses, "syllabus"],
         ["past-papers", T.managePastPapers, "papers"],
+        ["exam-date", "考研日期", "calendar"],
         ["practice", "作答设置", "settings"],
         ["backup", "备份与恢复", "backup"],
         ["about", "关于", "info"]
@@ -10686,7 +10739,7 @@ ${lines[index]}`;
                 onClick: /* @__PURE__ */ __name(() => {
                   if (active !== id) onPick(id);
                 }, "onClick")
-              }, h2(Icon, { name: icon }), label, practice ? h2("span", { className: "kd-preview-badge" }, "测试") : null);
+              }, h2(Icon, { name: icon }), label);
               return practice ? h2(
                 "div",
                 { className: "kd-preview-entry", key: id },
@@ -10759,16 +10812,14 @@ ${lines[index]}`;
       }, "subjectButton");
       return h2(
         "div",
-        { className: "kd-nav" },
+        { className: enabled.length ? "kd-nav" : "kd-nav is-empty" },
+        enabled.length ? [
+          h2("div", { key: "subjects", className: "kd-nav-group" }, enabled.map(subjectButton)),
+          h2("div", { key: "spacer", className: "kd-nav-spacer" })
+        ] : h2("div", { className: "kd-nav-empty" }, T.noSubjects),
         h2(
           "div",
-          { className: "kd-nav-group" },
-          enabled.length ? enabled.map(subjectButton) : h2("div", { className: "kd-msg-meta", style: { padding: "4px 8px" } }, "还没有启用科目")
-        ),
-        h2("div", { className: "kd-nav-spacer" }),
-        h2(
-          "div",
-          { className: "kd-nav-group" },
+          { className: "kd-nav-group kd-nav-actions" },
           h2(MemoryEntry, { onClick: onMemory }),
           h2(Btn, { variant: "ghost", onClick: onStats }, h2(Icon, { name: "stats" }), "统计"),
           h2(Btn, { variant: "ghost", onClick: onSettings }, h2(Icon, { name: "settings" }), "设置")
@@ -12459,11 +12510,11 @@ ${lines[index]}`;
           alive = false;
         };
       }, []);
-      const chooseRestore = /* @__PURE__ */ __name((source) => {
+      const chooseBackupAction = /* @__PURE__ */ __name((source) => {
         setError("");
         setPending(source);
         onBusyChange?.(Boolean(source));
-      }, "chooseRestore");
+      }, "chooseBackupAction");
       const run = /* @__PURE__ */ __name(async (action) => {
         setBusy(true);
         onBusyChange?.(true);
@@ -12494,7 +12545,7 @@ ${lines[index]}`;
       const pick = /* @__PURE__ */ __name((event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
-        if (file) chooseRestore({ file, label: file.name });
+        if (file) chooseBackupAction({ file, label: file.name });
       }, "pick");
       const restore = /* @__PURE__ */ __name(() => run(async () => {
         let data;
@@ -12506,26 +12557,33 @@ ${lines[index]}`;
           }
         }
         const result = await rpc("restoreBackup", { data, kind: pending.kind, confirmed: true });
-        chooseRestore(null);
+        chooseBackupAction(null);
         onRestored(result.warning);
       }), "restore");
+      const deletePoint = /* @__PURE__ */ __name(() => run(async () => {
+        const { points: points2 } = await rpc("deleteRecoveryPoint", { kind: pending.kind, version: pending.version, confirmed: true });
+        setPoints(points2);
+        chooseBackupAction(null);
+        onNotify?.("恢复点已删除");
+      }), "deletePoint");
+      const deleting = pending?.action === "delete";
       const dialog = pending ? h2(ConfirmModal, {
-        title: "确认恢复学习数据",
-        confirmLabel: "确认恢复",
+        title: deleting ? "确认删除恢复点" : "确认恢复学习数据",
+        confirmLabel: deleting ? "确认删除" : "确认恢复",
         danger: true,
         busy,
         explicitClose: true,
         onClose: /* @__PURE__ */ __name(() => {
-          if (!busy) chooseRestore(null);
+          if (!busy) chooseBackupAction(null);
         }, "onClose"),
-        onConfirm: restore,
+        onConfirm: deleting ? deletePoint : restore,
         message: h2(
           "div",
           { className: "kd-backup-confirm" },
           h2("p", null, pending.file ? "备份文件" : "本机恢复点"),
           h2("strong", null, pending.label),
           pending.at ? h2("p", { className: "kd-meta" }, formatDateTime(pending.at)) : null,
-          h2("p", null, "恢复会替换当前全部学习数据。当前数据会先保存为恢复点。"),
+          h2("p", null, deleting ? "删除后将无法使用此恢复点，当前学习数据仍可正常使用。" : "恢复会替换当前全部学习数据。当前数据会先保存为恢复点。"),
           error ? h2("p", { role: "alert", className: "kd-error-text" }, error) : null
         )
       }) : null;
@@ -12549,9 +12607,9 @@ ${lines[index]}`;
             h2(
               "section",
               { className: "kd-backup-card" },
-              h2("h3", null, "导出备份"),
+              h2("h3", null, "导出备份文件"),
               h2("p", { className: "kd-meta" }, "将科目设置、题库和学习记录保存为 JSON 文件。"),
-              h2(Btn, { variant: "primary", onClick: download, disabled: busy }, "下载备份")
+              h2(Btn, { variant: "primary", onClick: download, disabled: busy }, "下载备份文件")
             ),
             h2(
               "section",
@@ -12579,7 +12637,17 @@ ${lines[index]}`;
                   h2("strong", null, labels2[point.kind]),
                   h2("div", { className: "kd-meta" }, formatDateTime(point.at))
                 ),
-                h2(Btn, { small: true, disabled: busy, onClick: /* @__PURE__ */ __name(() => chooseRestore({ ...point, label: labels2[point.kind] }), "onClick") }, "使用此恢复点")
+                h2(
+                  "div",
+                  { className: "kd-row" },
+                  h2(Btn, { small: true, disabled: busy, onClick: /* @__PURE__ */ __name(() => chooseBackupAction({ ...point, label: labels2[point.kind] }), "onClick") }, "使用此恢复点"),
+                  h2(Btn, {
+                    small: true,
+                    variant: "danger",
+                    disabled: busy,
+                    onClick: /* @__PURE__ */ __name(() => chooseBackupAction({ ...point, label: labels2[point.kind], action: "delete" }), "onClick")
+                  }, "删除恢复点")
+                )
               ))
             ) : h2("p", { className: "kd-meta kd-backup-empty" }, "暂无恢复点。")
           )
@@ -12714,7 +12782,7 @@ ${lines[index]}`;
       Presence,
       NotificationBanner,
       CountdownLines,
-      ExamStrip,
+      ExamDateSettings,
       UpdateCheck,
       SubjectNav,
       TabBar,
@@ -12739,6 +12807,7 @@ ${lines[index]}`;
   __name(createComponents, "createComponents");
 
   // ui/study-stats.js
+  var PERIODS = { week: "近七天", month: "近一个月", halfYear: "近半年", year: "近一年" };
   function accuracy({ correct, wrong }) {
     const graded = correct + wrong;
     return graded ? `${Math.round(correct / graded * 100)}%` : "—";
@@ -12746,45 +12815,73 @@ ${lines[index]}`;
   __name(accuracy, "accuracy");
   function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
     const { createElement: h2, useState, useEffect } = React;
-    function PracticeChart({ days }) {
-      const max = Math.max(1, ...days.map((day) => day.attempts));
+    function PracticeChart({ data }) {
+      const [period, setPeriod] = useState("week");
+      const days = period === "week" ? data.days : data.ranges[period];
+      const max = Math.max(0, ...days.map((day) => day.attempts));
+      const monthly = period === "halfYear" || period === "year";
+      const title = PERIODS[period] + "作答";
       return h2(
         "section",
-        { className: "kd-stats-card", "aria-label": "近七天作答" },
+        { className: "kd-stats-card", "aria-label": title },
         h2(
           "div",
           { className: "kd-stats-section-head" },
-          h2("h2", null, "近七天作答"),
+          h2("h2", null, title),
+          h2(
+            "div",
+            { className: "kd-stats-periods", role: "group", "aria-label": "作答统计时间范围" },
+            Object.entries(PERIODS).map(([id, label]) => h2("button", {
+              key: id,
+              type: "button",
+              className: "kd-tab" + (id === period ? " is-active" : ""),
+              "aria-pressed": id === period,
+              onClick: /* @__PURE__ */ __name(() => setPeriod(id), "onClick")
+            }, label))
+          )
+        ),
+        h2(
+          "div",
+          { className: "kd-stats-chart-body" },
           h2(
             "div",
             { className: "kd-stats-legend" },
             h2("span", { className: "is-correct" }, "正确"),
             h2("span", { className: "is-wrong" }, "错误"),
             h2("span", { className: "is-pending" }, "待判定")
-          )
-        ),
-        max === 1 && !days.some((day) => day.attempts) ? h2("p", { className: "kd-meta" }, "近七天暂无作答。") : null,
-        h2(
-          "ol",
-          { className: "kd-stats-chart" },
-          days.map((day) => {
-            const label = `${formatDate(day.date)}，作答 ${day.attempts} 次，正确 ${day.correct} 次，错误 ${day.wrong} 次，待判定 ${day.pending} 次`;
-            return h2(
-              "li",
-              { key: day.date, "aria-label": label, title: label },
-              h2(
-                "div",
-                { className: "kd-stats-bar-area", "aria-hidden": true },
-                h2("span", { className: "kd-stats-bar-value" }, day.attempts),
+          ),
+          max === 0 ? h2("p", { className: "kd-meta kd-stats-chart-empty" }, "所选范围内暂无作答。") : null,
+          h2(
+            "ol",
+            {
+              className: "kd-stats-chart",
+              tabIndex: 0,
+              style: { "--kd-stats-columns": days.length, "--kd-stats-column-min": monthly ? "49px" : "32px" }
+            },
+            days.map((day) => {
+              const periodLabel = monthly && day.endDate !== day.date ? `${formatDate(day.date)}至${formatDate(day.endDate)}` : formatDate(day.date);
+              const label = `${periodLabel}，作答 ${day.attempts} 次，正确 ${day.correct} 次，错误 ${day.wrong} 次，待判定 ${day.pending} 次`;
+              return h2(
+                "li",
+                { key: day.date, "aria-label": label, title: label },
                 h2(
                   "div",
-                  { className: "kd-stats-bar", style: { "--kd-bar-share": day.attempts / max } },
-                  ...["correct", "wrong", "pending"].filter((status) => day[status]).map((status) => h2("span", { key: status, className: `is-${status}`, style: { flex: day[status] } }))
+                  { className: "kd-stats-bar-area", "aria-hidden": true },
+                  h2("span", { className: "kd-stats-bar-value" }, day.attempts),
+                  h2(
+                    "div",
+                    { className: "kd-stats-bar", style: { "--kd-bar-share": day.attempts / (max || 1) } },
+                    ...["correct", "wrong", "pending"].filter((status) => day[status]).map((status) => h2("span", { key: status, className: `is-${status}`, style: { flex: day[status] } }))
+                  )
+                ),
+                h2(
+                  "span",
+                  { className: "kd-stats-day", "aria-hidden": true },
+                  (monthly ? day.date.slice(0, 7) : day.date.slice(5)).replace("-", "/")
                 )
-              ),
-              h2("span", { className: "kd-stats-day", "aria-hidden": true }, day.date.slice(5).replace("-", "/"))
-            );
-          })
+              );
+            })
+          )
         )
       );
     }
@@ -12843,10 +12940,11 @@ ${lines[index]}`;
       }, [onClose]);
       const totals = data?.totals;
       const metrics = totals ? [
-        ["累计作答", totals.attempts, `共练习 ${totals.attempted} 道不同题目`],
-        ["答题正确率", accuracy(totals), `正确 ${totals.correct} 次 · 已判定 ${totals.correct + totals.wrong} 次`],
-        ["连续练习", `${data.streak} 天`, "每天至少作答一次"],
-        ["待复习", `${totals.review} 道`, `错题本 ${totals.wrongBook} 道 · 收藏 ${totals.favorite} 道`]
+        ["累计作答次数", totals.attempts, `共练习 ${totals.attempted} 道不同题目`],
+        ["答题总正确率", accuracy(totals), `正确 ${totals.correct} 次 · 已判定 ${totals.correct + totals.wrong} 次`],
+        ["当前连续练习天数", data.streak, "每天至少作答一次"],
+        ["历史最高连续练习天数", data.longestStreak, "按全部历史作答计算"],
+        ["待复习题数", totals.review, `错题本 ${totals.wrongBook} 道 · 收藏 ${totals.favorite} 道`]
       ] : [];
       return fullscreen(
         h2,
@@ -12884,7 +12982,7 @@ ${lines[index]}`;
                   h2("p", { className: "kd-meta" }, hint)
                 ))
               ),
-              h2(PracticeChart, { key: "chart", days: data.days }),
+              h2(PracticeChart, { key: "chart", data }),
               h2(SubjectTable, { key: "subjects", subjects: data.subjects })
             ]
           )
@@ -13313,7 +13411,7 @@ ${lines[index]}`;
   __name(createStudyMemoryPage, "createStudyMemoryPage");
 
   // ui/page.js
-  var SETTINGS_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers", "practice", "backup", "about"]);
+  var SETTINGS_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers", "exam-date", "practice", "backup", "about"]);
   var MANAGEMENT_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers"]);
   var MAX_NOTIFICATIONS = 3;
   var LIST_ROW_SELECTOR = ".kd-list-row[data-question-id]";
@@ -13330,7 +13428,7 @@ ${lines[index]}`;
       Presence,
       NotificationBanner,
       CountdownLines,
-      ExamStrip,
+      ExamDateSettings,
       SubjectNav,
       TabBar,
       MobileBar,
@@ -14245,6 +14343,7 @@ ${lines[index]}`;
         }
       }, "selectAllQuestions");
       const narrow = useMediaQuery("(max-width: 1180px)");
+      const noSubjects = !boot?.settings?.subjects?.length;
       const mainContent = (() => {
         if (error) {
           return h2(EmptyState, {
@@ -14260,7 +14359,7 @@ ${lines[index]}`;
           });
         }
         if (loading) return h2("div", { className: "kd-loading" }, h2("span", { className: "kd-spinner" }), "正在读取学习数据…");
-        if (!boot?.settings?.subjects?.length) {
+        if (noSubjects) {
           return h2(EmptyState, {
             icon: "plus",
             title: T.noSubjects,
@@ -14572,6 +14671,18 @@ ${lines[index]}`;
               boot: panelBoot,
               onSaved: /* @__PURE__ */ __name((pastPapers) => setManagement({ section: "past-papers", data: { pastPapers } }), "onSaved")
             });
+          case "exam-date":
+            return boot && h2(
+              components.Modal,
+              { title: "考研日期", embedded: true },
+              h2(ExamDateSettings, {
+                boot,
+                busy: busy === "exam",
+                changingYear: busy === "year",
+                onRefresh: refreshExam,
+                onYearChange: changeYear
+              })
+            );
           case "backup":
             return h2(BackupModal, { ...embedded, onNotify: notify, onRestored: /* @__PURE__ */ __name((warning) => {
               if (warning) window.alert(warning);
@@ -14648,22 +14759,11 @@ ${lines[index]}`;
                   "div",
                   { style: { minWidth: 0 } },
                   h2("h1", { className: "kd-title" }, T.title),
-                  h2(
-                    "div",
-                    { className: "kd-sub", title: T.subtitle },
-                    boot?.today ? `今日日期：${formatDate(boot.today)}  ` : "",
-                    "每日一题，稳步向前"
-                  )
+                  boot?.today ? h2("div", { className: "kd-sub" }, formatDate(boot.today)) : null
                 )
               ),
               boot ? h2(CountdownLines, { countdown: boot.countdown }) : null
-            ),
-            boot ? h2(ExamStrip, {
-              boot,
-              busy: busy === "exam",
-              onRefresh: refreshExam,
-              onYearChange: changeYear
-            }) : null
+            )
           ),
           boot ? h2(MobileBar, {
             boot,
@@ -14687,16 +14787,16 @@ ${lines[index]}`;
             h2(
               "main",
               { className: "kd-main" },
-              h2(
+              boot?.settings.subjects.length ? h2(
                 "div",
                 { className: "kd-main-toolbar" },
-                boot ? h2(TabBar, {
+                h2(TabBar, {
                   kind,
                   counts,
                   onPick: pickTab,
                   todayDisabled: !boot.settings.subjects.includes(subjectId),
                   onBack: subjectVisible && kind !== "today" && !singleReview && view === "detail" ? backToList : void 0
-                }) : null,
+                }),
                 dailyPlan ? h2(
                   "div",
                   { className: "kd-daily-schedule", "aria-label": "全局出题计划" },
@@ -14713,10 +14813,10 @@ ${lines[index]}`;
                     dailyPlan.tomorrowSkipped ? "取消跳过明天" : "跳过明天"
                   )
                 ) : null
-              ),
+              ) : null,
               h2(
                 "div",
-                { className: "kd-main-scroll", ref: mainScroll },
+                { className: "kd-main-scroll" + (!error && !loading && noSubjects ? " is-no-subjects" : ""), ref: mainScroll },
                 h2(
                   "div",
                   { className: "kd-main-inner" },

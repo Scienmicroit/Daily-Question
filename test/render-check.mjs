@@ -364,18 +364,28 @@ function resolve(node) {
     check(name + '启用旧公式识别', recovered === 7)
   }
 }
-const examStrip = resolve(components.ExamStrip({ boot: { settings: { targetYear: 2028 }, yearOptions: [2028] } }))
+const examSettings = resolve(components.ExamDateSettings({ boot: { settings: { targetYear: 2028 }, yearOptions: [2028] } }))
 let yearSelect
-walk(examStrip, (node) => { if (node.type === 'select') yearSelect = node })
-check('年份选择器隐藏文字标签并保留无障碍名称',
-  !textOf(examStrip).includes('考研年份') && yearSelect?.props['aria-label'] === '考研年份')
+walk(examSettings, (node) => { if (node.type === 'select') yearSelect = node })
+check('考研日期显示目标年份和日期待公布状态',
+  textOf(examSettings).includes('目标年份') && textOf(examSettings).includes('待官方公布')
+  && yearSelect?.props['aria-label'] === '考研年份')
 const verifyUrl = 'https://www.moe.gov.cn/notice'
-const stripFor = (status) => resolve(components.ExamStrip({ boot: { settings: { targetYear: 2028 },
-  countdown: { status, sourceUrl: verifyUrl } } }))
+const examSettingsFor = (status) => resolve(components.ExamDateSettings({ boot: {
+  settings: { targetYear: 2028 }, examInfo: { endDate: '2027-12-19' },
+  countdown: { status, sourceUrl: verifyUrl, verifiedAt: '2027-11-01', approx: status === 'estimated',
+    targetDate: '2027-12-18', days: 20 },
+} }))
 let officialSource, estimatedSource
-walk(stripFor('official'), (node) => { if (node.type === 'a') officialSource = node.props.href })
-walk(stripFor('estimated'), (node) => { if (node.type === 'a') estimatedSource = node.props.href })
+const officialSettings = examSettingsFor('official')
+const estimatedSettings = examSettingsFor('estimated')
+walk(officialSettings, (node) => { if (node.type === 'a') officialSource = node.props.href })
+walk(estimatedSettings, (node) => { if (node.type === 'a') estimatedSource = node.props.href })
 check('只有官方日期展示公告链接', officialSource === verifyUrl && !estimatedSource)
+check('官方日期展示考试首末日及核验日期', textOf(officialSettings).includes('2027年12月18日至2027年12月19日')
+  && textOf(officialSettings).includes('上次核验 2027年11月1日'))
+check('估算日期预览标明约数', textOf(estimatedSettings).includes('官方未公布 · 估算')
+  && textOf(estimatedSettings).includes('约 20 天后开考'))
 
 for (const kind of ['all', 'favorite', 'wrong']) {
   const actions = []
@@ -712,7 +722,7 @@ check('全屏设置标题左侧提供返回按钮', settingsHeaderButtons.length
   && settingsNav.children[0].children[0].children[0] === settingsBack && closeRequested)
 const sectionButtons = []
 walk(settingsNav, (node) => { if (node.props.className === 'kd-settings-option') sectionButtons.push(node) })
-check('设置左侧按顺序列出管理功能和关于', sectionButtons.map(textOf).join() === '科目管理,题库管理,大纲管理,真题管理,作答设置测试,备份与恢复,关于')
+check('设置左侧按顺序列出管理功能和关于', sectionButtons.map(textOf).join() === '科目管理,题库管理,大纲管理,真题管理,考研日期,作答设置,备份与恢复,关于')
 for (const [entry, label, expected] of [
   [settingsNav, '作答设置', '原题字母'],
   [resolve(components.SubjectNav({ boot: archivedBoot })), '记忆与建议', '薄弱点'],
@@ -724,7 +734,7 @@ for (const [entry, label, expected] of [
     if (node.props.role === 'tooltip') tooltip = node
     if (node.props.className === 'kd-preview-badge') badge = node
   })
-  check(label + '显示测试标签和独立的说明入口', textOf(badge) === '测试'
+  check(label + '的测试标签直接触发说明', badge === trigger && textOf(badge) === '测试'
     && trigger?.props['aria-describedby'] === tooltip?.props.id
     && typeof trigger?.props.onMouseEnter === 'function'
     && textOf(tooltip).includes('仍在开发中') && textOf(tooltip).includes(expected))
@@ -1259,8 +1269,9 @@ check('关闭页面清理更新检查定时器与事件',cleared&&focusListener=
     return result
   }
   const button = (label) => nodes().find((node) => node.type === 'button' && textOf(node) === label)
-  rpcResult = [{ kind: 'before-delete', at: '2026-11-17T08:00:00Z' }]
-  check('备份页分别展示下载、文件恢复和本机恢复点', button('下载备份') && button('选择备份文件')
+  rpcResult = [{ kind: 'before-delete', at: '2026-11-17T08:00:00Z', version: 'test-version' }]
+  check('备份页分别展示下载、文件恢复和本机恢复点', button('下载备份文件') && button('选择备份文件')
+    && nodes().some((node) => node.type === 'h3' && textOf(node) === '导出备份文件')
     && nodes().some((node) => node.type === 'h3' && textOf(node) === '本机恢复点'))
   const unload = backupEffects[0]()
   await new Promise((resolve) => setImmediate(resolve))
@@ -1270,10 +1281,22 @@ check('关闭页面清理更新检查定时器与事件',cleared&&focusListener=
     && nodes().some((node) => node.type === 'strong' && textOf(node) === '删除科目前'))
   button('取消').props.onClick()
   check('取消确认不会发起恢复', requests.length === beforeRestore && !button('确认恢复'))
+  button('删除恢复点').props.onClick()
+  check('删除恢复点先显示确认', requests.length === beforeRestore && button('确认删除'))
+  button('取消').props.onClick()
+  check('取消删除保留恢复点', requests.length === beforeRestore && button('删除恢复点'))
+  button('删除恢复点').props.onClick()
+  rpcResult = { points: [] }
+  await button('确认删除').props.onClick()
+  const deletion = requests.at(-1)
+  check('确认后删除指定恢复点并刷新列表', deletion.op === 'deleteRecoveryPoint'
+    && deletion.args.kind === 'before-delete' && deletion.args.version === 'test-version'
+    && deletion.args.confirmed && !button('删除恢复点'))
+  const beforeFileRestore = requests.length
   nodes().find((node) => node.type === 'input' && node.props.type === 'file').props.onChange({
     target: { value: 'backup.json', files: [{ name: 'backup.json', text: async () => '{"schemaVersion":1}' }] },
   })
-  check('从文件恢复显示文件名并等待确认', requests.length === beforeRestore
+  check('从文件恢复显示文件名并等待确认', requests.length === beforeFileRestore
     && nodes().some((node) => node.type === 'strong' && textOf(node) === 'backup.json'))
   rpcResult = {}
   await button('确认恢复').props.onClick()

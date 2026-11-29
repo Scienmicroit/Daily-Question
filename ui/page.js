@@ -4,7 +4,7 @@ import { STUDY_FILE_ACCEPT, readBankFile } from './import-file.js'
 import { createStudyStatsPage } from './study-stats.js'
 import { createStudyMemoryPage } from './study-memory.js'
 
-const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'practice', 'backup', 'about'])
+const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'exam-date', 'practice', 'backup', 'about'])
 const MANAGEMENT_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers'])
 const MAX_NOTIFICATIONS = 3
 const LIST_ROW_SELECTOR = '.kd-list-row[data-question-id]'
@@ -16,7 +16,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
   const platform = navigator?.userAgentData?.platform || navigator?.platform || ''
   const codePlatform = /^win/i.test(platform) ? 'windows' : /^mac/i.test(platform) ? 'macos' : undefined
   const {
-    Icon, Btn, EmptyState, Presence, NotificationBanner, CountdownLines, ExamStrip, SubjectNav, TabBar, MobileBar, QuestionPane,
+    Icon, Btn, EmptyState, Presence, NotificationBanner, CountdownLines, ExamDateSettings, SubjectNav, TabBar, MobileBar, QuestionPane,
     ListPane, ThreadPane, SettingsModal, AboutPanel, SubjectsModal, BanksModal, SyllabusesModal, PastPapersModal, BackupModal,
     AttemptModal, RevisionModal, ConfirmModal, PluginLogo,
   } = components
@@ -872,6 +872,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
       finally{if(isCurrent())setBusy(current=>current==='selection'?'':current)}
     }
     const narrow = useMediaQuery('(max-width: 1180px)')
+    const noSubjects = !boot?.settings?.subjects?.length
 
     const mainContent = (() => {
       if (error) {
@@ -885,7 +886,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
         })
       }
       if (loading) return h('div', { className: 'kd-loading' }, h('span', { className: 'kd-spinner' }), '正在读取学习数据…')
-      if (!boot?.settings?.subjects?.length) {
+      if (noSubjects) {
         return h(EmptyState, {
           icon: 'plus',
           title: T.noSubjects,
@@ -1118,6 +1119,10 @@ export function createPage(React, { window, rpc, components, styleState }) {
         case 'past-papers':
           return panelBoot && h(PastPapersModal, { ...embedded, boot: panelBoot,
             onSaved: (pastPapers) => setManagement({ section: 'past-papers', data: { pastPapers } }) })
+        case 'exam-date':
+          return boot && h(components.Modal, { title: '考研日期', embedded: true },
+            h(ExamDateSettings, { boot, busy: busy === 'exam', changingYear: busy === 'year',
+              onRefresh: refreshExam, onYearChange: changeYear }))
         case 'backup':
           return h(BackupModal, { ...embedded, onNotify: notify, onRestored: (warning) => {
             if (warning) window.alert(warning)
@@ -1166,16 +1171,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
             h(PluginLogo, { size: 40, className: 'kd-brand' }),
             h('div', { style: { minWidth: 0 } },
               h('h1', { className: 'kd-title' }, T.title),
-              h('div', { className: 'kd-sub', title: T.subtitle },
-                boot?.today ? `今日日期：${formatDate(boot.today)}\u00a0\u00a0` : '',
-                '每日一题，稳步向前'))),
-          boot ? h(CountdownLines, { countdown: boot.countdown }) : null),
-        boot ? h(ExamStrip, {
-          boot,
-          busy: busy === 'exam',
-          onRefresh: refreshExam,
-          onYearChange: changeYear,
-        }) : null),
+              boot?.today ? h('div', { className: 'kd-sub' }, formatDate(boot.today)) : null)),
+          boot ? h(CountdownLines, { countdown: boot.countdown }) : null)),
       boot ? h(MobileBar, {
         boot,
         subjectId,
@@ -1194,21 +1191,21 @@ export function createPage(React, { window, rpc, components, styleState }) {
           onMemory: (event) => openStudyPage(event, 'memory'),
         }) : null,
         h('main', { className: 'kd-main' },
-          h('div', { className: 'kd-main-toolbar' },
-            boot ? h(TabBar, {
+          boot?.settings.subjects.length ? h('div', { className: 'kd-main-toolbar' },
+            h(TabBar, {
               kind,
               counts,
               onPick: pickTab,
               todayDisabled: !boot.settings.subjects.includes(subjectId),
               onBack: subjectVisible && kind !== 'today' && !singleReview && view === 'detail' ? backToList : undefined,
-            }) : null,
+            }),
             dailyPlan ? h('div', { className: 'kd-daily-schedule', 'aria-label': '全局出题计划' },
               dailyPlan.todaySkipped ? h(Btn, { disabled: scheduleBusy,
                 onClick: () => changeDailySkip(dailyPlan.today, false) }, '取消跳过今天') : null,
               h(Btn, { disabled: scheduleBusy,
                 onClick: () => changeDailySkip(dailyPlan.tomorrow, !dailyPlan.tomorrowSkipped) },
-              dailyPlan.tomorrowSkipped ? '取消跳过明天' : '跳过明天')) : null),
-          h('div', { className: 'kd-main-scroll', ref: mainScroll },
+              dailyPlan.tomorrowSkipped ? '取消跳过明天' : '跳过明天')) : null) : null,
+          h('div', { className: 'kd-main-scroll' + (!error && !loading && noSubjects ? ' is-no-subjects' : ''), ref: mainScroll },
             h('div', { className: 'kd-main-inner' },
               h('div', { className: 'kd-view', key: `${subjectId}|${kind}|${view}|${question?.id || ''}` }, mainContent)))),
         h(Presence, null, showThread

@@ -25,9 +25,9 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     subjects: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 17h6 M17 14v6',
     syllabus: 'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6',
     papers: 'M5 5h11v13H5z M8 8h5 M8 11h5 M8 14h3 M19 8v13H8',
+    calendar: 'M4 6h16v14H4z M8 4v4 M16 4v4 M4 10h16',
     backup: 'M18 8a5.5 5.5 0 0 0-9.5-2L7 8 M7 4v4h4 M4 12h16v3H4z M6 15v6h12v-6 M10 18h4',
     settings: 'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M9 16v4',
-    warning: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7.5v5.5 M12 16h.01',
     info: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 11v5 M12 8h.01',
     stats: 'M4 4v16h16 M8 16v-4m5 4V8m5 8V5',
     plus: 'M12 5v14M5 12h14',
@@ -155,13 +155,6 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     }
   }
 
-  function formatShort(iso) {
-    const date = new Date(iso)
-    if (Number.isNaN(date.getTime())) return String(iso || '')
-    const pad = (value) => String(value).padStart(2, '0')
-    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-  }
-
   /** 剩余不超过 30 天时省略按年、月拆分的时长。 */
   function CountdownLines({ countdown }) {
     const { year, days, approx, lines = {} } = countdown || {}
@@ -175,42 +168,52 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       h('div', { className: 'kd-cd-target' }, spaceDigits(lines.target)))
   }
 
-  /** 年份、日期口径与来源：一条紧凑的状态带，横跨整个头部。 */
-  function ExamStrip({ boot, busy, onRefresh, onYearChange }) {
+  function ExamDateSettings({ boot, busy, changingYear, onRefresh, onYearChange }) {
     const cd = boot.countdown || {}
     const statusTone = cd.status === 'official' ? 'ok' : cd.status === 'estimated' ? 'warn' : 'bad'
     const statusText = cd.status === 'official' ? '官方公布'
       : cd.status === 'estimated' ? '官方未公布 · 估算' : '尚未核实'
     const sourceUrl = cd.status === 'official' ? cd.sourceUrl : ''
-
-    return h('div', { className: 'kd-exam-strip' },
-      h('label', { className: 'kd-strip-item' },
-        h('select', {
-          className: 'kd-select kd-select-sm',
-          value: boot.settings.targetYear,
-          'aria-label': T.year,
-          onChange: (event) => onYearChange(Number(event.target.value)),
-        }, (boot.yearOptions || []).map((year) => h('option', { key: year, value: year }, `${year} 考研`)))),
-      h('span', { className: 'kd-strip-item' }, h(Badge, { tone: statusTone }, statusText)),
-      sourceUrl ? h('span', { className: 'kd-strip-item', title: cd.source || sourceUrl },
-        h('a', { className: 'kd-link', href: sourceUrl, target: '_blank', rel: 'noreferrer noopener' },
-          `来源 ${hostOf(sourceUrl) || '官方'}`)) : null,
-      cd.status === 'official' && cd.verifiedAt
-        ? h('span', { className: 'kd-strip-item', title: formatDateTime(cd.verifiedAt) },
-          `核验成功 ${formatShort(cd.verifiedAt)}`)
-        : null,
-      h(Btn, {
-        small: true,
-        variant: 'ghost',
-        disabled: busy,
-        title: '联网核验官方公布的考试日期',
-        onClick: onRefresh,
-      }, busy ? h('span', { className: 'kd-spinner' }) : h(Icon, { name: 'refresh', size: 13 }), '核验'),
-      cd.expired
-        ? h('span', { className: 'kd-strip-item kd-strip-warn' }, '目标日期已过，请重新选择考研年份')
-        : cd.status === 'unverified'
-          ? h('span', { className: 'kd-strip-item kd-strip-warn', title: cd.note || '' }, '官方日期尚未核实')
-          : null)
+    const endDate = boot.examInfo?.endDate
+    const daySummary = cd.days > 0 ? `${cd.approx ? '约 ' : ''}${cd.days} 天后开考`
+      : cd.days === 0 ? (cd.approx ? '预计今日开考' : '今日开考')
+        : cd.expired ? '目标日期已过，请选择新的目标年份。' : cd.lines?.primary
+    const verifiedAt = cd.status === 'official' && cd.verifiedAt
+    return h('div', { className: 'kd-exam-settings' },
+      h('div', { className: 'kd-exam-card kd-manage-card' },
+        h('label', { className: 'kd-exam-year' },
+          h('span', null, '目标年份'),
+          h('select', {
+            className: 'kd-select',
+            value: boot.settings.targetYear,
+            disabled: busy || changingYear,
+            'aria-label': T.year,
+            onChange: (event) => onYearChange(Number(event.target.value)),
+          }, (boot.yearOptions || []).map((year) => h('option', { key: year, value: year }, `${year} 考研`)))),
+        h('p', { className: 'kd-meta', role: 'status' },
+          changingYear ? '正在保存年份…' : '首页倒计时随目标年份更新。')),
+      h('section', { className: 'kd-exam-card kd-manage-card', 'aria-label': '初试日期' },
+        h('h3', null, '初试日期'),
+        h('div', { className: 'kd-exam-date' },
+          cd.targetDate ? [
+            h('time', { key: 'start', dateTime: cd.targetDate }, formatDate(cd.targetDate)),
+            endDate && endDate !== cd.targetDate ? '至' : null,
+            endDate && endDate !== cd.targetDate ? h('time', { key: 'end', dateTime: endDate }, formatDate(endDate)) : null,
+          ] : '待官方公布'),
+        cd.targetDate && daySummary ? h('p', { className: 'kd-meta' }, daySummary) : null),
+      h('section', { className: 'kd-exam-card kd-exam-verification kd-manage-card', 'aria-label': '官方核验' },
+        h('div', { className: 'kd-row-between' },
+          h('div', { className: 'kd-row' }, h('h3', null, '官方核验'), h(Badge, { tone: statusTone }, statusText)),
+          h(Btn, { variant: 'primary', disabled: busy || changingYear, onClick: onRefresh },
+            busy ? h('span', { className: 'kd-spinner' }) : h(Icon, { name: 'refresh', size: 13 }),
+            busy ? '核验中…' : '核验日期')),
+        cd.status !== 'official' && cd.note ? h('p', { className: 'kd-meta' }, cd.note) : null,
+        sourceUrl || verifiedAt ? h('div', { className: 'kd-row kd-exam-evidence' },
+          sourceUrl ? h('a', { className: 'kd-link', href: sourceUrl, target: '_blank', rel: 'noreferrer noopener',
+            title: cd.source || undefined }, `官方公告（${hostOf(sourceUrl) || '查看来源'}）`) : null,
+          verifiedAt ? h('span', { className: 'kd-meta' }, '上次核验 ',
+            h('time', { dateTime: verifiedAt }, verifiedAt.length === 10 ? formatDate(verifiedAt) : formatDateTime(verifiedAt))) : null)
+          : null))
   }
 
   /* ============================== 导航 ============================== */
@@ -267,22 +270,21 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const hide = () => tooltip.current?.hidePopover()
     return h('span', { className: 'kd-preview-notice' },
       h('button', {
-        className: 'kd-preview-info', type: 'button',
+        className: 'kd-preview-badge', type: 'button',
         'aria-label': label + '测试说明', 'aria-describedby': id,
         onMouseEnter: show,
         onMouseLeave: (event) => { if (!event.currentTarget.matches(':focus-visible')) hide() },
         onFocus: (event) => { if (event.currentTarget.matches(':focus-visible')) show(event) },
         onBlur: hide,
         onClick: show,
-      }, h(Icon, { name: 'warning', size: 15 })),
+      }, '测试'),
       h('span', { id, ref: tooltip, className: 'kd-preview-tooltip', popover: 'auto', role: 'tooltip' }, message))
   }
 
   function MemoryEntry({ onClick, small }) {
     return h('div', { className: 'kd-preview-entry' },
       h(Btn, { variant: 'ghost', small, onClick },
-        h(Icon, { name: 'spark', size: small ? 13 : 15 }), '记忆与建议',
-        h('span', { className: 'kd-preview-badge' }, '测试')),
+        h(Icon, { name: 'spark', size: small ? 13 : 15 }), '记忆与建议'),
       h(PreviewNotice, { label: '记忆与建议', message: MEMORY_PREVIEW_NOTE }))
   }
 
@@ -292,6 +294,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       ['banks', T.manageBanks, 'book'],
       ['syllabuses', T.manageSyllabuses, 'syllabus'],
       ['past-papers', T.managePastPapers, 'papers'],
+      ['exam-date', '考研日期', 'calendar'],
       ['practice', '作答设置', 'settings'],
       ['backup', '备份与恢复', 'backup'],
       ['about', '关于', 'info'],
@@ -308,7 +311,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
               'aria-current': active === id ? 'page' : undefined,
               disabled: locked || (!ready && !['backup', 'about'].includes(id)),
               onClick: () => { if (active !== id) onPick(id) },
-            }, h(Icon, { name: icon }), label, practice ? h('span', { className: 'kd-preview-badge' }, '测试') : null)
+            }, h(Icon, { name: icon }), label)
             return practice ? h('div', { className: 'kd-preview-entry', key: id },
               button, h(PreviewNotice, { label, message: PRACTICE_PREVIEW_NOTE })) : button
           })),
@@ -346,12 +349,12 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         h('span', { className: `kd-dot${done ? '' : ' kd-dot-idle'}` }),
         done ? '今日已出' : '待出题'))
     }
-    return h('div', { className: 'kd-nav' },
-      h('div', { className: 'kd-nav-group' },
-        enabled.length ? enabled.map(subjectButton)
-          : h('div', { className: 'kd-msg-meta', style: { padding: '4px 8px' } }, '还没有启用科目')),
-      h('div', { className: 'kd-nav-spacer' }),
-      h('div', { className: 'kd-nav-group' },
+    return h('div', { className: enabled.length ? 'kd-nav' : 'kd-nav is-empty' },
+      enabled.length
+        ? [h('div', { key: 'subjects', className: 'kd-nav-group' }, enabled.map(subjectButton)),
+          h('div', { key: 'spacer', className: 'kd-nav-spacer' })]
+        : h('div', { className: 'kd-nav-empty' }, T.noSubjects),
+      h('div', { className: 'kd-nav-group kd-nav-actions' },
         h(MemoryEntry, { onClick: onMemory }),
         h(Btn, { variant: 'ghost', onClick: onStats }, h(Icon, { name: 'stats' }), '统计'),
         h(Btn, { variant: 'ghost', onClick: onSettings }, h(Icon, { name: 'settings' }), '设置')))
@@ -1487,7 +1490,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       return () => { alive = false }
     }, [])
 
-    const chooseRestore = (source) => {
+    const chooseBackupAction = (source) => {
       setError('')
       setPending(source)
       onBusyChange?.(Boolean(source))
@@ -1517,7 +1520,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const pick = (event) => {
       const file = event.target.files?.[0]
       event.target.value = ''
-      if (file) chooseRestore({ file, label: file.name })
+      if (file) chooseBackupAction({ file, label: file.name })
     }
     const restore = () => run(async () => {
       let data
@@ -1526,18 +1529,27 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         catch { throw new Error('无法读取 JSON 备份，请检查文件') }
       }
       const result = await rpc('restoreBackup', { data, kind: pending.kind, confirmed: true })
-      chooseRestore(null)
+      chooseBackupAction(null)
       onRestored(result.warning)
     })
+    const deletePoint = () => run(async () => {
+      const { points } = await rpc('deleteRecoveryPoint', { kind: pending.kind, version: pending.version, confirmed: true })
+      setPoints(points)
+      chooseBackupAction(null)
+      onNotify?.('恢复点已删除')
+    })
+    const deleting = pending?.action === 'delete'
     const dialog = pending ? h(ConfirmModal, {
-      title: '确认恢复学习数据', confirmLabel: '确认恢复', danger: true, busy, explicitClose: true,
-      onClose: () => { if (!busy) chooseRestore(null) },
-      onConfirm: restore,
+      title: deleting ? '确认删除恢复点' : '确认恢复学习数据',
+      confirmLabel: deleting ? '确认删除' : '确认恢复', danger: true, busy, explicitClose: true,
+      onClose: () => { if (!busy) chooseBackupAction(null) },
+      onConfirm: deleting ? deletePoint : restore,
       message: h('div', { className: 'kd-backup-confirm' },
         h('p', null, pending.file ? '备份文件' : '本机恢复点'),
         h('strong', null, pending.label),
         pending.at ? h('p', { className: 'kd-meta' }, formatDateTime(pending.at)) : null,
-        h('p', null, '恢复会替换当前全部学习数据。当前数据会先保存为恢复点。'),
+        h('p', null, deleting ? '删除后将无法使用此恢复点，当前学习数据仍可正常使用。'
+          : '恢复会替换当前全部学习数据。当前数据会先保存为恢复点。'),
         error ? h('p', { role: 'alert', className: 'kd-error-text' }, error) : null),
     }) : null
     return h(Modal, {
@@ -1547,9 +1559,9 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     h('div', { className: 'kd-backup-layout' },
       h('div', { className: 'kd-backup-actions' },
         h('section', { className: 'kd-backup-card' },
-          h('h3', null, '导出备份'),
+          h('h3', null, '导出备份文件'),
           h('p', { className: 'kd-meta' }, '将科目设置、题库和学习记录保存为 JSON 文件。'),
-          h(Btn, { variant: 'primary', onClick: download, disabled: busy }, '下载备份')),
+          h(Btn, { variant: 'primary', onClick: download, disabled: busy }, '下载备份文件')),
         h('section', { className: 'kd-backup-card' },
           h('h3', null, '从备份文件恢复'),
           h('p', { className: 'kd-meta' }, '选择之前导出的 JSON 文件，确认后恢复学习数据。'),
@@ -1565,7 +1577,10 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
               h('div', null,
                 h('strong', null, labels[point.kind]),
                 h('div', { className: 'kd-meta' }, formatDateTime(point.at))),
-              h(Btn, { small: true, disabled: busy, onClick: () => chooseRestore({ ...point, label: labels[point.kind] }) }, '使用此恢复点'))))
+              h('div', { className: 'kd-row' },
+                h(Btn, { small: true, disabled: busy, onClick: () => chooseBackupAction({ ...point, label: labels[point.kind] }) }, '使用此恢复点'),
+                h(Btn, { small: true, variant: 'danger', disabled: busy,
+                  onClick: () => chooseBackupAction({ ...point, label: labels[point.kind], action: 'delete' }) }, '删除恢复点')))))
           : h('p', { className: 'kd-meta kd-backup-empty' }, '暂无恢复点。'))))
   }
 
@@ -1648,7 +1663,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   }
 
   return {
-    Modal, Icon, Btn, EmptyState, Presence, NotificationBanner, CountdownLines, ExamStrip, UpdateCheck, SubjectNav, TabBar, MobileBar, SettingsModal, AboutPanel,
+    Modal, Icon, Btn, EmptyState, Presence, NotificationBanner, CountdownLines, ExamDateSettings, UpdateCheck, SubjectNav, TabBar, MobileBar, SettingsModal, AboutPanel,
     QuestionPane, previewFadePosition, ListPane, ThreadPane, SubjectsModal, BanksModal, SyllabusesModal, PastPapersModal, BackupModal, AttemptModal, RevisionModal, ConfirmModal, PluginLogo,
   }
 }
