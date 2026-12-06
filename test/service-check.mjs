@@ -15,8 +15,9 @@ function check(name, condition, detail = '') {
   else { failures += 1; console.log(`FAIL ${name} :: ${detail}`) }
 }
 
+let recognitionCalls = 0
 const service = new DailyQuestionService({ get: () => undefined, logger: { info() {}, warn() {}, error() {} } },
-  { recognizeBank: recognizeFixtureBank })
+  { recognizeBank(...args) { recognitionCalls++; return recognizeFixtureBank(...args) } })
 
 const bankMarkdown = `# 题库
 
@@ -57,13 +58,18 @@ const outOfWindow = await service.saveSettings({ targetYear: 2001 }).then(() => 
 check('窗口外的年份被拒绝', outOfWindow.includes('考研年份只能选'), outOfWindow)
 
 await service.saveSettings({ subjectSource: { math1: 'bank' } })
-const imported = await service.importBank({ name: '数学一题库', kind: 'md', text: bankMarkdown, fileName: 'math.md' })
-check('导入识别题目', imported.items.length === 1, JSON.stringify(imported.stats))
+const bankFile = { name: '数学一题库', kind: 'md', text: bankMarkdown, fileName: 'math.md' }
+const modelImport = await service.importBank(bankFile)
+check('默认导入使用模型识别', modelImport.items.length === 1 && modelImport.mode === 'model' && recognitionCalls === 1, JSON.stringify(modelImport.stats))
+const imported = await service.importBank({ ...bankFile, mode: 'local' })
+check('规范 Markdown 本地解析题干、选项和参考答案',
+  imported.mode === 'local' && recognitionCalls === 1 && imported.items[0]?.answerKey === 'B' && imported.items[0].options.length === 4)
 const committed = await service.commitBank({ importId: imported.importId, name: '数学一题库', subjectId: 'math1' })
 check('题库入库', committed.bank.itemCount === 1, JSON.stringify(committed.bank))
 
 const daily1 = await service.ensureDaily('math1', { manual: true })
 check('题库出题成功', Boolean(daily1.question?.id), JSON.stringify(daily1).slice(0, 200))
+check('题库出题保存后可读取完成进度', (await service.dailyProgress('math1')).progress?.percent === 100)
 check('答案在提交前不下发', daily1.question.answer === null && daily1.question.answerState === 'locked')
 const qid1 = daily1.question.id
 const quickBoot = await service.bootstrap({ practiceOnly: true, includeToday: true })
@@ -303,12 +309,19 @@ check('缺少选择题答案时记为待判定，保留选项且不加入错题�
   &&ungraded.question.lastAttempt.choice==='A'&&!ungraded.question.wrongEver&&service.store.data.attempts.at(-1).judgedAt===null)
 check('无法自动判分的选择题可由用户判定', (await service.judge({qid:'no-answer-choice',verdict:'correct',attemptId:'ungraded-choice'})).question.lastAttempt.result==='correct')
 
-const malformedImport = await service.importBank({ kind: 'md', text: [
+const callsBeforeLocal = recognitionCalls
+const malformedImport = await service.importBank({ kind: 'md', mode: 'local', fileName: 'sample.md', text: [
   '## 第 1 题\n题型：单选\n这是缺少选项的题目。\nA. 只有一个选项\n答案：A',
   '## 第 2 题\n题型：解答题\n求导数\n答案：1',
   '## 第 3 题\n题型：解答题\n请解释连续函数的性质。',
   '## 第 4 题\n题型：解答题\n请证明闭区间的最值定理。',
 ].join('\n\n---\n\n') })
+const rejectedLocalInputs = await Promise.allSettled([
+  service.importBank({ kind: 'pdf', mode: 'local', fileName: 'scan.pdf', base64: 'JVBERg==' }),
+  service.importBank({ kind: 'md', mode: 'local', fileName: 'scan.txt', text: bankMarkdown }),
+])
+check('本地解析只接受 Markdown，全程不调用模型识别',
+  malformedImport.mode === 'local' && recognitionCalls === callsBeforeLocal && rejectedLocalInputs.every(({ status }) => status === 'rejected'))
 const pickedImports = await Promise.allSettled([1, 2].map(() =>
   service.commitBank({ importId: malformedImport.importId, excludedIndexes: [4] })))
 check('预览与入库共同拒绝短题干和残缺选项，允许缺答案的完整题干',

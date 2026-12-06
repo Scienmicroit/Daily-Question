@@ -119,6 +119,16 @@ try {
       assert.equal(judged.question.wrongEver, day < 10)
       assert.equal(judged.reviewRemovalId, day === 10 ? attemptId : null)
     }
+    await service.reveal({ qid: 'subjective', attemptId: 'late-judgment', mode: 'done' })
+    atDay(12)
+    const returned = await service.judge({ qid: 'subjective', attemptId: 'late-judgment', verdict: 'wrong' })
+    assert.equal(returned.question.wrongEver, true)
+    assert(!(await list('review', { idsOnly: true })).ids.includes('subjective'))
+    atDay(13)
+    const restarted = (await list('review')).items.find(({ id }) => id === 'subjective')
+    assert.equal(restarted.reviewDue, addDays(today, 13), '从再次判错日重新安排复习')
+    assert.equal((await service.data()).questions.subjective.reviewCorrectStreak, 0)
+    await assert.rejects(service.undoReviewRemoval({ qid: 'subjective', removalId: 'subjective-10' }), /无法撤销/)
   } finally { globalThis.Date = RealDate }
 } finally {
   service.dispose()

@@ -1,11 +1,9 @@
 import { T, formatDate, formatDateTime, formatClock, methodLabel, statusLabel, isChoiceType, newAttemptId } from './common.js'
 import { STUDY_FILE_ACCEPT, readStudyFile } from './import-file.js'
 import { typeLabel } from '../lib/paper-types.js'
-import { displayChoice, displayKey, optionReferences } from './option-labels.js'
 import { fullscreen } from './fullscreen.js'
 
 const MEMORY_PREVIEW_NOTE = '此功能仍在开发中。作答记录较少时，可能无法识别薄弱点。AI 给出的分析或知识点归并建议也可能不准确。'
-const PRACTICE_PREVIEW_NOTE = '此功能仍在开发中。开启随机选项后，解析中较少见的选项引用写法可能仍显示原题字母。'
 
 export function createComponents(React, { window, rpc, Markdown, useMathJaxStatus }) {
   const { createElement: h, useState, useEffect, useRef, useMemo, useCallback, useId } = React
@@ -46,7 +44,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     }, h('path', { d: path }))
   }
 
-  function Btn({ children, onClick, variant = 'default', disabled, title, small, type = 'button', ariaLabel }) {
+  function Btn({ children, onClick, variant = 'default', disabled, title, small, type = 'button', ariaLabel, ariaDescribedBy }) {
     return h('button', {
       type,
       className: `kd-btn kd-btn-${variant}${small ? ' kd-btn-sm' : ''}`,
@@ -54,6 +52,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       disabled,
       title,
       'aria-label': ariaLabel,
+      'aria-describedby': ariaDescribedBy,
     }, children)
   }
 
@@ -295,26 +294,20 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       ['syllabuses', T.manageSyllabuses, 'syllabus'],
       ['past-papers', T.managePastPapers, 'papers'],
       ['exam-date', '考研日期', 'calendar'],
-      ['practice', '作答设置', 'settings'],
       ['backup', '备份与恢复', 'backup'],
       ['about', '关于', 'info'],
     ]
     return fullscreen(h, Icon, { title: '设置', onClose, settings: true, locked, dialog },
       h('div', { className: 'kd-settings-layout', inert: dialog ? true : undefined },
         h('nav', { className: 'kd-settings-nav', 'aria-label': '设置选项' },
-          ...sections.map(([id, label, icon]) => {
-            const practice = id === 'practice'
-            const button = h('button', {
-              key: id,
-              type: 'button',
-              className: 'kd-settings-option',
-              'aria-current': active === id ? 'page' : undefined,
-              disabled: locked || (!ready && !['backup', 'about'].includes(id)),
-              onClick: () => { if (active !== id) onPick(id) },
-            }, h(Icon, { name: icon }), label)
-            return practice ? h('div', { className: 'kd-preview-entry', key: id },
-              button, h(PreviewNotice, { label, message: PRACTICE_PREVIEW_NOTE })) : button
-          })),
+          ...sections.map(([id, label, icon]) => h('button', {
+            key: id,
+            type: 'button',
+            className: 'kd-settings-option',
+            'aria-current': active === id ? 'page' : undefined,
+            disabled: locked || (!ready && !['backup', 'about'].includes(id)),
+            onClick: () => { if (active !== id) onPick(id) },
+          }, h(Icon, { name: icon }), label))),
         h('div', { className: 'kd-settings-content' }, children)))
   }
 
@@ -403,11 +396,11 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   }
 
   /* ============================== 题目详情 ============================== */
-  function ResultBanner({ attempt }) {
+  function ResultBanner({ attempt, inWrongBook }) {
     if (!attempt) return null
     const status = statusLabel(attempt.result)
     const text = attempt.result === 'correct' ? '本题作答正确'
-      : attempt.result === 'wrong' ? (attempt.mode === 'giveup' ? '本题标记为未能作答，已进入错题本' : '本题作答错误，已进入错题本')
+      : attempt.result === 'wrong' ? (attempt.mode === 'giveup' ? '本题标记为未能作答' : '本题作答错误') + (inWrongBook ? '，已进入错题本' : '')
         : '已查看答案，等待你判定「作答正确 / 作答错误」'
     return h('div', { className: 'kd-actions', style: { marginTop: '0', marginBottom: '10px' } },
       h(Badge, { tone: status.tone }, status.text),
@@ -420,7 +413,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       ...attempts.map((attempt, index) => h('div', { className: 'kd-row', key: attempt.id },
         h('span', { className: 'kd-meta' }, `${index + 1}. ${formatDateTime(attempt.at)} · ${statusLabel(attempt.result).text}`
           + `${attempt.mode === 'giveup' ? ' · 未能作答' : attempt.mode === 'done' ? ' · 作答完毕' : ''}`
-          + `${attempt.choice ? ` · 选择 ${displayChoice(attempt.choice, attempt.displayOrder)}` : ''}`),
+          + `${attempt.choice ? ` · 选择 ${attempt.choice}` : ''}`),
         onInspect ? h(Btn, { small: true, variant: 'ghost', onClick: () => onInspect(attempt.id) }, '查看当时答案') : null)))
   }
 
@@ -433,7 +426,6 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   }
 
   function AnswerBlock({ question, focused, onRevise, revising, onRemoveWrong, onInspect }) {
-    const order = question.lastAttempt?.displayOrder
     const answer = question.answer
     if (!answer) {
       if (focused || question.answerState !== 'revealed') return null
@@ -455,10 +447,10 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
               ' 这份答案来自导入题库，尚未经过独立校验，请自行核对。'),
           h('div', { className: 'kd-answer-block kd-answer-copy' },
             h('div', { className: 'kd-answer-label' }, T.answer),
-            h(AnswerMarkdown, { text: optionReferences(answer.answer, order) || '（题库未提供参考答案）' })),
+            h(AnswerMarkdown, { text: answer.answer || '（题库未提供参考答案）' })),
           h('div', { className: 'kd-answer-block kd-answer-copy' },
             h('div', { className: 'kd-answer-label' }, T.explanation),
-            h(AnswerMarkdown, { text: optionReferences(answer.explanation, order) || '（题库未提供解析）' })),
+            h(AnswerMarkdown, { text: answer.explanation || '（题库未提供解析）' })),
           focused ? null : h('div', { className: 'kd-answer-block' },
             h(AttemptHistory, { attempts: question.attempts || [], onInspect }),
             question.wrongEver
@@ -494,7 +486,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
               const passes = trail.filter((entry) => entry && entry.independentAnswer)
               if (!passes.length) return null
               return h('div', null, passes.map((entry, index) => h('div', { key: index },
-                '校验视角独立求解：', h(VerificationMarkdown, { text: optionReferences(entry.independentAnswer, order) }),
+                '校验视角独立求解：', h(VerificationMarkdown, { text: entry.independentAnswer }),
                 entry.attempt ? `（第 ${entry.attempt} 次命题）` : null)))
             })(),
             answer.verification?.issues?.length
@@ -504,7 +496,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   }
 
   function QuestionPane({
-    q, busy, choice, optionOrder, onSelect, onReveal, onJudge, onFavorite, onRedo, localRedo,
+    q, busy, choice, onSelect, onReveal, onJudge, onFavorite, onRedo, localRedo,
     onRevise, revising, onToggleThread, threadOpen, onRemoveWrong, favoritePending,
     onCancel, onSkip, onInspectAttempt, onNextReview, focused, onToggleFocus,
   }) {
@@ -513,11 +505,6 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const last = q.lastAttempt
     const isChoice = typeof q.isChoice === 'boolean' ? q.isChoice : isChoiceType(q.type)
     const canSelect = isChoice && (q.canSelect ?? q.options?.length >= 2)
-    const order = revealed ? last?.optionOrder : optionOrder
-    const labels = revealed ? last?.displayOrder : optionOrder
-    const options = order && canSelect
-      ? [...q.options].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
-      : q.options
     const answerKey = q.answer?.answerKey || ''
     const selected = revealed ? (last?.choice || '') : choice
     const difficultyUnverified = q.examAlignment?.status === 'difficulty-unverified'
@@ -565,10 +552,10 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
             source.publisherUrl ? h('a', { className:'kd-link', href:source.publisherUrl, target:'_blank', rel:'noreferrer noopener' }, `出版社版本记录 · ISBN ${source.isbn}`) : null)),
           revealed ? h('div', null, q.examAlignment.rationale,
             ...(q.examAlignment.warnings || []).map((warning,i)=>h('div',{key:i,className:'kd-meta'},warning))) : null) : null,
-        h('div', { className: 'kd-stem' }, h(Markdown, { text: optionReferences(q.stem, labels) })),
+        h('div', { className: 'kd-stem' }, h(Markdown, { text: q.stem })),
         isChoice && !canSelect ? h('div', { className: 'kd-msg-meta' }, '本题选项不完整，可跳过或查看答案后自行判定。') : null,
         canSelect
-          ? h('div', { className: 'kd-options' }, options.map((option) => {
+          ? h('div', { className: 'kd-options' }, q.options.map((option) => {
             const isSelected = selected.split('').includes(option.key)
             const isRight = revealed && answerKey.split('').includes(option.key)
             const isWrongPick = revealed && answerKey && isSelected && !isRight
@@ -583,11 +570,11 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
               disabled: revealed || busy === 'reveal',
               onClick: () => onSelect(option.key),
             },
-            h('span', { className: 'kd-option-key' }, displayKey(option.key, labels)),
-            h('div', { className: 'kd-option-text' }, h(Markdown, { text: optionReferences(option.text, labels) })))
+            h('span', { className: 'kd-option-key' }, option.key),
+            h('div', { className: 'kd-option-text' }, h(Markdown, { text: option.text })))
           }))
           : null,
-        revealed && !focused ? h(ResultBanner, { attempt: last }) : null,
+        revealed && !focused ? h(ResultBanner, { attempt: last, inWrongBook: q.wrongEver }) : null,
         !focused || !revealed ? h('div', { className: 'kd-actions' },
           !revealed && canSelect
             ? h(Btn, { variant: 'primary', disabled: busy === 'reveal' || !choice, onClick: () => onReveal('submit') },
@@ -1240,7 +1227,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       ] : null)
   }
 
-  function BanksModal({ boot, importResult, onClose, onPickFile, onDelete, onCommit, onCancelImport, committing, embedded }) {
+  function BanksModal({ boot, importResult, onClose, onPickFile, onDelete, onCommit, onCancelImport, committing, importing, embedded }) {
     const [excluded, setExcluded] = useState([])
     const [previewPage, setPreviewPage] = useState(0)
     if (importResult) {
@@ -1249,7 +1236,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       const selectedCount = importResult.usable - excluded.length
       return h(Modal, {
         embedded,
-        title: `${T.preview}（${importResult.name}）`,
+        title: `${importResult.mode === 'local' ? '本地解析预览' : T.preview}（${importResult.name}）`,
         onClose: onCancelImport,
         wide: true,
         footer: [
@@ -1309,16 +1296,26 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
             : null)))))
     }
 
-    const importButton = h(Btn, { key: 'import', variant: 'primary', onClick: onPickFile }, h(Icon, { name: 'upload', size: 13 }), T.import)
+    const importButtons = [
+      h(Btn, { key: 'local', onClick: () => onPickFile('local'), disabled: importing, ariaDescribedBy: 'kd-bank-local-hint' }, '本地解析 Markdown'),
+      h(Btn, { key: 'model', variant: 'primary', onClick: () => onPickFile('model'), disabled: importing,
+        ariaDescribedBy: 'kd-bank-model-hint' }, '使用默认模型识别'),
+    ]
     return h(Modal, {
       embedded,
       title: T.manageBanks,
       onClose,
       wide: true,
-      headerActions: embedded ? importButton : null,
-      footer: embedded ? null : [importButton, h(Btn, { key: 'close', onClick: onClose }, T.close)],
+      headerActions: embedded ? importButtons : null,
+      footer: embedded ? null : [...importButtons, h(Btn, { key: 'close', onClick: onClose }, T.close)],
     },
-    h(ManageSection, { title: `已导入题库 · ${(boot.banks || []).length} 份`, hint: T.importHint },
+    h('div', { className: 'kd-manage-stack' },
+    h(ManageSection, { title: '导入方式' },
+      h('p', { id: 'kd-bank-model-hint', className: 'kd-meta' },
+        '模型识别支持 PDF、TXT 和 Markdown。文件正文会发送给 DSH 配置的默认模型服务，扫描页还会发送页面图像。'),
+      h('p', { id: 'kd-bank-local-hint', className: 'kd-meta' },
+        '按题号分隔并逐题标注答案的 Markdown 可在本机解析。两种方式都可以先核对预览，再选题入库。')),
+    h(ManageSection, { title: `已导入题库 · ${(boot.banks || []).length} 份` },
     (boot.banks || []).length
       ? boot.banks.map((bank) => h(ManageFileRow, {
         key: bank.id, icon: 'book', name: bank.name,
@@ -1331,7 +1328,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         icon: 'upload',
         title: '还没有导入题库',
         body: '导入并核对题目后，即可在科目管理中将题库设为出题来源。',
-      })))
+      }))))
   }
 
   function SyllabusesModal({ boot, onClose, onSaved, embedded, onBusyChange }) {
@@ -1586,17 +1583,16 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
 
   function AttemptModal({ record, onClose }) {
     const { lastAttempt, answer, answerVersionUnknown } = record
-    const order = lastAttempt.displayOrder
     return h(Modal, { title: '当时的答案与解析', onClose,
       footer: h(Btn, { onClick: onClose }, '关闭') },
       h('p', { className: 'kd-meta' }, `${formatDateTime(lastAttempt.at)} · ${statusLabel(lastAttempt.result).text}`
-        + (lastAttempt.choice ? ` · 选择 ${displayChoice(lastAttempt.choice, order)}` : '')),
-      lastAttempt.optionOrder ? [...lastAttempt.optionOrder].map((key) => h('div', { key, className: 'kd-row' },
-        h('strong', null, displayKey(key, order)), h(Markdown, { text: optionReferences(record.options.find((o) => o.key === key)?.text, order) }))) : null,
+        + (lastAttempt.choice ? ` · 选择 ${lastAttempt.choice}` : '')),
+      ...(record.options || []).map((option) => h('div', { key: option.key, className: 'kd-row' },
+        h('strong', null, option.key), h(Markdown, { text: option.text }))),
       answer ? h('div', { className: 'kd-answer-copy' },
         answer.versionId ? h('p', { className: 'kd-meta' }, `版本 ${answer.versionId}`) : null,
-        h(AnswerMarkdown, { text: optionReferences(answer.answer, order) || '（无参考答案）' }),
-        h(AnswerMarkdown, { text: optionReferences(answer.explanation, order) || '（无解析）' }))
+        h(AnswerMarkdown, { text: answer.answer || '（无参考答案）' }),
+        h(AnswerMarkdown, { text: answer.explanation || '（无解析）' }))
         : h('p', null, answerVersionUnknown ? '这条旧作答无法确认当时的答案版本。' : '这次作答没有可用的参考答案。'))
   }
 

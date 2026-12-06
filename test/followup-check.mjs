@@ -128,6 +128,30 @@ try {
     afterFirstDelta.resolve()
     await unregister()
   }
+  streamedChunks = null
+  await service.clearThread({ qid: 'q' })
+  await service.store.update((data) => {
+    data.questions.q.currentAnswer = { versionId: 'current', answer: '现行参考答案' }
+    data.questions.q.answerVersions = [{ versionId: 'archived', answer: '历史参考答案' }]
+    data.attempts.push({ id: 'old-attempt', questionId: 'q', answerVersionId: 'archived' })
+    data.attempts.push({ id: 'new-attempt', questionId: 'q', answerVersionId: 'current' })
+    data.threads.q.messages = [
+      { id: 'sent', role: 'user', text: '同一版本已发送', status: 'sent', answerVersionId: 'archived' },
+      { id: 'pending', role: 'user', text: '不应包含尚未发送', status: 'pending', answerVersionId: 'archived' },
+      { id: 'failed', role: 'user', text: '不应包含发送失败', status: 'failed', answerVersionId: 'archived' },
+      { id: 'different', role: 'user', text: '不应包含其他版本', status: 'sent', answerVersionId: 'current' },
+    ]
+  })
+  const historical = { ...args, clientMessageId: 'historical', attemptId: 'old-attempt' }
+  fail = true
+  await assert.rejects(service.followup(historical), /模拟断网/)
+  fail = false
+  const retried = await service.followup({ ...historical, attemptId: 'new-attempt' })
+  assert.match(prompts.at(-1), /历史参考答案/)
+  assert.match(prompts.at(-1), /同一版本已发送/)
+  assert.doesNotMatch(prompts.at(-1), /现行参考答案|不应包含/)
+  assert.equal(retried.thread.messages.at(-1).answerVersionId, 'archived')
+  await assert.rejects(service.followup({ ...args, clientMessageId: 'unknown', attemptId: 'unknown' }), /作答不存在/)
   console.log('ok   追问模型正文通过 HTTP 增量输出，隐藏推理和分片的建议标记，取消后不保存半截回复')
   console.log('ok   后续建议随回复生成并持久化，清空后丢弃，建议格式异常时保留正文')
   console.log('ok   追问生命周期：重启恢复、并发去重、成功幂等、失败重试及清空后迟到回复丢弃')

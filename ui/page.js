@@ -1,10 +1,10 @@
 import { T, formatDate, newAttemptId } from './common.js'
 import { CSS } from './styles.js'
-import { STUDY_FILE_ACCEPT, readBankFile } from './import-file.js'
+import { MARKDOWN_FILE_ACCEPT, STUDY_FILE_ACCEPT, readBankFile } from './import-file.js'
 import { createStudyStatsPage } from './study-stats.js'
 import { createStudyMemoryPage } from './study-memory.js'
 
-const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'exam-date', 'practice', 'backup', 'about'])
+const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'exam-date', 'backup', 'about'])
 const MANAGEMENT_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers'])
 const MAX_NOTIFICATIONS = 3
 const LIST_ROW_SELECTOR = '.kd-list-row[data-question-id]'
@@ -104,6 +104,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
     const countsRequest = useRef(0)
     const [management, setManagement] = useState(null)
     const [managementAttempt, setManagementAttempt] = useState(0)
+    const [dailyProgress, setDailyProgress] = useState(null)
+    const localBankFileRef = useRef(null)
     const managementSection = MANAGEMENT_SECTIONS.has(modal?.kind) ? modal.kind : null
     const questionFocused = Boolean(focusedQuestionId && view === 'detail' && question?.id === focusedQuestionId
       && !modal && !studyPage)
@@ -237,9 +239,9 @@ export function createPage(React, { window, rpc, components, styleState }) {
       setKind('today')
       setThreadOpen(false)
       setView('detail')
-      const previousFailure = !manual && currentView.current.failures?.[sid]?.message
-      setBusy(previousFailure ? '' : 'daily')
-      setFail(previousFailure || '')
+      setBusy('daily')
+      setDailyProgress(null)
+      setFail(!manual && currentView.current.failures?.[sid]?.message || '')
       setQuestion(null)
       setThread(null)
       setLocalRedo(false)
@@ -248,6 +250,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
       try {
         const result = await rpc('ensureDaily', { subjectId: sid, ...(manual ? { manual: true } : {}) })
         if (request === dailyRequest.current) {
+          if ((result.created || result.completed) && result.question) setBusy('daily-complete')
           setFail(result.status === 'failed' ? result.message : '')
           setQuestion(result.question || null)
           setLocalRedo(Boolean(result.question && redoQuestions.current.has(result.question.id)))
@@ -256,10 +259,43 @@ export function createPage(React, { window, rpc, components, styleState }) {
       } catch (issue) {
         if (request === dailyRequest.current) setFail(issue.message)
       } finally {
-        if (request === dailyRequest.current) setBusy('')
+        if (request === dailyRequest.current) setBusy((current) => current === 'daily-complete' ? current : '')
         await refreshBoot()
       }
     }, [refreshBoot])
+
+    const completionRequest = busy === 'daily-complete' ? dailyRequest.current : null
+    useEffect(function openCompletedDaily() {
+      if (completionRequest === null) return
+      const timer = window.setTimeout(() => {
+        if (completionRequest === dailyRequest.current) setBusy('')
+      }, 1000)
+      return () => window.clearTimeout(timer)
+    }, [completionRequest])
+
+    const progressRequest = busy === 'daily' && kind === 'today' && subjectId && !question ? dailyRequest.current : null
+    useEffect(function pollDailyProgress() {
+      if (progressRequest === null) return
+      let stopped = false
+      let timer
+      const isCurrent = () => !stopped && progressRequest === dailyRequest.current
+      const poll = async () => {
+        if (!isCurrent()) return
+        try {
+          const { progress } = await rpc('dailyProgress', { subjectId })
+          if (isCurrent() && progress) {
+            if (progress.percent === 100) return
+            setDailyProgress(progress)
+          }
+        } catch { /* 出题请求负责报告失败，进度读取可重试。 */ }
+        if (isCurrent()) timer = window.setTimeout(poll, 750)
+      }
+      poll()
+      return () => {
+        stopped = true
+        window.clearTimeout(timer)
+      }
+    }, [progressRequest, subjectId])
 
     const showSubject = useCallback((sid) => {
       setSubjectId(sid)
@@ -500,18 +536,6 @@ export function createPage(React, { window, rpc, components, styleState }) {
       })
     }, [notify, refreshCounts])
 
-    const optionKeys = question?.options?.map((option) => option.key).join('') || ''
-    const attemptId = attemptRef.current
-    const optionOrder = useMemo(() => {
-      if (!boot?.settings?.shuffleOptions || !['single', 'multiple'].includes(question?.type)) return ''
-      const keys = [...optionKeys]
-      for (let i = keys.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[keys[i], keys[j]] = [keys[j], keys[i]]
-      }
-      return keys.join('')
-    }, [attemptId, optionKeys, question?.type, boot?.settings?.shuffleOptions])
-
     const reveal = useCallback(async (mode) => {
       if (!question) return
       const request = dailyRequest.current
@@ -529,7 +553,6 @@ export function createPage(React, { window, rpc, components, styleState }) {
           choice: mode === 'submit' ? choice : '',
           attemptId,
           fromReview: kind === 'review',
-          ...(optionOrder ? { optionOrder, positionalLabels: true } : {}),
         })
         if (request === dailyRequest.current) showSaved(result.question)
         showReviewRemoval(question.id, result.reviewRemovalId)
@@ -551,7 +574,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
       } finally {
         if (request === dailyRequest.current) setBusy('')
       }
-    }, [question, choice, kind, optionOrder, notify, refreshCounts, showReviewRemoval])
+    }, [question, choice, kind, notify, refreshCounts, showReviewRemoval])
 
     const judge = useCallback(async (verdict) => {
       if (!question) return
@@ -594,7 +617,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
       const request = dailyRequest.current
       const threadVersion = ++threadRequest.current
       const isCurrent = () => request === dailyRequest.current && threadVersion === threadRequest.current
-      const result = await rpc('followup', { qid: question.id, message: text, clientMessageId: messageId }, (delta) => {
+      const result = await rpc('followup', { qid: question.id, message: text, clientMessageId: messageId, attemptId: question.lastAttempt?.id }, (delta) => {
         if (isCurrent()) onDelta?.(delta)
       })
       if (isCurrent()) setThread(result.thread)
@@ -735,19 +758,20 @@ export function createPage(React, { window, rpc, components, styleState }) {
       if (next !== subjectId) showSubject(next)
     }
 
-    const pickFile = useCallback(() => {
-      if (fileRef.current) {
-        fileRef.current.value = ''
-        fileRef.current.click()
+    const pickFile = useCallback((mode) => {
+      const input = (mode === 'local' ? localBankFileRef : fileRef).current
+      if (input) {
+        input.value = ''
+        input.click()
       }
     }, [])
 
-    const onFile = useCallback(async (event) => {
+    const onFile = useCallback(async (event, mode) => {
       const file = event.target.files?.[0]
       if (!file) return
       setBusy('import')
       try {
-        const payload = await readBankFile(file)
+        const payload = await readBankFile(file, mode)
         const result = await rpc('importBank', {
           name: file.name.replace(/\.[^.]+$/, ''),
           fileName: file.name,
@@ -755,6 +779,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
           text: payload.text,
           base64: payload.base64,
           subjectId: subjectId || '',
+          mode,
         })
         setModal({ kind: 'banks', importResult: result })
       } catch (issue) {
@@ -902,13 +927,25 @@ export function createPage(React, { window, rpc, components, styleState }) {
         })
       }
       if (!subjectVisible) return null
-      if (busy === 'daily' && !question) {
-        return h('div', { className: 'kd-loading' },
-          h('span', { className: 'kd-spinner' }),
-          T.generating,
-          h('div', { className: 'kd-msg-meta', style: { marginTop: '8px' } },
-            '先出题，再仅凭题干和选项盲解并比对答案；分歧交由主裁，仍无法确定就重新出题或阻止发布。首次出题可能需要较长时间。'),
-          h(Btn,{variant:'ghost',onClick:()=>cancelWork('daily')},'取消生成'))
+      if (busy === 'daily-complete' || (busy === 'daily' && !question && (!fail || dailyProgress))) {
+        const { percent = 0, label = '正在连接出题服务', elapsedSeconds, modelState } = dailyProgress || {}
+        const completed = busy === 'daily-complete'
+        const value = completed ? 100 : percent
+        const elapsed = Number.isInteger(elapsedSeconds)
+          ? `${elapsedSeconds >= 60 ? `${Math.floor(elapsedSeconds / 60)} 分 ` : ''}${elapsedSeconds % 60} 秒`
+          : ''
+        return h('div', { className: 'kd-loading kd-generation' },
+          h('div', { className: 'kd-generation-title', role: completed ? 'status' : undefined },
+            completed ? '出题完成' : T.generating),
+          h('div', { className: 'kd-generation-meter' },
+            h('div', { className: 'kd-generation-stage' },
+              completed ? null : h('span', { role: 'status' }, label),
+              h('strong', { 'aria-hidden': true }, `${value}%`)),
+            h('progress', { value, max: 100, 'aria-label': '出题阶段进度' }),
+            !completed && (elapsed || modelState) ? h('div', { className: 'kd-generation-details kd-meta' },
+              modelState ? h('span', { role: 'status' }, modelState === 'receiving' ? '正在接收模型输出' : '等待模型返回') : null,
+              elapsed ? h('span', { className: 'kd-generation-elapsed' }, `本阶段已用 ${elapsed}`) : null) : null),
+          completed ? null : h(Btn, { variant: 'ghost', onClick: () => cancelWork('daily') }, '取消生成'))
       }
       if (kind === 'today' && !question && dailyPlan?.todaySkipped) {
         const relative = dailyPlan.nextDate === dailyPlan.tomorrow ? '明天' : '后天'
@@ -989,7 +1026,6 @@ export function createPage(React, { window, rpc, components, styleState }) {
       if (view === 'detail' && question) {
         return h(QuestionPane, {
           q: question,
-          optionOrder,
           focused: questionFocused,
           onToggleFocus: toggleQuestionFocus,
           busy,
@@ -1109,7 +1145,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
           }
           return panelBoot && h(BanksModal, {
             ...embedded, boot: panelBoot, key: modal.importResult?.importId || 'banks', importResult: modal.importResult,
-            committing: busy === 'commit', onPickFile: pickFile, onCommit: commitBank,
+            importing: busy === 'import', committing: busy === 'commit', onPickFile: pickFile, onCommit: commitBank,
             onDelete: (bank) => setModal({ kind: 'banks', deleting: bank }),
             onCancelImport: () => setModal({ kind: 'banks' }),
           })
@@ -1128,20 +1164,6 @@ export function createPage(React, { window, rpc, components, styleState }) {
             if (warning) window.alert(warning)
             window.location.reload()
           } })
-        case 'practice':
-          return h(components.Modal, { title: '作答设置', embedded: true },
-            h('label', { className: 'kd-manage-card kd-row' },
-              h('input', { type: 'checkbox', checked: boot?.settings?.shuffleOptions === true, disabled: settingsBusy,
-                onChange: async (event) => {
-                  const shuffleOptions = event.target.checked
-                  setSettingsBusy(true)
-                  try {
-                    const result = await rpc('saveSettings', { shuffleOptions })
-                    setBoot((current) => ({ ...current, settings: { ...current.settings, shuffleOptions: result.settings.shuffleOptions } }))
-                  } catch (issue) { notify(issue.message, 'bad') }
-                  finally { setSettingsBusy(false) }
-                } }),
-              '随机排列单选题和多选题的选项'))
         case 'about':
           return h(AboutPanel, { currentVersion: boot?.pluginVersion })
       }
@@ -1227,7 +1249,14 @@ export function createPage(React, { window, rpc, components, styleState }) {
         type: 'file',
         accept: STUDY_FILE_ACCEPT,
         style: { display: 'none' },
-        onChange: onFile,
+        onChange: (event) => onFile(event, 'model'),
+      }),
+      h('input', {
+        ref: localBankFileRef,
+        type: 'file',
+        accept: MARKDOWN_FILE_ACCEPT,
+        style: { display: 'none' },
+        onChange: (event) => onFile(event, 'local'),
       }),
       h(Presence, null,
       settingsOpen ? h(SettingsModal, {
@@ -1271,7 +1300,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
         h(NotificationBanner, { key: toast.id, ...toast, onDismiss: dismissToast }))) : null,
       busy === 'import' || busy === 'commit'
         ? h('div', { className: 'kd-loading', style: { position: 'absolute', inset: 'auto 0 60px 0', zIndex: 45, pointerEvents: 'none' } },
-          h('span', { className: 'kd-spinner' }), busy === 'import' ? '正在读取文件并让模型识别题目…' : '正在入库…')
+          h('span', { className: 'kd-spinner' }), busy === 'import' ? '正在识别题库…' : '正在入库…')
         : null))
   }
 

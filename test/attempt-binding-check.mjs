@@ -3,7 +3,6 @@ import { mkdtemp,rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DailyQuestionService } from '../lib/service.js'
-import { displayKey, displayChoice, optionReferences } from '../ui/option-labels.js'
 import { Store } from '../lib/store.js'
 
 const root=await mkdtemp(join(tmpdir(),'dq-attempt-binding-'))
@@ -20,26 +19,44 @@ try {
   for(const args of [{qid:'q',verdict:'wrong'},{qid:'q',attemptId:'tab-a',verdict:'wrong'},
     {qid:'other',attemptId:'tab-b',verdict:'correct'},{qid:'q',attemptId:'missing',verdict:'correct'}])await assert.rejects(service.judge(args))
   assert.equal((await service.judge({qid:'q',attemptId:'tab-b',verdict:'wrong'})).question.lastAttempt.id,'tab-b')
+  await service.removeFromWrongBook({ qid: 'q' })
+  assert.equal((await service.getQuestion({ qid: 'q' })).question.wrongEver, false)
+  await service.reveal({ qid: 'q', mode: 'done', attemptId: 'tab-c' })
+  const returned = (await service.judge({ qid: 'q', attemptId: 'tab-c', verdict: 'wrong' })).question
+  assert.equal(returned.wrongEver, true)
+  assert.equal(returned.attemptCount, 3)
   await service.store.update((draft) => {
     draft.questions.choice = { id: 'choice', type: 'single', stem: '测试选项提交',
       options: [{ key: 'A', text: '甲' }, { key: 'B', text: '乙' }], currentAnswer: { answer: 'A', answerKey: 'A' } }
+    draft.questions.imported = { ...draft.questions.choice, id: 'imported',
+      currentAnswer: { basis: 'imported', answer: 'B', answerKey: 'A' } }
   })
-  const original = { qid: 'choice', choice: 'A', optionOrder: 'BA', positionalLabels: true, attemptId: 'lost-response' }
-  await service.reveal(original)
+  const suspect = (await service.reveal({ qid: 'imported', choice: 'A' })).question
+  assert.equal(suspect.lastAttempt.result, 'pending', '旧题库中原答案与识别字母冲突，禁止自动判分')
+  assert.equal(suspect.answer.answerKey, '')
+  const original = { qid: 'choice', choice: 'A', attemptId: 'lost-response' }
+  await service.reveal({ ...original, optionOrder: 'BA', positionalLabels: true })
   await service.reveal({ ...original, choice: 'B', attemptId: 'other-tab' })
   assert((await service.reveal(original)).duplicated)
   await assert.rejects(service.reveal({ ...original, choice: 'B' }), { code: 'ATTEMPT_CONFLICT' })
   await assert.rejects(service.reveal({ ...original, mode: 'giveup' }), { code: 'ATTEMPT_CONFLICT' })
+  const legacy = structuredClone(await service.data())
+  const legacyAttempt = legacy.attempts.find((attempt) => attempt.id === original.attemptId)
+  assert.equal(Object.hasOwn(legacyAttempt, 'optionOrder'), false)
+  assert.equal(Object.hasOwn(legacyAttempt, 'positionalLabels'), false)
+  Object.assign(legacyAttempt, { optionOrder: 'BA', positionalLabels: true })
+  legacy.settings.shuffleOptions = true
+  await service.store.restore(JSON.stringify(legacy))
+  assert.equal(Object.hasOwn((await service.data()).settings, 'shuffleOptions'), false)
+  const settings = (await service.saveSettings({ shuffleOptions: true })).settings
+  assert.equal(Object.hasOwn(settings, 'shuffleOptions'), false)
   const readback = (await service.getQuestion(original)).question
   assert.equal(readback.lastAttempt.id, original.attemptId)
   assert.equal(readback.lastAttempt.choice, 'A')
-  assert.equal(readback.lastAttempt.optionOrder, 'BA')
-  assert.equal(readback.lastAttempt.displayOrder, 'BA')
-  assert.equal(readback.attempts.find(a => a.id === original.attemptId).displayOrder, 'BA')
-  assert.equal(displayKey('B', 'BA'), 'A')
-  assert.equal(displayChoice('AC', 'CAB'), 'AB')
-  assert.equal(optionReferences('选项A正确，B项错误；矩阵 $A$。', 'BA'), '选项B正确，A项错误；矩阵 $A$。')
-  assert.equal(optionReferences('AC', 'CAB'), 'AB')
+  assert.equal(readback.options.map((option) => option.key).join(''), 'AB')
+  assert.equal(Object.hasOwn(readback.lastAttempt, 'optionOrder'), false)
+  assert.equal(Object.hasOwn(readback.lastAttempt, 'displayOrder'), false)
+  assert.equal(Object.hasOwn(readback.attempts.find((attempt) => attempt.id === original.attemptId), 'displayOrder'), false)
   assert.equal(readback.lastAttempt.result, 'correct')
   assert.equal(readback.attemptCount, 2)
   assert.equal((await service.getQuestion({ ...original, attemptId: 'unknown' })).question.lastAttempt, null)

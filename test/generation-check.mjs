@@ -48,9 +48,12 @@ async function generate(steps, options = {}) {
 function roles(calls, expected) { assert.deepEqual(calls.map((c) => c.role), expected.split(' ')) }
 
 const initialSuggestions = ['这道题用哪个条件判断极限是否存在？', '能直接用极限运算法则吗？', '怎样检查代入是否合理？']
+const reportedStages = []
 const accepted = await generate([{ ...writer, followupSuggestions: initialSuggestions }, solver(), agree], {
   followupFocus: [{ topic: '极限的计算', recent: 3, wrong: 2 }],
+  onProgress: (percent) => reportedStages.push(percent),
 })
+assert.deepEqual(reportedStages, [20, 45, 62, 82])
 roles(accepted.calls, 'writer solver compare')
 const blindPrompt = accepted.calls[1].messages[0].content[0].text
 assert.deepEqual(JSON.parse(blindPrompt), { stem: writer.stem, options: writer.options })
@@ -196,13 +199,25 @@ assert.equal(revision.verification.trail.at(-1).winner, 'solver')
 console.log('ok   答案修订同样走盲解与主裁，胜方只作为候选，不直接修改正式答案')
 
 const failureSteps = [writer, solver('B'), disagree, undecided, undecided, newWriter, solver('B'), disagree, undecided, undecided]
-const failure = scripted(failureSteps)
+const retryProgress = []
+async function* observeRetryOutput() {
+  retryProgress.push((await service.dailyProgress('math1')).progress)
+  yield { type: 'reasoning-delta', text: '继续核对'.repeat(300) }
+  retryProgress.push((await service.dailyProgress('math1')).progress)
+  yield { type: 'text-delta', text: JSON.stringify(newWriter) }
+}
+const failure = scripted([...failureSteps.slice(0, 5), { chunks: observeRetryOutput() }, ...failureSteps.slice(6)])
 const temp = await mkdtemp(join(tmpdir(), 'daily-question-blind-'))
 const service = new DailyQuestionService(failure.ctx)
 try {
   service.store = new Store(temp)
   await service.saveSettings({ subjects: ['math1'], subjectSource: { math1: 'online' } })
   await assert.rejects(service.ensureDaily('math1', { manual: true }), /已阻止发布/)
+  assert.equal(retryProgress.length, 2)
+  assert(retryProgress.every(({ label }) => label === '正在重新命题（第 2 轮）'))
+  assert(retryProgress[0].percent >= 72 && retryProgress[1].percent > retryProgress[0].percent && retryProgress[1].percent < 95,
+    '重新命题保持先前进度，并随新一轮模型输出推进')
+  assert.equal((await service.dailyProgress('math1')).progress, null)
   assert.equal(failure.calls.length, 10)
   const data = await service.data()
   assert.equal(Object.keys(data.questions).length, 0)

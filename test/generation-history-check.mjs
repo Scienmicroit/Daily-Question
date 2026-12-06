@@ -62,7 +62,17 @@ assert(!findQuestionRepeat({stem:'判断正确描述。',options:[{text:'a'},{te
 const historical=[{...old,id:'oldest',assignedDate:'2000-01-01'},...Array.from({length:35},(_,i)=>({id:'n'+i,assignedDate:'2026-01-'+String(i+1).padStart(2,'0'),stem:'不同的题目'+i,type:'fill',knowledge:['矩阵秩']}))]
 const oldPlan=generationPlan({subject,references,history:historical})
 assert.equal(oldPlan.typeCounts.fill,30);assert(findQuestionRepeat(old,oldPlan.index),'超过近期窗口的原题仍可精确去重')
-assert.equal(oldPlan.recent.length,20)
+assert.equal(oldPlan.recent.length,5)
+const largeHistory = Array.from({ length: 25 }, (_, i) => ({
+  ...old, id: String(i).padStart(2, '0'), stem: (i === 0 ? '补充矩阵秩的综合练习' : '函数极限') + '长题干'.repeat(200),
+  coverageTopic: i === 0 ? '矩阵秩' : '函数极限', knowledge: [],
+  options: [{ key: 'A', text: '长选项'.repeat(200) }],
+}))
+const compactPlan = generationPlan({ subject, references, history: largeHistory })
+assert.equal(compactPlan.topic, '矩阵秩')
+assert.match(compactPlan.recent[0].stem, /^补充矩阵秩/)
+assert(JSON.stringify(compactPlan.recent).length <= 1600)
+assert(!JSON.stringify(compactPlan.recent).includes('长选项'))
 
 function context({coverage=false,matched=true,inScope=true,duplicateFirst=false,onFit,forceWrongType=false}={}) {
   let writers=0,solvers=0,fits=0

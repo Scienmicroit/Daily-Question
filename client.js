@@ -47,7 +47,7 @@ var DailyQuestionClient = (() => {
     manageSyllabuses: "大纲管理",
     managePastPapers: "真题管理",
     year: "考研年份",
-    generating: "正在出题并做独立答案校验…",
+    generating: "正在出题",
     generateFailed: "出题失败",
     retry: "重试",
     submit: "提交答案",
@@ -76,8 +76,6 @@ var DailyQuestionClient = (() => {
     close: "关闭",
     cancel: "取消",
     confirm: "确认",
-    import: "导入题库",
-    importHint: "支持 PDF、TXT 和 Markdown。DSH 默认模型会通读文件并识别题目，核对预览后再入库。",
     preview: "识别预览",
     commit: "确认入库",
     deleteBank: "删除题库",
@@ -573,6 +571,14 @@ var DailyQuestionClient = (() => {
 @keyframes kd-notification-expand { from { grid-template-rows:0fr; } to { grid-template-rows:1fr; } }
 @keyframes kd-notification-collapse { from { grid-template-rows:1fr; } to { grid-template-rows:0fr; } }
 .kd-loading { padding:48px 0; text-align:center; color:var(--kd-label-secondary); font-size:13px; }
+.kd-generation { max-width:360px; margin:0 auto; padding-inline:16px; }
+.kd-generation-title { font-size:16px; font-weight:600; color:var(--kd-label-primary); }
+.kd-generation-meter { margin:16px 0; }
+.kd-generation-stage { display:flex; gap:12px; margin-bottom:6px; text-align:left; }
+.kd-generation-stage strong { margin-inline-start:auto; color:var(--kd-label-primary); font-variant-numeric:tabular-nums; }
+.kd-generation-meter progress { display:block; width:100%; height:10px; accent-color:var(--kd-brand-primary); }
+.kd-generation-details { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:8px; text-align:left; }
+.kd-generation-elapsed { margin-inline-start:auto; font-variant-numeric:tabular-nums; }
 .kd-spinner { display:inline-block; width:14px; height:14px; border-radius:50%; vertical-align:-2px;
   border:2px solid var(--kd-border-l2); border-top-color:var(--kd-brand-primary);
   animation:kd-spin .8s linear infinite; margin-right:8px; }
@@ -667,14 +673,8 @@ var DailyQuestionClient = (() => {
   border:0; border-radius:8px; padding:7px 10px; background:transparent; color:var(--kd-label-secondary);
   font:inherit; text-align:left; white-space:nowrap; cursor:pointer; }
 .kd-settings-option svg { flex:none; }
-.kd-settings-nav .kd-preview-entry { position:relative; justify-content:flex-start; border-radius:8px; }
-.kd-settings-nav .kd-preview-entry > .kd-settings-option { width:auto; padding-inline-end:4px; background:transparent; }
-.kd-settings-nav .kd-preview-entry > .kd-settings-option::after { content:''; position:absolute; inset:0; }
-.kd-settings-nav .kd-preview-notice { position:relative; z-index:1; }
-.kd-settings-option:hover:not(:disabled),
-.kd-settings-nav .kd-preview-entry:has(> .kd-settings-option:hover:not(:disabled)) { background:var(--kd-bg-layer-2); color:var(--kd-label-primary); }
-.kd-settings-option[aria-current="page"],
-.kd-settings-nav .kd-preview-entry:has(> .kd-settings-option[aria-current="page"]) {
+.kd-settings-option:hover:not(:disabled) { background:var(--kd-bg-layer-2); color:var(--kd-label-primary); }
+.kd-settings-option[aria-current="page"] {
   background:color-mix(in srgb, var(--kd-brand-primary) 10%, var(--kd-surface));
   color:var(--kd-brand-primary); font-weight:650; }
 .kd-settings-option:focus-visible { outline:2px solid var(--kd-brand-primary); outline-offset:-2px; }
@@ -823,8 +823,6 @@ var DailyQuestionClient = (() => {
   .kd-settings-layout { grid-template-columns:112px minmax(0,1fr); gap:8px; padding-block:12px; }
   .kd-settings-nav { padding:10px 5px; }
   .kd-settings-option { padding-inline:6px; gap:4px; font-size:12px; }
-  .kd-settings-nav .kd-preview-entry > .kd-settings-option { padding-inline-end:0; }
-  .kd-settings-nav .kd-preview-badge { padding-inline:2px; }
   .kd-settings-section > .kd-modal-head,
   .kd-settings-section > .kd-modal-body, .kd-settings-section > .kd-modal-foot { padding:12px; }
 }
@@ -10115,9 +10113,11 @@ ${lines[index]}`;
   // lib/import-limits.js
   var BANK_PDF_BYTES = 40 * 1024 * 1024;
   var BANK_TEXT_LIMIT = 6 * 1024 * 1024;
+  var isMarkdownFile = /* @__PURE__ */ __name((name) => /\.(?:md|markdown)$/i.test(name), "isMarkdownFile");
 
   // ui/import-file.js
   var STUDY_FILE_ACCEPT = ".pdf,.txt,.md,.markdown";
+  var MARKDOWN_FILE_ACCEPT = ".md,.markdown";
   async function readImport(file, pdfLimit, textLimit) {
     const isPdf = /\.pdf$/i.test(file.name);
     if (!isPdf && !/\.(txt|md|markdown)$/i.test(file.name)) {
@@ -10141,7 +10141,8 @@ ${lines[index]}`;
     });
   }
   __name(readImport, "readImport");
-  function readBankFile(file) {
+  async function readBankFile(file, mode) {
+    if (mode === "local" && !isMarkdownFile(file.name)) throw new Error("本地解析仅支持 .md 或 .markdown 文件");
     return readImport(file, BANK_PDF_BYTES, BANK_TEXT_LIMIT);
   }
   __name(readBankFile, "readBankFile");
@@ -10231,40 +10232,6 @@ ${lines[index]}`;
   }
   __name(typeLabel, "typeLabel");
 
-  // ui/option-labels.js
-  function displayKey(key, order) {
-    const index = order?.indexOf(key) ?? -1;
-    return index < 0 ? key : String.fromCharCode(65 + index);
-  }
-  __name(displayKey, "displayKey");
-  function displayChoice(choice, order) {
-    if (!order || !choice) return choice;
-    return [...choice].map((key) => displayKey(key, order)).sort().join("");
-  }
-  __name(displayChoice, "displayChoice");
-  function optionReferences(text, order) {
-    if (!text || !order) return text;
-    if (/^[A-H]+$/.test(text.trim())) return displayChoice(text.trim(), order);
-    const group = "[A-H]+(?:\\s*[、，,/和与及或]\\s*[A-H]+)*";
-    const reference = new RegExp(
-      "(?<prefix>选项|答案(?:为|是)?|应选|故选|选择|排除|不选|选|故|因此选|只有|只有选项|答案是|options?)\\s*[:：]?\\s*(" + group + ")(?![a-zA-Z])|(?<![a-zA-Z0-9_])(" + group + ")(?=\\s*(?:选项|项|描述|说法|所述|中所|的说法|的表述|均|皆|正确|错误|不正确|不成立|成立|符合|不符合|是对的|是错的))|^[ \\t]*(?:\\*\\*)?(" + group + ")(?=\\s*(?:[.。．、:：)）]|(?:\\*\\*)?\\s*$))",
-      "gmi"
-    );
-    const protectedParts = /(`{3}[\s\S]*?(?:`{3}|$)|~~~[\s\S]*?(?:~~~|$)|`+[^`\n]+`+|\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\]\([^)]+\))/g;
-    const spans = [];
-    const masked = text.replace(protectedParts, (span) => "\0" + (spans.push(span) - 1) + "\0");
-    return masked.replace(
-      reference,
-      (match, prefix, after, before, heading) => {
-        const keys = after || before || heading;
-        if (!keys || /[a-z]/.test(keys)) return match;
-        const at = after ? match.lastIndexOf(keys) : match.indexOf(keys);
-        return match.slice(0, at) + keys.replace(/[A-H]/g, (key) => displayKey(key, order)) + match.slice(at + keys.length);
-      }
-    ).replace(/\u0000(\d+)\u0000/g, (token, index) => spans[index] ?? token);
-  }
-  __name(optionReferences, "optionReferences");
-
   // ui/fullscreen.js
   function fullscreen(h2, Icon, { title, onClose, detail, settings = false, locked, dialog }, content) {
     return h2(
@@ -10306,7 +10273,6 @@ ${lines[index]}`;
 
   // ui/components.js
   var MEMORY_PREVIEW_NOTE = "此功能仍在开发中。作答记录较少时，可能无法识别薄弱点。AI 给出的分析或知识点归并建议也可能不准确。";
-  var PRACTICE_PREVIEW_NOTE = "此功能仍在开发中。开启随机选项后，解析中较少见的选项引用写法可能仍显示原题字母。";
   function createComponents(React, { window, rpc, Markdown, useMathJaxStatus }) {
     const { createElement: h2, useState, useEffect, useRef, useMemo, useCallback, useId } = React;
     const ICON_PATHS = {
@@ -10350,14 +10316,15 @@ ${lines[index]}`;
       }, h2("path", { d: path }));
     }
     __name(Icon, "Icon");
-    function Btn({ children, onClick, variant = "default", disabled, title, small, type = "button", ariaLabel }) {
+    function Btn({ children, onClick, variant = "default", disabled, title, small, type = "button", ariaLabel, ariaDescribedBy }) {
       return h2("button", {
         type,
         className: `kd-btn kd-btn-${variant}${small ? " kd-btn-sm" : ""}`,
         onClick,
         disabled,
         title,
-        "aria-label": ariaLabel
+        "aria-label": ariaLabel,
+        "aria-describedby": ariaDescribedBy
       }, children);
     }
     __name(Btn, "Btn");
@@ -10714,7 +10681,6 @@ ${lines[index]}`;
         ["syllabuses", T.manageSyllabuses, "syllabus"],
         ["past-papers", T.managePastPapers, "papers"],
         ["exam-date", "考研日期", "calendar"],
-        ["practice", "作答设置", "settings"],
         ["backup", "备份与恢复", "backup"],
         ["about", "关于", "info"]
       ];
@@ -10728,25 +10694,16 @@ ${lines[index]}`;
           h2(
             "nav",
             { className: "kd-settings-nav", "aria-label": "设置选项" },
-            ...sections.map(([id, label, icon]) => {
-              const practice = id === "practice";
-              const button = h2("button", {
-                key: id,
-                type: "button",
-                className: "kd-settings-option",
-                "aria-current": active === id ? "page" : void 0,
-                disabled: locked || !ready && !["backup", "about"].includes(id),
-                onClick: /* @__PURE__ */ __name(() => {
-                  if (active !== id) onPick(id);
-                }, "onClick")
-              }, h2(Icon, { name: icon }), label);
-              return practice ? h2(
-                "div",
-                { className: "kd-preview-entry", key: id },
-                button,
-                h2(PreviewNotice, { label, message: PRACTICE_PREVIEW_NOTE })
-              ) : button;
-            })
+            ...sections.map(([id, label, icon]) => h2("button", {
+              key: id,
+              type: "button",
+              className: "kd-settings-option",
+              "aria-current": active === id ? "page" : void 0,
+              disabled: locked || !ready && !["backup", "about"].includes(id),
+              onClick: /* @__PURE__ */ __name(() => {
+                if (active !== id) onPick(id);
+              }, "onClick")
+            }, h2(Icon, { name: icon }), label))
           ),
           h2("div", { className: "kd-settings-content" }, children)
         )
@@ -10894,10 +10851,10 @@ ${lines[index]}`;
       );
     }
     __name(MobileBar, "MobileBar");
-    function ResultBanner({ attempt }) {
+    function ResultBanner({ attempt, inWrongBook }) {
       if (!attempt) return null;
       const status = statusLabel(attempt.result);
-      const text = attempt.result === "correct" ? "本题作答正确" : attempt.result === "wrong" ? attempt.mode === "giveup" ? "本题标记为未能作答，已进入错题本" : "本题作答错误，已进入错题本" : "已查看答案，等待你判定「作答正确 / 作答错误」";
+      const text = attempt.result === "correct" ? "本题作答正确" : attempt.result === "wrong" ? (attempt.mode === "giveup" ? "本题标记为未能作答" : "本题作答错误") + (inWrongBook ? "，已进入错题本" : "") : "已查看答案，等待你判定「作答正确 / 作答错误」";
       return h2(
         "div",
         { className: "kd-actions", style: { marginTop: "0", marginBottom: "10px" } },
@@ -10914,7 +10871,7 @@ ${lines[index]}`;
         ...attempts.map((attempt, index) => h2(
           "div",
           { className: "kd-row", key: attempt.id },
-          h2("span", { className: "kd-meta" }, `${index + 1}. ${formatDateTime(attempt.at)} · ${statusLabel(attempt.result).text}${attempt.mode === "giveup" ? " · 未能作答" : attempt.mode === "done" ? " · 作答完毕" : ""}${attempt.choice ? ` · 选择 ${displayChoice(attempt.choice, attempt.displayOrder)}` : ""}`),
+          h2("span", { className: "kd-meta" }, `${index + 1}. ${formatDateTime(attempt.at)} · ${statusLabel(attempt.result).text}${attempt.mode === "giveup" ? " · 未能作答" : attempt.mode === "done" ? " · 作答完毕" : ""}${attempt.choice ? ` · 选择 ${attempt.choice}` : ""}`),
           onInspect ? h2(Btn, { small: true, variant: "ghost", onClick: /* @__PURE__ */ __name(() => onInspect(attempt.id), "onClick") }, "查看当时答案") : null
         ))
       );
@@ -10929,7 +10886,6 @@ ${lines[index]}`;
     }
     __name(VerificationMarkdown, "VerificationMarkdown");
     function AnswerBlock({ question, focused, onRevise, revising, onRemoveWrong, onInspect }) {
-      const order = question.lastAttempt?.displayOrder;
       const answer = question.answer;
       if (!answer) {
         if (focused || question.answerState !== "revealed") return null;
@@ -10965,13 +10921,13 @@ ${lines[index]}`;
               "div",
               { className: "kd-answer-block kd-answer-copy" },
               h2("div", { className: "kd-answer-label" }, T.answer),
-              h2(AnswerMarkdown, { text: optionReferences(answer.answer, order) || "（题库未提供参考答案）" })
+              h2(AnswerMarkdown, { text: answer.answer || "（题库未提供参考答案）" })
             ),
             h2(
               "div",
               { className: "kd-answer-block kd-answer-copy" },
               h2("div", { className: "kd-answer-label" }, T.explanation),
-              h2(AnswerMarkdown, { text: optionReferences(answer.explanation, order) || "（题库未提供解析）" })
+              h2(AnswerMarkdown, { text: answer.explanation || "（题库未提供解析）" })
             ),
             focused ? null : h2(
               "div",
@@ -11029,7 +10985,7 @@ ${lines[index]}`;
                   "div",
                   { key: index },
                   "校验视角独立求解：",
-                  h2(VerificationMarkdown, { text: optionReferences(entry.independentAnswer, order) }),
+                  h2(VerificationMarkdown, { text: entry.independentAnswer }),
                   entry.attempt ? `（第 ${entry.attempt} 次命题）` : null
                 )));
               })(),
@@ -11044,7 +11000,6 @@ ${lines[index]}`;
       q,
       busy,
       choice,
-      optionOrder,
       onSelect,
       onReveal,
       onJudge,
@@ -11069,9 +11024,6 @@ ${lines[index]}`;
       const last = q.lastAttempt;
       const isChoice = typeof q.isChoice === "boolean" ? q.isChoice : isChoiceType(q.type);
       const canSelect = isChoice && (q.canSelect ?? q.options?.length >= 2);
-      const order = revealed ? last?.optionOrder : optionOrder;
-      const labels2 = revealed ? last?.displayOrder : optionOrder;
-      const options = order && canSelect ? [...q.options].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)) : q.options;
       const answerKey = q.answer?.answerKey || "";
       const selected = revealed ? last?.choice || "" : choice;
       const difficultyUnverified = q.examAlignment?.status === "difficulty-unverified";
@@ -11151,9 +11103,9 @@ ${lines[index]}`;
               ...(q.examAlignment.warnings || []).map((warning, i) => h2("div", { key: i, className: "kd-meta" }, warning))
             ) : null
           ) : null,
-          h2("div", { className: "kd-stem" }, h2(Markdown, { text: optionReferences(q.stem, labels2) })),
+          h2("div", { className: "kd-stem" }, h2(Markdown, { text: q.stem })),
           isChoice && !canSelect ? h2("div", { className: "kd-msg-meta" }, "本题选项不完整，可跳过或查看答案后自行判定。") : null,
-          canSelect ? h2("div", { className: "kd-options" }, options.map((option) => {
+          canSelect ? h2("div", { className: "kd-options" }, q.options.map((option) => {
             const isSelected = selected.split("").includes(option.key);
             const isRight = revealed && answerKey.split("").includes(option.key);
             const isWrongPick = revealed && answerKey && isSelected && !isRight;
@@ -11170,11 +11122,11 @@ ${lines[index]}`;
                 disabled: revealed || busy === "reveal",
                 onClick: /* @__PURE__ */ __name(() => onSelect(option.key), "onClick")
               },
-              h2("span", { className: "kd-option-key" }, displayKey(option.key, labels2)),
-              h2("div", { className: "kd-option-text" }, h2(Markdown, { text: optionReferences(option.text, labels2) }))
+              h2("span", { className: "kd-option-key" }, option.key),
+              h2("div", { className: "kd-option-text" }, h2(Markdown, { text: option.text }))
             );
           })) : null,
-          revealed && !focused ? h2(ResultBanner, { attempt: last }) : null,
+          revealed && !focused ? h2(ResultBanner, { attempt: last, inWrongBook: q.wrongEver }) : null,
           !focused || !revealed ? h2(
             "div",
             { className: "kd-actions" },
@@ -12111,7 +12063,7 @@ ${lines[index]}`;
       );
     }
     __name(BankItemPreview, "BankItemPreview");
-    function BanksModal({ boot, importResult, onClose, onPickFile, onDelete, onCommit, onCancelImport, committing, embedded }) {
+    function BanksModal({ boot, importResult, onClose, onPickFile, onDelete, onCommit, onCancelImport, committing, importing, embedded }) {
       const [excluded, setExcluded] = useState([]);
       const [previewPage, setPreviewPage] = useState(0);
       if (importResult) {
@@ -12122,7 +12074,7 @@ ${lines[index]}`;
           Modal,
           {
             embedded,
-            title: `${T.preview}（${importResult.name}）`,
+            title: `${importResult.mode === "local" ? "本地解析预览" : T.preview}（${importResult.name}）`,
             onClose: onCancelImport,
             wide: true,
             footer: [
@@ -12200,7 +12152,16 @@ ${lines[index]}`;
           )
         );
       }
-      const importButton = h2(Btn, { key: "import", variant: "primary", onClick: onPickFile }, h2(Icon, { name: "upload", size: 13 }), T.import);
+      const importButtons = [
+        h2(Btn, { key: "local", onClick: /* @__PURE__ */ __name(() => onPickFile("local"), "onClick"), disabled: importing, ariaDescribedBy: "kd-bank-local-hint" }, "本地解析 Markdown"),
+        h2(Btn, {
+          key: "model",
+          variant: "primary",
+          onClick: /* @__PURE__ */ __name(() => onPickFile("model"), "onClick"),
+          disabled: importing,
+          ariaDescribedBy: "kd-bank-model-hint"
+        }, "使用默认模型识别")
+      ];
       return h2(
         Modal,
         {
@@ -12208,28 +12169,46 @@ ${lines[index]}`;
           title: T.manageBanks,
           onClose,
           wide: true,
-          headerActions: embedded ? importButton : null,
-          footer: embedded ? null : [importButton, h2(Btn, { key: "close", onClick: onClose }, T.close)]
+          headerActions: embedded ? importButtons : null,
+          footer: embedded ? null : [...importButtons, h2(Btn, { key: "close", onClick: onClose }, T.close)]
         },
         h2(
-          ManageSection,
-          { title: `已导入题库 · ${(boot.banks || []).length} 份`, hint: T.importHint },
-          (boot.banks || []).length ? boot.banks.map((bank) => h2(ManageFileRow, {
-            key: bank.id,
-            icon: "book",
-            name: bank.name,
-            meta: `导入于 ${formatDateTime(bank.importedAt)}`,
-            badges: [
-              `${bank.itemCount} 道`,
-              bank.kind === "pdf" ? "PDF" : "文本文档",
-              ...bank.pendingAnswers ? [`${bank.pendingAnswers} 道答案待核验`] : []
-            ],
-            action: h2(Btn, { small: true, variant: "danger", onClick: /* @__PURE__ */ __name(() => onDelete(bank), "onClick") }, h2(Icon, { name: "trash", size: 13 }), T.deleteBank)
-          })) : h2(EmptyState, {
-            icon: "upload",
-            title: "还没有导入题库",
-            body: "导入并核对题目后，即可在科目管理中将题库设为出题来源。"
-          })
+          "div",
+          { className: "kd-manage-stack" },
+          h2(
+            ManageSection,
+            { title: "导入方式" },
+            h2(
+              "p",
+              { id: "kd-bank-model-hint", className: "kd-meta" },
+              "模型识别支持 PDF、TXT 和 Markdown。文件正文会发送给 DSH 配置的默认模型服务，扫描页还会发送页面图像。"
+            ),
+            h2(
+              "p",
+              { id: "kd-bank-local-hint", className: "kd-meta" },
+              "按题号分隔并逐题标注答案的 Markdown 可在本机解析。两种方式都可以先核对预览，再选题入库。"
+            )
+          ),
+          h2(
+            ManageSection,
+            { title: `已导入题库 · ${(boot.banks || []).length} 份` },
+            (boot.banks || []).length ? boot.banks.map((bank) => h2(ManageFileRow, {
+              key: bank.id,
+              icon: "book",
+              name: bank.name,
+              meta: `导入于 ${formatDateTime(bank.importedAt)}`,
+              badges: [
+                `${bank.itemCount} 道`,
+                bank.kind === "pdf" ? "PDF" : "文本文档",
+                ...bank.pendingAnswers ? [`${bank.pendingAnswers} 道答案待核验`] : []
+              ],
+              action: h2(Btn, { small: true, variant: "danger", onClick: /* @__PURE__ */ __name(() => onDelete(bank), "onClick") }, h2(Icon, { name: "trash", size: 13 }), T.deleteBank)
+            })) : h2(EmptyState, {
+              icon: "upload",
+              title: "还没有导入题库",
+              body: "导入并核对题目后，即可在科目管理中将题库设为出题来源。"
+            })
+          )
         )
       );
     }
@@ -12657,7 +12636,6 @@ ${lines[index]}`;
     __name(BackupModal, "BackupModal");
     function AttemptModal({ record, onClose }) {
       const { lastAttempt, answer, answerVersionUnknown } = record;
-      const order = lastAttempt.displayOrder;
       return h2(
         Modal,
         {
@@ -12665,19 +12643,19 @@ ${lines[index]}`;
           onClose,
           footer: h2(Btn, { onClick: onClose }, "关闭")
         },
-        h2("p", { className: "kd-meta" }, `${formatDateTime(lastAttempt.at)} · ${statusLabel(lastAttempt.result).text}` + (lastAttempt.choice ? ` · 选择 ${displayChoice(lastAttempt.choice, order)}` : "")),
-        lastAttempt.optionOrder ? [...lastAttempt.optionOrder].map((key) => h2(
+        h2("p", { className: "kd-meta" }, `${formatDateTime(lastAttempt.at)} · ${statusLabel(lastAttempt.result).text}` + (lastAttempt.choice ? ` · 选择 ${lastAttempt.choice}` : "")),
+        ...(record.options || []).map((option) => h2(
           "div",
-          { key, className: "kd-row" },
-          h2("strong", null, displayKey(key, order)),
-          h2(Markdown, { text: optionReferences(record.options.find((o) => o.key === key)?.text, order) })
-        )) : null,
+          { key: option.key, className: "kd-row" },
+          h2("strong", null, option.key),
+          h2(Markdown, { text: option.text })
+        )),
         answer ? h2(
           "div",
           { className: "kd-answer-copy" },
           answer.versionId ? h2("p", { className: "kd-meta" }, `版本 ${answer.versionId}`) : null,
-          h2(AnswerMarkdown, { text: optionReferences(answer.answer, order) || "（无参考答案）" }),
-          h2(AnswerMarkdown, { text: optionReferences(answer.explanation, order) || "（无解析）" })
+          h2(AnswerMarkdown, { text: answer.answer || "（无参考答案）" }),
+          h2(AnswerMarkdown, { text: answer.explanation || "（无解析）" })
         ) : h2("p", null, answerVersionUnknown ? "这条旧作答无法确认当时的答案版本。" : "这次作答没有可用的参考答案。")
       );
     }
@@ -13411,7 +13389,7 @@ ${lines[index]}`;
   __name(createStudyMemoryPage, "createStudyMemoryPage");
 
   // ui/page.js
-  var SETTINGS_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers", "exam-date", "practice", "backup", "about"]);
+  var SETTINGS_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers", "exam-date", "backup", "about"]);
   var MANAGEMENT_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers"]);
   var MAX_NOTIFICATIONS = 3;
   var LIST_ROW_SELECTOR = ".kd-list-row[data-question-id]";
@@ -13539,6 +13517,8 @@ ${lines[index]}`;
       const countsRequest = useRef(0);
       const [management, setManagement] = useState(null);
       const [managementAttempt, setManagementAttempt] = useState(0);
+      const [dailyProgress, setDailyProgress] = useState(null);
+      const localBankFileRef = useRef(null);
       const managementSection = MANAGEMENT_SECTIONS.has(modal?.kind) ? modal.kind : null;
       const questionFocused = Boolean(focusedQuestionId && view === "detail" && question?.id === focusedQuestionId && !modal && !studyPage);
       currentView.current = { subjectId, kind, view, page: list?.page || 1, loading: busy === "list", filters, failures: boot?.failures };
@@ -13676,9 +13656,9 @@ ${lines[index]}`;
         setKind("today");
         setThreadOpen(false);
         setView("detail");
-        const previousFailure = !manual && currentView.current.failures?.[sid]?.message;
-        setBusy(previousFailure ? "" : "daily");
-        setFail(previousFailure || "");
+        setBusy("daily");
+        setDailyProgress(null);
+        setFail(!manual && currentView.current.failures?.[sid]?.message || "");
         setQuestion(null);
         setThread(null);
         setLocalRedo(false);
@@ -13687,6 +13667,7 @@ ${lines[index]}`;
         try {
           const result = await rpc("ensureDaily", { subjectId: sid, ...manual ? { manual: true } : {} });
           if (request === dailyRequest.current) {
+            if ((result.created || result.completed) && result.question) setBusy("daily-complete");
             setFail(result.status === "failed" ? result.message : "");
             setQuestion(result.question || null);
             setLocalRedo(Boolean(result.question && redoQuestions.current.has(result.question.id)));
@@ -13695,10 +13676,42 @@ ${lines[index]}`;
         } catch (issue) {
           if (request === dailyRequest.current) setFail(issue.message);
         } finally {
-          if (request === dailyRequest.current) setBusy("");
+          if (request === dailyRequest.current) setBusy((current) => current === "daily-complete" ? current : "");
           await refreshBoot();
         }
       }, [refreshBoot]);
+      const completionRequest = busy === "daily-complete" ? dailyRequest.current : null;
+      useEffect(/* @__PURE__ */ __name(function openCompletedDaily() {
+        if (completionRequest === null) return;
+        const timer = window.setTimeout(() => {
+          if (completionRequest === dailyRequest.current) setBusy("");
+        }, 1e3);
+        return () => window.clearTimeout(timer);
+      }, "openCompletedDaily"), [completionRequest]);
+      const progressRequest = busy === "daily" && kind === "today" && subjectId && !question ? dailyRequest.current : null;
+      useEffect(/* @__PURE__ */ __name(function pollDailyProgress() {
+        if (progressRequest === null) return;
+        let stopped = false;
+        let timer;
+        const isCurrent = /* @__PURE__ */ __name(() => !stopped && progressRequest === dailyRequest.current, "isCurrent");
+        const poll = /* @__PURE__ */ __name(async () => {
+          if (!isCurrent()) return;
+          try {
+            const { progress } = await rpc("dailyProgress", { subjectId });
+            if (isCurrent() && progress) {
+              if (progress.percent === 100) return;
+              setDailyProgress(progress);
+            }
+          } catch {
+          }
+          if (isCurrent()) timer = window.setTimeout(poll, 750);
+        }, "poll");
+        poll();
+        return () => {
+          stopped = true;
+          window.clearTimeout(timer);
+        };
+      }, "pollDailyProgress"), [progressRequest, subjectId]);
       const showSubject = useCallback((sid) => {
         setSubjectId(sid);
         setList(null);
@@ -13893,13 +13906,13 @@ ${lines[index]}`;
           if (request === dailyRequest.current) setBusy("");
         }
       }, "nextReview");
-      const inspectAttempt = /* @__PURE__ */ __name(async (attemptId2) => {
+      const inspectAttempt = /* @__PURE__ */ __name(async (attemptId) => {
         const request = dailyRequest.current;
         const history = ++historyRequest.current;
         try {
-          const result = await rpc("getQuestion", { qid: question.id, attemptId: attemptId2 });
+          const result = await rpc("getQuestion", { qid: question.id, attemptId });
           if (request !== dailyRequest.current || history !== historyRequest.current) return;
-          if (result.question.lastAttempt?.id !== attemptId2) throw new Error("本次作答记录已不可用");
+          if (result.question.lastAttempt?.id !== attemptId) throw new Error("本次作答记录已不可用");
           setModal({ kind: "attempt", record: result.question });
         } catch (issue) {
           if (request === dailyRequest.current && history === historyRequest.current) notify(issue.message, "bad");
@@ -13960,21 +13973,10 @@ ${lines[index]}`;
           }
         });
       }, [notify, refreshCounts]);
-      const optionKeys = question?.options?.map((option) => option.key).join("") || "";
-      const attemptId = attemptRef.current;
-      const optionOrder = useMemo(() => {
-        if (!boot?.settings?.shuffleOptions || !["single", "multiple"].includes(question?.type)) return "";
-        const keys = [...optionKeys];
-        for (let i = keys.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [keys[i], keys[j]] = [keys[j], keys[i]];
-        }
-        return keys.join("");
-      }, [attemptId, optionKeys, question?.type, boot?.settings?.shuffleOptions]);
       const reveal = useCallback(async (mode) => {
         if (!question) return;
         const request = dailyRequest.current;
-        const attemptId2 = attemptRef.current;
+        const attemptId = attemptRef.current;
         setBusy("reveal");
         const showSaved = /* @__PURE__ */ __name((saved) => {
           setQuestion(saved);
@@ -13986,18 +13988,17 @@ ${lines[index]}`;
             qid: question.id,
             mode,
             choice: mode === "submit" ? choice : "",
-            attemptId: attemptId2,
-            fromReview: kind === "review",
-            ...optionOrder ? { optionOrder, positionalLabels: true } : {}
+            attemptId,
+            fromReview: kind === "review"
           });
           if (request === dailyRequest.current) showSaved(result.question);
           showReviewRemoval(question.id, result.reviewRemovalId);
           refreshCounts();
         } catch (issue) {
           if (request !== dailyRequest.current) return;
-          const saved = await rpc("getQuestion", { qid: question.id, attemptId: attemptId2 }).catch(() => null);
+          const saved = await rpc("getQuestion", { qid: question.id, attemptId }).catch(() => null);
           if (request !== dailyRequest.current) return;
-          if (saved?.question?.lastAttempt?.id === attemptId2) {
+          if (saved?.question?.lastAttempt?.id === attemptId) {
             showSaved(saved.question);
             const last = saved.question.lastAttempt;
             const changed = last.mode !== mode || mode === "submit" && last.choice !== choice;
@@ -14010,7 +14011,7 @@ ${lines[index]}`;
         } finally {
           if (request === dailyRequest.current) setBusy("");
         }
-      }, [question, choice, kind, optionOrder, notify, refreshCounts, showReviewRemoval]);
+      }, [question, choice, kind, notify, refreshCounts, showReviewRemoval]);
       const judge = useCallback(async (verdict) => {
         if (!question) return;
         if (!question.lastAttempt?.id) {
@@ -14052,7 +14053,7 @@ ${lines[index]}`;
         const request = dailyRequest.current;
         const threadVersion = ++threadRequest.current;
         const isCurrent = /* @__PURE__ */ __name(() => request === dailyRequest.current && threadVersion === threadRequest.current, "isCurrent");
-        const result = await rpc("followup", { qid: question.id, message: text, clientMessageId: messageId }, (delta) => {
+        const result = await rpc("followup", { qid: question.id, message: text, clientMessageId: messageId, attemptId: question.lastAttempt?.id }, (delta) => {
           if (isCurrent()) onDelta?.(delta);
         });
         if (isCurrent()) setThread(result.thread);
@@ -14184,25 +14185,27 @@ ${lines[index]}`;
         notify(draft.deleteSubjectIds?.length ? "科目设置已保存，所选科目及其历史题目已删除" : "科目设置已保存");
         if (next !== subjectId) showSubject(next);
       }, "saveSubjects");
-      const pickFile = useCallback(() => {
-        if (fileRef.current) {
-          fileRef.current.value = "";
-          fileRef.current.click();
+      const pickFile = useCallback((mode) => {
+        const input = (mode === "local" ? localBankFileRef : fileRef).current;
+        if (input) {
+          input.value = "";
+          input.click();
         }
       }, []);
-      const onFile = useCallback(async (event) => {
+      const onFile = useCallback(async (event, mode) => {
         const file = event.target.files?.[0];
         if (!file) return;
         setBusy("import");
         try {
-          const payload = await readBankFile(file);
+          const payload = await readBankFile(file, mode);
           const result = await rpc("importBank", {
             name: file.name.replace(/\.[^.]+$/, ""),
             fileName: file.name,
             kind: payload.kind,
             text: payload.text,
             base64: payload.base64,
-            subjectId: subjectId || ""
+            subjectId: subjectId || "",
+            mode
           });
           setModal({ kind: "banks", importResult: result });
         } catch (issue) {
@@ -14375,18 +14378,37 @@ ${lines[index]}`;
           });
         }
         if (!subjectVisible) return null;
-        if (busy === "daily" && !question) {
+        if (busy === "daily-complete" || busy === "daily" && !question && (!fail || dailyProgress)) {
+          const { percent = 0, label = "正在连接出题服务", elapsedSeconds, modelState } = dailyProgress || {};
+          const completed = busy === "daily-complete";
+          const value = completed ? 100 : percent;
+          const elapsed = Number.isInteger(elapsedSeconds) ? `${elapsedSeconds >= 60 ? `${Math.floor(elapsedSeconds / 60)} 分 ` : ""}${elapsedSeconds % 60} 秒` : "";
           return h2(
             "div",
-            { className: "kd-loading" },
-            h2("span", { className: "kd-spinner" }),
-            T.generating,
+            { className: "kd-loading kd-generation" },
             h2(
               "div",
-              { className: "kd-msg-meta", style: { marginTop: "8px" } },
-              "先出题，再仅凭题干和选项盲解并比对答案；分歧交由主裁，仍无法确定就重新出题或阻止发布。首次出题可能需要较长时间。"
+              { className: "kd-generation-title", role: completed ? "status" : void 0 },
+              completed ? "出题完成" : T.generating
             ),
-            h2(Btn, { variant: "ghost", onClick: /* @__PURE__ */ __name(() => cancelWork("daily"), "onClick") }, "取消生成")
+            h2(
+              "div",
+              { className: "kd-generation-meter" },
+              h2(
+                "div",
+                { className: "kd-generation-stage" },
+                completed ? null : h2("span", { role: "status" }, label),
+                h2("strong", { "aria-hidden": true }, `${value}%`)
+              ),
+              h2("progress", { value, max: 100, "aria-label": "出题阶段进度" }),
+              !completed && (elapsed || modelState) ? h2(
+                "div",
+                { className: "kd-generation-details kd-meta" },
+                modelState ? h2("span", { role: "status" }, modelState === "receiving" ? "正在接收模型输出" : "等待模型返回") : null,
+                elapsed ? h2("span", { className: "kd-generation-elapsed" }, `本阶段已用 ${elapsed}`) : null
+              ) : null
+            ),
+            completed ? null : h2(Btn, { variant: "ghost", onClick: /* @__PURE__ */ __name(() => cancelWork("daily"), "onClick") }, "取消生成")
           );
         }
         if (kind === "today" && !question && dailyPlan?.todaySkipped) {
@@ -14517,7 +14539,6 @@ ${lines[index]}`;
         if (view === "detail" && question) {
           return h2(QuestionPane, {
             q: question,
-            optionOrder,
             focused: questionFocused,
             onToggleFocus: toggleQuestionFocus,
             busy,
@@ -14653,6 +14674,7 @@ ${lines[index]}`;
               boot: panelBoot,
               key: modal.importResult?.importId || "banks",
               importResult: modal.importResult,
+              importing: busy === "import",
               committing: busy === "commit",
               onPickFile: pickFile,
               onCommit: commitBank,
@@ -14688,33 +14710,6 @@ ${lines[index]}`;
               if (warning) window.alert(warning);
               window.location.reload();
             }, "onRestored") });
-          case "practice":
-            return h2(
-              components.Modal,
-              { title: "作答设置", embedded: true },
-              h2(
-                "label",
-                { className: "kd-manage-card kd-row" },
-                h2("input", {
-                  type: "checkbox",
-                  checked: boot?.settings?.shuffleOptions === true,
-                  disabled: settingsBusy,
-                  onChange: /* @__PURE__ */ __name(async (event) => {
-                    const shuffleOptions = event.target.checked;
-                    setSettingsBusy(true);
-                    try {
-                      const result = await rpc("saveSettings", { shuffleOptions });
-                      setBoot((current) => ({ ...current, settings: { ...current.settings, shuffleOptions: result.settings.shuffleOptions } }));
-                    } catch (issue) {
-                      notify(issue.message, "bad");
-                    } finally {
-                      setSettingsBusy(false);
-                    }
-                  }, "onChange")
-                }),
-                "随机排列单选题和多选题的选项"
-              )
-            );
           case "about":
             return h2(AboutPanel, { currentVersion: boot?.pluginVersion });
         }
@@ -14842,7 +14837,14 @@ ${lines[index]}`;
             type: "file",
             accept: STUDY_FILE_ACCEPT,
             style: { display: "none" },
-            onChange: onFile
+            onChange: /* @__PURE__ */ __name((event) => onFile(event, "model"), "onChange")
+          }),
+          h2("input", {
+            ref: localBankFileRef,
+            type: "file",
+            accept: MARKDOWN_FILE_ACCEPT,
+            style: { display: "none" },
+            onChange: /* @__PURE__ */ __name((event) => onFile(event, "local"), "onChange")
           }),
           h2(
             Presence,
@@ -14894,7 +14896,7 @@ ${lines[index]}`;
             "div",
             { className: "kd-loading", style: { position: "absolute", inset: "auto 0 60px 0", zIndex: 45, pointerEvents: "none" } },
             h2("span", { className: "kd-spinner" }),
-            busy === "import" ? "正在读取文件并让模型识别题目…" : "正在入库…"
+            busy === "import" ? "正在识别题库…" : "正在入库…"
           ) : null
         )
       );

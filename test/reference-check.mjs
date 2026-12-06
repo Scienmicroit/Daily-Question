@@ -87,7 +87,7 @@ function typedRun({papers=[],fitOverride,scopeOverride,stemPrefix='本轮第',ou
         response.paperEvidence = payload.references.sources.filter((s)=>s.kind==='paper').map((source,i) => ({
           sourceId:source.id,quote:response.paperEvidence[i].quote,
         }))
-        reply = {...response,coverageMatched:true,...fitOverride}
+        reply = {...response,coverageMatched:true,...(typeof fitOverride === 'function' ? fitOverride(payload) : fitOverride)}
       } else if (system.includes('考研范围评审员')) {
         const payload = JSON.parse(prompt)
         calls.push({role:'scope',payload})
@@ -129,6 +129,21 @@ assert.equal(fitInputs.length, 2, '片段证据不够时重新核对全文')
 assert(fitInputs[0].excerpt && fitInputs[0].text.length <= 4000 && !fitInputs[0].text.includes(outlineQuote))
 assert.equal(fitInputs[1].text, longOutline.text)
 assert.equal(focusedResult.question.examAlignment.outlineEvidence[0].quote, outlineQuote)
+const insufficient = typedRun({ papers: fillOnly, outline: longOutline, fitOverride: ({ references }) =>
+  references.sources[0].excerpt ? { inScope: false, examComparable: false, evidenceInsufficient: true, issues: ['范围摘录缺少所需章节'] } : {},
+})
+assert.equal((await insufficient.run()).question.examAlignment.status, 'passed')
+assert.equal(insufficient.calls.filter((call) => call.role === 'difficulty').length, 2)
+for (const fitOverride of [
+  { inScope: false, issues: ['超出大纲'] },
+  { examComparable: false, issues: ['题目难度明显偏高'] },
+]) {
+  const rejected = typedRun({ papers: fillOnly, outline: longOutline, fitOverride })
+  await assert.rejects(rejected.run(), /已阻止发布/)
+  const inputs = rejected.calls.filter((call) => call.role === 'difficulty')
+  assert.equal(inputs.length, rejected.calls.filter((call) => call.role === 'writer').length)
+  assert(inputs.every((call) => call.payload.references.sources[0].excerpt))
+}
 const switched = typedRun({papers:[...choiceOnly,fillOnly[0],{...fillOnly[0],url:fillOnly[0].url+'-copy'}]})
 const changed = await switched.run()
 assert.equal(changed.question.type,'fill','真题不足时仍按原计划题型出题')

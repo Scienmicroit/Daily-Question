@@ -522,6 +522,25 @@ const redo = resolve(components.QuestionPane({ localRedo: true, choice: '', q: {
 } }))
 check('重新作答隐藏答案解析和可能泄题的校验结论', !textOf(redo).includes('SECRET') && textOf(redo).includes('提交答案'))
 check('重新作答时隐藏追问按钮', !textOf(redo).includes('本题追问'))
+{
+  const lastAttempt = { choice: 'AC', result: 'correct', optionOrder: 'CAB', displayOrder: 'CAB' }
+  const record = {
+    type: 'multiple', answerState: 'revealed', attemptCount: 1, lastAttempt, attempts: [lastAttempt],
+    options: [{ key: 'A', text: '甲' }, { key: 'B', text: '乙' }, { key: 'C', text: '以上说法都正确' }],
+    answer: { versionId: 'old', answer: 'AC', answerKey: 'AC', explanation: 'A、C两项成立。矩阵 A 中所含元素均为正。' },
+  }
+  for (const [label, view] of [
+    ['重做旧题', components.QuestionPane({ q: record, choice: '', localRedo: true })],
+    ['旧题详情', components.QuestionPane({ q: record })],
+    ['历史回看', components.AttemptModal({ record })],
+  ]) {
+    const copy = textOf(resolve(view))
+    check(label + '按原顺序和字母显示选项', copy.includes('A甲B乙C以上说法都正确'))
+    if (label !== '重做旧题') {
+      check(label + '按原字母显示作答和解析', copy.includes('选择 AC') && copy.includes(record.answer.explanation))
+    }
+  }
+}
 const scopeOnly = resolve(components.QuestionPane({ q: {
   id:'scope-only',type:'fill',options:[],difficulty:3,attemptCount:0,
   answerStatus:'verified',favorite:true,wrongEver:true,
@@ -722,9 +741,8 @@ check('全屏设置标题左侧提供返回按钮', settingsHeaderButtons.length
   && settingsNav.children[0].children[0].children[0] === settingsBack && closeRequested)
 const sectionButtons = []
 walk(settingsNav, (node) => { if (node.props.className === 'kd-settings-option') sectionButtons.push(node) })
-check('设置左侧按顺序列出管理功能和关于', sectionButtons.map(textOf).join() === '科目管理,题库管理,大纲管理,真题管理,考研日期,作答设置,备份与恢复,关于')
+check('设置左侧按顺序列出管理功能和关于', sectionButtons.map(textOf).join() === '科目管理,题库管理,大纲管理,真题管理,考研日期,备份与恢复,关于')
 for (const [entry, label, expected] of [
-  [settingsNav, '作答设置', '原题字母'],
   [resolve(components.SubjectNav({ boot: archivedBoot })), '记忆与建议', '薄弱点'],
   [resolve(components.MobileBar({ boot: archivedBoot })), '记忆与建议', '归并建议'],
 ]) {
@@ -748,15 +766,28 @@ check('关于显示简介、GitHub 仓库和当前版本', textOf(about).include
   && textOf(about).includes('当前版本 v2.2.0') && repoLink?.props.href === 'https://github.com/Scienmicroit/Daily-Question'
   && repoLink.props.className.includes('kd-btn') && repoLink.children.some((node) => node.type === 'svg')
   && textOf(repoLink) === 'Github')
+const bankImportModes = []
+const bankImportPanel = components.BanksModal({ boot: archivedBoot, embedded: true, onPickFile: (mode) => bankImportModes.push(mode) })
 for (const [panel, labels] of [
   [components.SubjectsModal({ boot: { settings: { subjects: [] } }, embedded: true }), '撤销保存'],
-  [components.BanksModal({ boot: archivedBoot, embedded: true }), '导入题库'],
+  [bankImportPanel, '本地解析 Markdown使用默认模型识别'],
 ]) {
   const tree = resolve(panel)
   const header = tree.children.find((node) => node?.props?.className === 'kd-modal-head')
   check('功能按钮位于各自功能标题旁', textOf(header).endsWith(labels))
   check('功能按钮不占用底栏', !tree.children.some((node) => node?.props?.className === 'kd-modal-foot'))
 }
+const bankHints = new Map()
+const bankImportButtons = []
+walk(resolve(bankImportPanel), (node) => {
+  if (node.props.id?.startsWith('kd-bank-')) bankHints.set(node.props.id, textOf(node))
+  if (node.type === 'button' && node.props['aria-describedby']) bankImportButtons.push(node)
+})
+for (const button of bankImportButtons) button.props.onClick()
+check('确认文件前可了解导入如何处理内容，并选择本地解析或模型识别',
+  bankImportModes.join() === 'local,model'
+  && bankHints.get(bankImportButtons[0]?.props['aria-describedby'])?.includes('可在本机解析')
+  && bankHints.get(bankImportButtons[1]?.props['aria-describedby'])?.includes('正文会发送给 DSH'))
 const previousReader=globalThis.FileReader
 globalThis.FileReader=class { readAsText() { this.result='考试范围包括函数极限、连续性及导数应用。';this.onload() } }
 try {

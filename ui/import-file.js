@@ -1,6 +1,7 @@
-import { BANK_PDF_BYTES, BANK_TEXT_LIMIT } from '../lib/import-limits.js'
+import { BANK_PDF_BYTES, BANK_TEXT_LIMIT, isMarkdownFile } from '../lib/import-limits.js'
 
 export const STUDY_FILE_ACCEPT = '.pdf,.txt,.md,.markdown'
+export const MARKDOWN_FILE_ACCEPT = '.md,.markdown'
 
 async function readImport(file, pdfLimit, textLimit) {
   const isPdf = /\.pdf$/i.test(file.name)
@@ -26,7 +27,8 @@ async function readImport(file, pdfLimit, textLimit) {
   })
 }
 
-export function readBankFile(file) {
+export async function readBankFile(file, mode) {
+  if (mode === 'local' && !isMarkdownFile(file.name)) throw new Error('本地解析仅支持 .md 或 .markdown 文件')
   return readImport(file, BANK_PDF_BYTES, BANK_TEXT_LIMIT)
 }
 

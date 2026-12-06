@@ -84,6 +84,98 @@ function fixture(responder,detail=false,initialBoot,window={}) {
 }
 
 {
+  const generations = []
+  const timers = new Map()
+  let readProgress = () => ({ progress: { percent: 45, label: '正在独立解题', elapsedSeconds: 2, modelState: 'waiting' } })
+  const boot = { settings: { subjects: ['math1'], activeSubject: 'math1' }, subjects: [{ id: 'math1' }] }
+  const ui = fixture((op, args, headers) => {
+    if (op === 'dailyProgress') {
+      assert.deepEqual(args, { subjectId: 'math1' })
+      return readProgress()
+    }
+    if (op !== 'ensureDaily') return { items: [] }
+    assert.equal(headers.accept, undefined)
+    const generation = deferred()
+    generations.push(generation)
+    return generation.promise
+  }, false, boot, {
+    setTimeout(fn, delay) { const id = Symbol(); timers.set(id, { fn, delay }); return id },
+    clearTimeout(id) { timers.delete(id) },
+  })
+  const runNextTimer = () => {
+    const [[id, { fn }]] = timers
+    timers.delete(id)
+    return fn()
+  }
+  ui.effect('initialize')
+  await tick()
+  assert.equal(ui.props('progress').value, 0)
+  const stopFirstPoll = ui.effect('pollDailyProgress')
+  await tick()
+  assert.equal(ui.props('progress').value, 45)
+  assert(ui.node((node) => node?.children?.includes('45%')))
+  assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('正在独立解题')))
+  assert(ui.node((node) => node?.children?.includes('本阶段已用 2 秒')))
+  assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('等待模型返回')))
+  readProgress = () => ({ progress: { percent: 45, label: '正在独立解题', elapsedSeconds: 63, modelState: 'waiting' } })
+  await runNextTimer()
+  assert.equal(ui.props('progress').value, 45)
+  assert(ui.node((node) => node?.children?.includes('本阶段已用 1 分 3 秒')))
+  readProgress = () => ({ progress: { percent: 45.7, label: '正在独立解题', elapsedSeconds: 64, modelState: 'receiving' } })
+  await runNextTimer()
+  assert.equal(ui.props('progress').value, 45.7)
+  assert(ui.node((node) => node?.children?.includes('45.7%')))
+  assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('正在接收模型输出')))
+
+  const staleStatus = deferred()
+  readProgress = () => staleStatus.promise
+  const stalePoll = runNextTimer()
+  ui.props('TabBar').onPick('all')
+  stopFirstPoll()
+  await tick()
+  ui.props('TabBar').onPick('today')
+  await tick()
+  staleStatus.resolve({ progress: { percent: 95, label: '正在保存题目' } })
+  generations[0].resolve({ question: { id: 'stale' } })
+  await stalePoll
+  await tick()
+  assert.equal(ui.props('progress').value, 0, '回到今日题目时忽略上一请求的进度')
+  readProgress = () => ({ progress: { percent: 62, label: '正在比对答案与解析' } })
+  const stopSecondPoll = ui.effect('pollDailyProgress')
+  await tick()
+  assert.equal(ui.props('progress').value, 62)
+  readProgress = () => ({ progress: { percent: 100, label: '题目已就绪' } })
+  await runNextTimer()
+  assert.equal(ui.props('progress').value, 62, '完成页从出题结果返回时开始显示')
+  generations[1].resolve({ question: { id: 'finished' }, created: true })
+  await tick()
+  stopSecondPoll()
+  assert.equal(ui.props('progress').value, 100)
+  assert(ui.node((node) => node?.children?.includes('100%')))
+  assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('出题完成')))
+  assert.throws(() => ui.props('QuestionPane'), /缺少QuestionPane/)
+  const stopCompletion = ui.effect('openCompletedDaily')
+  assert.deepEqual([...timers.values()].map(({ delay }) => delay), [1000])
+  await runNextTimer()
+  stopCompletion()
+  assert.equal(ui.props('QuestionPane').q.id, 'finished')
+  assert.equal(timers.size, 0)
+
+  ui.props('TabBar').onPick('all')
+  await tick()
+  ui.props('TabBar').onPick('today')
+  await tick()
+  generations[2].resolve({ question: { id: 'leave-during-completion' }, created: false, completed: true })
+  await tick()
+  const stopAbandonedCompletion = ui.effect('openCompletedDaily')
+  ui.props('TabBar').onPick('all')
+  await runNextTimer()
+  stopAbandonedCompletion()
+  await tick()
+  assert(ui.props('ListPane'), '完成提示期间离开后，定时器不会把页面切回题目')
+}
+
+{
   const requests = []
   const reads = []
   const original = globalThis.FileReader
@@ -101,9 +193,12 @@ function fixture(responder,detail=false,initialBoot,window={}) {
     assert.deepEqual(requests, [], '无效文件不会上传到插件后端')
     await pick({ name: 'exam.MARKDOWN', size: BANK_TEXT_LIMIT, content: '题目' })
     await pick({ name: 'paper.PDF', size: BANK_PDF_BYTES, content: 'data:application/pdf;base64,JVBERg==' })
-    assert.deepEqual(reads, ['text', 'pdf'])
-    assert.deepEqual(requests.map(({ op, args }) => [op, args.kind, args.text ?? args.base64]),
-      [['importBank', 'md', '题目'], ['importBank', 'pdf', 'JVBERg==']])
+    const local = importer.node((node) => node?.type === 'input' && node.props.accept === '.md,.markdown').props.onChange
+    await local({ target: { files: [{ name: 'scan.pdf', size: 10 }] } })
+    await local({ target: { files: [{ name: 'local.md', size: 13, content: '本地题目' }] } })
+    assert.deepEqual(reads, ['text', 'pdf', 'text'])
+    assert.deepEqual(requests.map(({ op, args }) => [op, args.mode, args.kind, args.text ?? args.base64]),
+      [['importBank', 'model', 'md', '题目'], ['importBank', 'model', 'pdf', 'JVBERg=='], ['importBank', 'local', 'md', '本地题目']])
   } finally {
     if (original === undefined) delete globalThis.FileReader
     else globalThis.FileReader = original
@@ -554,7 +649,7 @@ assert.deepEqual(f.state.get(7).suggestions, [], '清空后丢弃迟到的旧建
   const encode = (event) => new TextEncoder().encode(JSON.stringify(event) + '\n')
   const ui = fixture((op, args, headers) => {
     assert.equal(op, 'followup')
-    assert.deepEqual(args, { qid: 'A', message: '解释', clientMessageId: 'stream' })
+    assert.deepEqual(args, { qid: 'A', message: '解释', clientMessageId: 'stream', attemptId: 'attempt-A' })
     assert.equal(headers.accept, 'application/x-ndjson')
     return new Response(new ReadableStream({ start(controller) { stream = controller } }),
       { headers: { 'content-type': 'application/x-ndjson; charset=utf-8' } })
