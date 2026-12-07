@@ -180,22 +180,68 @@ const pending = inlineNodes('$x^2$')
 check('引擎未就绪时先显示原文', textOf(pending).includes('x^2'), textOf(pending))
 mathState.status = 'ready'
 
+const htmlNS = 'http://www.w3.org/1999/xhtml'
+const svgNS = 'http://www.w3.org/2000/svg'
+const mathNS = 'http://www.w3.org/1998/Math/MathML'
+function mockMathElement(namespaceURI, localName, values = {}, childNodes = []) {
+  const attributes = Object.entries(values).map(([name, value]) => ({ name, value, namespaceURI: null }))
+  const node = {
+    namespaceURI, localName, id: values.id, attributes, childNodes, parent: null,
+    querySelectorAll(selector) {
+      const descendants = childNodes.flatMap((element) => [element, ...element.querySelectorAll('*')])
+      if (selector === '*') return descendants
+      return descendants.filter((element) => element.localName === 'path' && element.parent?.localName === 'defs' && element.id)
+    },
+    querySelector(name) { return this.querySelectorAll('*').find((element) => element.localName === name) },
+    setAttribute(name, value) { attributes.find((attribute) => attribute.name === name).value = value },
+    removeAttributeNode(attribute) { attributes.splice(attributes.indexOf(attribute), 1) },
+    remove() { this.replaceWith() },
+    replaceWith(...children) {
+      const parent = this.parent
+      parent.childNodes.splice(parent.childNodes.indexOf(this), 1, ...children)
+      for (const child of children) child.parent = parent
+    },
+  }
+  for (const child of childNodes) child.parent = node
+  return node
+}
+
 for (const outcome of ['success', 'error', 'unmount']) {
-  let html = null, cleanup
-  const { MathFormula } = factory(h, () => [html, (value) => { html = value }], (fn) => fn(),
+  let output = null, cleanup, mounted
+  const { MathFormula } = factory(h, () => [output, (value) => { output = value }], (fn) => fn(),
     (effect) => { if (!cleanup) cleanup = effect() }, () => ({}), (fn) => fn)
+  const glyph = mockMathElement(svgNS, 'path', { id: 'MJX-1-TEX-x', d: 'M0 0' })
+  const internalRef = mockMathElement(svgNS, 'use', { href: '#MJX-1-TEX-x' })
+  const externalRef = mockMathElement(svgNS, 'use', { href: 'https://example.invalid/glyph.svg#x' })
+  const foreign = mockMathElement(svgNS, 'foreignObject', {}, [mockMathElement(htmlNS, 'div')])
+  const svg = mockMathElement(svgNS, 'svg', { style: 'vertical-align: -0.25ex; position: fixed', onfocus: 'test', viewBox: '0 0 10 10' }, [
+    mockMathElement(svgNS, 'defs', {}, [glyph]),
+    mockMathElement(svgNS, 'a', { href: 'https://example.invalid/' }, [internalRef]), externalRef, foreign,
+  ])
+  const assistive = mockMathElement(htmlNS, 'mjx-assistive-mml', {}, [mockMathElement(mathNS, 'math')])
+  const safe = mockMathElement(htmlNS, 'mjx-container', { class: 'MathJax outside-class' }, [svg, assistive])
   window.MathJax.tex2svgPromise = async (tex, { display }) => {
     if (outcome === 'error') throw new Error('boom')
-    if (tex === 'x^2' && display) return { outerHTML: '<mjx-container><svg></svg></mjx-container>' }
+    if (tex === 'x^2' && display) return safe
   }
   const props = { tex: 'x^2', display: true }
   check('等待字形分片期间显示原文', textOf(MathFormula(props)) === 'x^2')
   if (outcome === 'unmount') cleanup()
-  await Promise.resolve()
+  await new Promise((resolve) => setImmediate(resolve))
   const rendered = MathFormula(props)
+  rendered.props.ref?.({ replaceChildren(node) { mounted = node } })
   check(`异步 SVG 渲染处理 ${outcome}`, outcome === 'success'
-    ? rendered.props.dangerouslySetInnerHTML?.__html.includes('<svg>')
-    : outcome === 'error' ? rendered.children[0]?.props.className === 'kd-math-error' : html === null)
+    ? mounted === safe && !rendered.props.dangerouslySetInnerHTML
+    : outcome === 'error' ? rendered.children[0]?.props.className === 'kd-math-error' : output === null)
+  if (outcome === 'success') {
+    check('只挂载安全的数学节点，保留对齐、局部字形和辅助 MathML',
+      svg.attributes.find(({ name }) => name === 'style')?.value === 'vertical-align: -0.25ex'
+      && !svg.attributes.some(({ name }) => name === 'onfocus')
+      && svg.childNodes.includes(internalRef) && !svg.childNodes.includes(foreign)
+      && internalRef.attributes.some(({ name, value }) => name === 'href' && value === '#MJX-1-TEX-x')
+      && !externalRef.attributes.some(({ name }) => name === 'href')
+      && safe.querySelector('math') === assistive.childNodes[0])
+  }
 }
 
 let engineScript
@@ -212,6 +258,8 @@ check('桌面协议下主程序和分片使用同一个离线资源根目录',
   engineScript.src === assetRoot + '/tex-svg.js'
   && engine.loader.paths.mathjax === assetRoot
   && engine.output.fontPath === assetRoot + '/newcm')
+check('危险的 MathJax 扩展无法通过自动加载重新启用',
+  ['html', 'action'].every((name) => engine.tex.packages['[-]'].includes(name) && engine.tex.autoload[name]?.length === 0))
 engine.startup.defaultReady = () => {
   engine.startup.document = { options: { enableEnrichment: true, enableAssistiveMml: false } }
   engine.startup.output = { options: { displayOverflow: 'scale', linebreaks: { inline: true } } }
@@ -371,9 +419,9 @@ check('考研日期显示目标年份和日期待公布状态',
   textOf(examSettings).includes('目标年份') && textOf(examSettings).includes('待官方公布')
   && yearSelect?.props['aria-label'] === '考研年份')
 const verifyUrl = 'https://www.moe.gov.cn/notice'
-const examSettingsFor = (status) => resolve(components.ExamDateSettings({ boot: {
+const examSettingsFor = (status, sourceUrl = verifyUrl) => resolve(components.ExamDateSettings({ boot: {
   settings: { targetYear: 2028 }, examInfo: { endDate: '2027-12-19' },
-  countdown: { status, sourceUrl: verifyUrl, verifiedAt: '2027-11-01', approx: status === 'estimated',
+  countdown: { status, sourceUrl, verifiedAt: '2027-11-01', approx: status === 'estimated',
     targetDate: '2027-12-18', days: 20 },
 } }))
 let officialSource, estimatedSource
@@ -382,6 +430,17 @@ const estimatedSettings = examSettingsFor('estimated')
 walk(officialSettings, (node) => { if (node.type === 'a') officialSource = node.props.href })
 walk(estimatedSettings, (node) => { if (node.type === 'a') estimatedSource = node.props.href })
 check('只有官方日期展示公告链接', officialSource === verifyUrl && !estimatedSource)
+const unsafeLinks = []
+walk(examSettingsFor('official', 'data:text/plain,notice'), (node) => { if (node.type === 'a') unsafeLinks.push(node) })
+const evidencePane = resolve(components.QuestionPane({ q: {
+  id: 'source-links', type: 'solution', stem: '资料来源核对', answerState: 'locked', options: [],
+  examAlignment: { sources: [{ id: 'outline', kind: 'outline', url: 'data:text/plain,outline', publisherUrl: verifyUrl },
+    { id: 'paper', kind: 'paper', url: verifyUrl, publisherUrl: 'about:blank' }] },
+} }))
+const evidenceLinks = []
+walk(evidencePane, (node) => { if (node.type === 'a') evidenceLinks.push(node.props.href) })
+check('公告、参考资料及出版社链接只允许绝对 HTTP(S) 地址', !unsafeLinks.length
+  && evidenceLinks.length === 2 && evidenceLinks.every((url) => url === verifyUrl))
 check('官方日期展示考试首末日及核验日期', textOf(officialSettings).includes('2027年12月18日至2027年12月19日')
   && textOf(officialSettings).includes('上次核验 2027年11月1日'))
 check('估算日期预览标明约数', textOf(estimatedSettings).includes('官方未公布 · 估算')
@@ -469,9 +528,10 @@ const cardNodes = []
 walk(card, (n) => cardNodes.push(n))
 const row = cardNodes.find((n) => n.props.className === 'kd-list-row')
 row.props.onClick({ target: { closest: () => null } })
-const target = {}
-row.props.onKeyDown({ key: 'Enter', target, currentTarget: target, preventDefault() {} })
-check('整张题目卡片支持点击与键盘进入详情', opened === 2)
+const openButton = cardNodes.find((node) => node.props.className === 'kd-list-open')
+openButton.props.onClick()
+check('整张题目卡片可点击，键盘使用独立的原生按钮进入详情',
+  opened === 2 && openButton.type === 'button' && !row.props.role && row.props.tabIndex === undefined)
 
 for (const kind of ['today', 'all', 'favorite', 'wrong']) {
   let index = 0
@@ -566,6 +626,19 @@ walk(brokenChoice, (node) => {
   if (label === '作答完毕' || label === '跳过本题') node.props.onClick()
 })
 check('残缺选择题有作答完毕和跳过入口', !textOf(brokenChoice).includes('提交答案') && fallbackMode === 'done' && skipped)
+{
+  const q = { id: 'pending', type: 'solution', answerState: 'revealed', attemptCount: 0,
+    lastAttempt: { id: 'pending', result: 'pending', autoJudgeDate: '2026-11-18' },
+    answer: { answer: '待判定的参考答案' } }
+  const visible = textOf(resolve(components.QuestionPane({ q })))
+  check('待判定次数为零时仍可查看答案和判定对错', visible.includes('累计作答 0 次') &&
+    visible.includes('待判定的参考答案') && visible.includes('本题请由你自主判定') &&
+    visible.includes('如果今天未判定，次日将自动判错。'))
+  const expired = textOf(resolve(components.QuestionPane({ q: { ...q, attemptCount: 1,
+    lastAttempt: { id: 'pending', result: 'wrong', autoJudged: true } } })))
+  check('自动判错增加次数并关闭手动判定入口', expired.includes('累计作答 1 次') &&
+    expired.includes('本题当日未判定，已自动判错') && !expired.includes('本题请由你自主判定'))
+}
 const archivedBoot = { subjects: [
   { id: 'math1', name: '数学一', enabled: true },
   { id: 'math2', name: '数学二', enabled: false },
@@ -741,7 +814,7 @@ check('全屏设置标题左侧提供返回按钮', settingsHeaderButtons.length
   && settingsNav.children[0].children[0].children[0] === settingsBack && closeRequested)
 const sectionButtons = []
 walk(settingsNav, (node) => { if (node.props.className === 'kd-settings-option') sectionButtons.push(node) })
-check('设置左侧按顺序列出管理功能和关于', sectionButtons.map(textOf).join() === '科目管理,题库管理,大纲管理,真题管理,考研日期,备份与恢复,关于')
+check('设置左侧按顺序列出管理功能和关于', sectionButtons.map(textOf).join() === '科目管理,题库管理,大纲管理,真题管理,考研日期,题目导出,备份与恢复,关于')
 for (const [entry, label, expected] of [
   [resolve(components.SubjectNav({ boot: archivedBoot })), '记忆与建议', '薄弱点'],
   [resolve(components.MobileBar({ boot: archivedBoot })), '记忆与建议', '归并建议'],
@@ -940,6 +1013,14 @@ const subjectNodes = () => {
   return nodes
 }
 const subjectButton = (label) => subjectNodes().find((n) => n.type === 'button' && textOf(n) === label)
+const subjectAddDialog = () => subjectNodes().find((n) => n.props.role === 'dialog' && n.props['aria-label'] === '添加科目')
+const addDialogButton = (label) => {
+  const buttons = []
+  walk(subjectAddDialog(), (n) => { if (n.type === 'button') buttons.push(n) })
+  return buttons.find((n) => textOf(n) === label)
+}
+const openAddSubject = () => subjectButton('添加科目').props.onClick()
+const subjectNameField = () => subjectNodes().find((n) => n.props.placeholder === '例如：数据结构（自命题）')
 const subjectActionsDisabled = () => subjectButton('撤销').props.disabled && subjectButton('保存').props.disabled
 const togglePolitics = () => subjectNodes().filter((n) => n.type === 'input' && n.props.type === 'checkbox')[1].props.onChange()
 check('无修改时，撤销和保存按钮不可用', subjectActionsDisabled())
@@ -963,10 +1044,12 @@ effectHook = (fn) => undoEffects.push(fn)
 const undoNodes = subjectNodes()
 effectHook = () => {}
 const undoOverlay = undoNodes.filter((node) => node.props.className === 'kd-overlay').at(-1)
-check('撤销确认不响应遮罩点击和 Escape', !undoOverlay.props.onMouseDown && undoEffects.every((fn) => fn() === undefined))
-let undoClose
-walk(undoOverlay, (node) => { if (node.type === 'button' && node.props['aria-label'] === '关闭') undoClose = node })
-undoClose.props.onClick()
+const undoDialog = undoOverlay.children[0]
+const dialogNode = {}
+let stopped = false
+undoDialog.props.onKeyDown({ key: 'Escape', currentTarget: dialogNode, target: { closest: () => dialogNode },
+  preventDefault() {}, stopPropagation() { stopped = true } })
+check('撤销确认屏蔽遮罩点击，Escape 只关闭顶层确认框', !undoOverlay.props.onMouseDown && stopped && !subjectButton('确认撤销'))
 check('点击确认框的关闭图标保留草稿', closes === 0 && !subjectButton('确认撤销') && !subjectActionsDisabled())
 subjectButton('撤销').props.onClick()
 subjectButton('取消').props.onClick()
@@ -978,6 +1061,16 @@ check('确认撤销不提交修改', closes === 1 && subjectSaves.length === 0)
 subjectState = new Map()
 check('重新打开不保留取消的草稿', subjectNodes().filter((n) => n.type === 'input' && n.props.type === 'checkbox')[1].props.checked === false)
 check('确认撤销后按钮重新置灰', subjectActionsDisabled())
+const subjectList = subjectNodes().find((n) => n.type === 'section' && n.props['aria-label']?.startsWith('科目列表'))
+check('添加入口位于科目卡片下方，初始隐藏表单', subjectList.children.at(-1).props['aria-haspopup'] === 'dialog'
+  && !subjectAddDialog() && !subjectNameField())
+openAddSubject()
+subjectNameField().props.onChange({ target: { value: '关闭时放弃的科目' } })
+const addDialogClose = subjectAddDialog().children[0].children.find((n) => n.type === 'button')
+addDialogClose.props.onClick()
+check('关闭添加窗口不修改科目列表', !subjectAddDialog() && subjectActionsDisabled() && subjectSaves.length === 0)
+openAddSubject()
+check('再次打开添加窗口显示空白表单', subjectNameField().props.value === '')
 subjectNodes().find((n) => n.props['aria-label'] === '自定义科目的参考考试').props.onChange({ target: { value: 'math1' } })
 subjectNodes().find((n) => n.props.placeholder === '例如：数据结构（自命题）').props.onChange({ target: { value: '专业课' } })
 subjectNodes().find((n) => n.type === 'textarea').props.onChange({target:{value:'顺序表\n单链表'}})
@@ -985,7 +1078,7 @@ subjectNodes().find((n) => n.props.placeholder === '自定义题型，例如：�
 subjectButton('添加题型').props.onClick()
 subjectButton('加入科目列表').props.onClick()
 subjectNodes().find((n) => n.type === 'textarea' && n.props.value === '顺序表\n单链表').props.onChange({target:{value:'顺序表\n循环链表'}})
-check('添加自定义科目和题型仍不提交且显示在草稿中', subjectSaves.length === 0 && subjectNodes().some((n) => textOf(n).includes('专业课'))
+check('加入科目列表后关闭弹窗，在草稿显示新增科目', !subjectAddDialog() && subjectSaves.length === 0 && subjectNodes().some((n) => textOf(n).includes('专业课'))
   && JSON.stringify(subjectsBoot) === originalSubjects)
 failSave = true
 await subjectButton('保存').props.onClick()
@@ -998,27 +1091,35 @@ check('完成一次提交科目和自定义题型', subjectSaves.length === 1 &&
   && subjectSaves[0].subjects.includes(subjectSaves[0].customSubjects[0].id) && subjectSaves[0].customSubjects[0].referenceSubjectId === 'math1')
 check('自定义练习范围跟随科目草稿保存', subjectSaves[0].customSubjects[0].outline.join(',')==='顺序表,循环链表')
 subjectState = new Map()
+openAddSubject()
 subjectNodes().find((n) => n.props['aria-label'] === '自定义科目的参考考试').props.onChange({ target: { value: 'cs408' } })
 subjectNodes().find((n) => n.props.placeholder === '自定义题型，例如：名词解释').props.onChange({ target: { value: '简答' } })
-const beforeMissingName = subjectSaves.length
-await subjectButton('保存').props.onClick()
-check('选择 408 且缺少科目名称时，只提示补填科目名称', subjectSaves.length === beforeMissingName
-  && subjectNotices.at(-1)?.message === '添加自定义科目前，请填写科目名称。')
-const noticesBeforeName = subjectNotices.length
+const beforeBatch = subjectSaves.length
+check('缺少科目名称时禁止加入，弹窗没有保存入口',
+  !addDialogButton('保存') && addDialogButton('加入科目列表').props.disabled)
 subjectNodes().find((n) => n.props.placeholder === '例如：数据结构（自命题）').props.onChange({ target: { value: '待添加科目' } })
-check('补填名称不会触发额外提示', subjectNotices.length === noticesBeforeName)
+addDialogButton('加入科目列表').props.onClick()
+togglePolitics()
+openAddSubject()
+subjectNameField().props.onChange({ target: { value: '另一门科目' } })
+subjectNodes().find((n) => n.props.placeholder === '自定义题型，例如：名词解释').props.onChange({ target: { value: '论述' } })
 await subjectButton('保存').props.onClick()
-check('完成同时保存未点击添加的有效自定义输入', subjectSaves.at(-1).customSubjects[0].name === '待添加科目'
-  && subjectSaves.at(-1).customSubjects[0].types[0] === '简答')
+check('添加窗口打开时不会触发科目管理保存', subjectSaves.length === beforeBatch)
+addDialogButton('加入科目列表').props.onClick()
+check('连续添加只更新科目列表草稿', !subjectAddDialog() && subjectSaves.length === beforeBatch)
+await subjectButton('保存').props.onClick()
+check('科目管理一次保存新增科目和已有科目的变更', subjectSaves.length === beforeBatch + 1
+  && subjectSaves.at(-1).subjects.includes('politics')
+  && subjectSaves.at(-1).customSubjects.map(({ name, types }) => `${name}:${types[0]}`).join(',') === '待添加科目:简答,另一门科目:论述')
 subjectState=new Map()
+openAddSubject()
 check('参考考试显示408及独立考试且不受每日科目目录限制',subjectNodes().some((n)=>n.type==='option'&&n.props.value==='cs408')
   &&subjectNodes().some((n)=>n.type==='option'&&n.props.value==='independent')&&!subjectsBoot.subjects.some((s)=>s.id==='cs408'))
 subjectNodes().find((n)=>n.props['aria-label']==='自定义科目的参考考试').props.onChange({target:{value:'independent'}})
 subjectNodes().find((n)=>n.props.placeholder==='例如：数据结构（自命题）').props.onChange({target:{value:'专业课练习'}})
 subjectNodes().find((n)=>n.props.placeholder==='自定义题型，例如：名词解释').props.onChange({target:{value:'简答'}})
 const savesBeforeIndependent=subjectSaves.length
-await subjectButton('保存').props.onClick()
-check('独立参考考试缺少名称时不提交',subjectSaves.length===savesBeforeIndependent)
+check('独立参考考试缺少名称时不能加入科目列表', addDialogButton('加入科目列表').props.disabled)
 subjectNodes().find((n)=>n.props['aria-label']==='自定义科目的参考考试名称').props.onChange({target:{value:'示例大学数据结构'}})
 subjectNodes().find((n)=>n.props['aria-label']==='自定义科目的参考考试代码').props.onChange({target:{value:'801'}})
 subjectButton('加入科目列表').props.onClick()
@@ -1028,6 +1129,7 @@ await subjectButton('保存').props.onClick()
 check('点击完成后统一保存独立考试名称代码',subjectSaves.at(-1).customSubjects[0].referenceSubjectId==='independent'
   &&subjectSaves.at(-1).customSubjects[0].referenceExamName==='示例大学数据结构'&&subjectSaves.at(-1).customSubjects[0].referenceExamCode==='802')
 subjectState=new Map()
+openAddSubject()
 check('新自定义科目默认自主检索',subjectNodes().find((n)=>n.props['aria-label']==='自定义科目的参考考试').props.value==='auto')
 subjectNodes().find((n)=>n.props.placeholder==='例如：数据结构（自命题）').props.onChange({target:{value:'示例大学计算机科学与技术'}})
 subjectNodes().find((n)=>n.props['aria-label']==='自定义科目的参考考试代码（考试科目或专业）').props.onChange({target:{value:'081200'}})
@@ -1247,6 +1349,41 @@ for (const messages of [[], [{ id: 'reply', role: 'assistant', text: '这是回�
   refHook = (value) => ({ current: value })
 }
 
+{
+  const state = [], refs = []
+  let stateIndex, refIndex, copied, sentId
+  stateHook = (value) => {
+    const i = stateIndex++
+    if (i >= state.length) state.push(value)
+    return [state[i], (update) => { state[i] = typeof update === 'function' ? update(state[i]) : update }]
+  }
+  refHook = (value) => refs[refIndex++] ??= { current: value }
+  mockWindow.navigator = { clipboard: { writeText: async (text) => { copied = text } } }
+  const received = '先计算 $x^2$'
+  const failed = { id: 'retry', role: 'user', text: '请给出推导', status: 'failed' }
+  const render = (active = true) => {
+    stateIndex = refIndex = 0
+    const nodes = []
+    walk(resolve(components.ThreadPane({ active, thread: { messages: [failed] }, onSend: async (_, id, onDelta) => {
+      sentId = id
+      onDelta(received)
+      throw new Error('已取消')
+    } })), (node) => nodes.push(node))
+    return nodes
+  }
+  render().find((node) => node.type === 'textarea').props.onChange({ target: { value: '尚未发送的草稿' } })
+  await render().find((node) => node.type === 'button' && textOf(node) === '重试').props.onClick()
+  check('追问失败后保留可重试的原问题，继续使用同一消息 ID', sentId === 'retry')
+  check('收起追问时隐藏侧栏', render(false).length === 0)
+  const reopened = render()
+  await reopened.find((node) => node.type === 'button' && textOf(node) === '复制片段').props.onClick()
+  check('重开后保留草稿和可复制的回复片段', copied === received
+    && reopened.find((node) => node.type === 'textarea').props.value === '尚未发送的草稿')
+  delete mockWindow.navigator
+  stateHook = useState
+  refHook = (value) => ({ current: value })
+}
+
 const pageChanges=[]
 const pagedNodes=[]
 walk(resolve(components.ListPane({list:{total:60,page:1,totalPages:2,items:[{id:'paged-q',stem:'测试题干',summary:'测试题干',typeLabel:'解答题',answerStatus:'verified'}]},
@@ -1300,16 +1437,21 @@ check('关闭页面清理更新检查定时器与事件',cleared&&focusListener=
     return result
   }
   const button = (label) => nodes().find((node) => node.type === 'button' && textOf(node) === label)
-  rpcResult = [{ kind: 'before-delete', at: '2026-11-17T08:00:00Z', version: 'test-version' }]
+  rpcResult = [
+    { kind: 'before-delete', at: '2026-11-17T08:00:00Z', version: 'test-version', label: '删除数学一前' },
+    { kind: 'before-restore', at: '2026-11-17T09:00:00Z', version: 'legacy' },
+  ]
   check('备份页分别展示下载、文件恢复和本机恢复点', button('下载备份文件') && button('选择备份文件')
     && nodes().some((node) => node.type === 'h3' && textOf(node) === '导出备份文件')
     && nodes().some((node) => node.type === 'h3' && textOf(node) === '本机恢复点'))
   const unload = backupEffects[0]()
   await new Promise((resolve) => setImmediate(resolve))
   const beforeRestore = requests.length
-  button('使用此恢复点').props.onClick()
+  check('列表显示具体名称，旧恢复点沿用通用描述', nodes().some((node) => node.type === 'strong' && textOf(node) === '删除数学一前')
+    && nodes().some((node) => node.type === 'strong' && textOf(node) === '恢复数据前'))
+  button('使用恢复点').props.onClick()
   check('选择恢复点后先确认且显示来源', requests.length === beforeRestore
-    && nodes().some((node) => node.type === 'strong' && textOf(node) === '删除科目前'))
+    && nodes().filter((node) => node.type === 'strong' && textOf(node) === '删除数学一前').length === 2)
   button('取消').props.onClick()
   check('取消确认不会发起恢复', requests.length === beforeRestore && !button('确认恢复'))
   button('删除恢复点').props.onClick()
@@ -1332,7 +1474,8 @@ check('关闭页面清理更新检查定时器与事件',cleared&&focusListener=
   rpcResult = {}
   await button('确认恢复').props.onClick()
   check('确认后提交所选文件并完成恢复', restored && requests.at(-1).op === 'restoreBackup'
-    && requests.at(-1).args.confirmed && requests.at(-1).args.data.schemaVersion === 1)
+    && requests.at(-1).args.confirmed && requests.at(-1).args.data.schemaVersion === 1
+    && requests.at(-1).args.fileName === 'backup.json')
   unload()
 }
 
@@ -1352,7 +1495,7 @@ for (const action of ['auto', 'close', 'undo']) {
   const stopDisplay = bannerEffect()
   const [[showTimer, show]] = timers
   const undoButton = nodes.find((node) => node.type === 'button' && textOf(node) === '撤销')
-  check('通知停留两秒，撤销按钮与关闭按钮互斥', show.delay === 2000
+  check('重要通知延长到八秒，撤销按钮与关闭按钮互斥', show.delay === (action === 'auto' ? 5000 : 8000)
     && (action === 'undo' ? undoButton && !closeButton : closeButton && !undoButton))
   if (action === 'undo') {
     undoButton.props.onClick()
@@ -1369,14 +1512,18 @@ for (const action of ['auto', 'close', 'undo']) {
 }
 
 {
-  let phase = 'visible', hovering = false, bannerEffect, cleanup
+  let phase = 'visible', hovering = false, focused = false, stateIndex, bannerEffect, cleanup
   const remaining = { current: 2000 }
-  stateHook = (initial) => initial === 'visible' ? [phase, (value) => { phase = value }]
-    : [hovering, (value) => { hovering = value }]
+  stateHook = () => [
+    [phase, (value) => { phase = value }],
+    [hovering, (value) => { hovering = value }],
+    [focused, (value) => { focused = value }],
+  ][stateIndex++]
   refHook = () => remaining
   effectHook = (fn) => { bannerEffect = fn }
   const refresh = () => {
     cleanup?.()
+    stateIndex = 0
     const banner = resolve(components.NotificationBanner({ message: '悬停测试' }))
     cleanup = bannerEffect()
     return notificationBody(banner)?.props
@@ -1390,6 +1537,12 @@ for (const action of ['auto', 'close', 'undo']) {
   controls.onMouseLeave()
   controls = refresh()
   check('移出后仅等待第一次悬停前的剩余时间', [...timers.values()][0].delay === 1100)
+  controls.onFocus()
+  controls = refresh()
+  notificationClock += 8000
+  check('键盘聚焦通知时暂停收回', timers.size === 0)
+  controls.onBlur({ currentTarget: { contains: () => false }, relatedTarget: null })
+  controls = refresh()
   notificationClock += 600
   controls.onMouseEnter()
   controls = refresh()

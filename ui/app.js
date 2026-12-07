@@ -33,10 +33,13 @@ export function createClient(React, { window = globalThis.window, fetch = global
   async function rpc(op, args, onDelta) {
     let response
     const slowPdf = op === 'importBank' || op === 'importSyllabus' || op === 'importPastPaper'
+    const timeout = op === 'ensureDaily' || op === 'revise' || slowPdf ? 16 * 60_000
+      : ['followup', 'analyzeStudyMemory', 'suggestMemoryMerges'].includes(op) ? 6 * 60_000
+        : ['dailyProgress', 'questionExportStatus'].includes(op) ? 3000 : 60_000
     try {
       response = await fetch('/api/daily-question/rpc', {
         method: 'POST',
-        signal: AbortSignal.timeout(op === 'ensureDaily' || op === 'revise' || slowPdf ? 16*60*1000 : ['followup', 'analyzeStudyMemory', 'suggestMemoryMerges'].includes(op) ? 6*60*1000 : 60_000),
+        signal: AbortSignal.timeout(timeout),
         headers: { 'content-type': 'application/json', ...(onDelta ? { accept: 'application/x-ndjson' } : {}) },
         body: JSON.stringify({ op, args: args || {} }),
       })

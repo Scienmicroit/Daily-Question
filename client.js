@@ -131,6 +131,10 @@ var DailyQuestionClient = (() => {
     return type === "single" || type === "multiple" || type === "cloze" || type === "reading";
   }
   __name(isChoiceType, "isChoiceType");
+  function inertAttribute(React) {
+    return React.version?.startsWith("18.") ? "" : true;
+  }
+  __name(inertAttribute, "inertAttribute");
 
   // ui/styles.js
   var CSS = `
@@ -148,7 +152,7 @@ var DailyQuestionClient = (() => {
   --kd-label-secondary:var(--dsw-alias-label-secondary, #66736e);
   --kd-border-l1:color-mix(in srgb, var(--kd-ink) 9%, var(--kd-surface));
   --kd-border-l2:color-mix(in srgb, var(--kd-ink) 17%, var(--kd-surface));
-  --kd-brand-primary:#4d6bfe;
+  --kd-brand-primary:#3d56e5;
   --kd-state-success-primary:#078443;
   --kd-state-error-primary:#db3144;
   --kd-state-warn-primary:#95702b;
@@ -199,7 +203,6 @@ var DailyQuestionClient = (() => {
 .kd-stats-legend span::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--kd-series); }
 .kd-stats-legend .is-correct, .kd-stats-bar .is-correct { --kd-series:var(--kd-state-success-primary); }
 .kd-stats-legend .is-wrong, .kd-stats-bar .is-wrong { --kd-series:var(--kd-state-error-primary); }
-.kd-stats-legend .is-pending, .kd-stats-bar .is-pending { --kd-series:var(--kd-state-idle-primary); }
 .kd-stats-chart { display:grid; grid-template-columns:repeat(var(--kd-stats-columns),minmax(var(--kd-stats-column-min),1fr));
   gap:4px; list-style:none; margin:16px 0 0; padding:0; overflow-x:auto; }
 .kd-stats-chart li { min-width:0; text-align:center; color:var(--kd-label-secondary); font-size:11px; }
@@ -483,12 +486,13 @@ var DailyQuestionClient = (() => {
   font:inherit; transition:background-color .15s, border-color .15s; }
 .kd-list-row > .kd-btn { flex:none; white-space:nowrap; }
 .kd-list-row { cursor:pointer; }
-.kd-list-open { flex:none; display:flex; align-items:center; gap:6px; font-size:12px; color:var(--kd-label-secondary); white-space:nowrap; }
+.kd-list-open { flex:none; display:flex; align-items:center; gap:6px; font-size:12px; color:var(--kd-label-secondary);
+  white-space:nowrap; background:none; border:0; border-radius:4px; min-height:24px; padding:0 4px; cursor:pointer; }
 .kd-list-row + .kd-list-row { margin-top:8px; }
 .kd-list-row:hover { border-color:var(--kd-border-l2); background:var(--kd-bg-layer-2); }
 .kd-list-body { min-width:0; flex:1 1 auto; }
 .kd-list-heading { display:flex; gap:14px; align-items:flex-start; }
-.kd-list-summary { --kd-preview-line-height:28px; font-size:14px; line-height:var(--kd-preview-line-height); min-width:0;
+.kd-list-summary { --kd-preview-line-height:28px; display:block; font-size:14px; line-height:var(--kd-preview-line-height); min-width:0;
   flex:1 1 auto; max-height:calc(2 * var(--kd-preview-line-height)); overflow:hidden; }
 .kd-list-summary .kd-md { line-height:inherit; }
 .kd-list-summary-pending { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
@@ -722,6 +726,64 @@ var DailyQuestionClient = (() => {
 .kd-recovery-list li { padding:12px 0; }
 .kd-recovery-list li + li { border-top:1px solid var(--kd-border-l1); }
 .kd-recovery-list strong, .kd-backup-confirm strong { font-weight:600; }
+.kd-recovery-list strong { overflow-wrap:anywhere; }
+.kd-export-panel { container-type:inline-size; }
+.kd-export-panel > .kd-modal-head { gap:12px; }
+.kd-export-panel > .kd-modal-head > .kd-settings-header-actions { flex:0 0 100%; display:block; }
+.kd-export-panel > .kd-modal-foot { align-items:center; min-height:64px; }
+.kd-export-panel > .kd-modal-foot > .kd-btn { min-width:96px; min-height:40px; }
+.kd-export-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:3px;
+  border-radius:10px; background:var(--kd-bg-layer-2); }
+.kd-export-tab { min-height:36px; justify-content:center; white-space:normal; padding-inline:4px; }
+.kd-export-tab:focus-visible { outline-offset:-2px; }
+.kd-export-form, .kd-export-section, .kd-export-options { min-width:0; border:0; margin:0; padding:0; }
+.kd-export-form { display:grid; gap:16px; max-width:1040px; margin-inline:auto; }
+.kd-export-section { padding:12px; border:1px solid var(--kd-border-l1); border-radius:12px; }
+.kd-export-section > legend { font-weight:650; padding:0 5px; }
+.kd-export-section-head { margin-bottom:8px; }
+.kd-export-section-head h3 { margin:0; font-size:14px; font-weight:650; }
+.kd-export-section p { margin:8px 0 0; }
+.kd-export-options { margin-block:8px; }
+.kd-export-options > legend { color:var(--kd-label-secondary); }
+.kd-export-options:disabled > div { opacity:.55; }
+.kd-export-form .kd-field { margin:0; }
+.kd-export-grid { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.kd-export-choice { align-items:center; min-height:44px; padding:6px 10px;
+  border:1px solid var(--kd-border-l2); border-radius:9px; cursor:pointer; overflow-wrap:anywhere; }
+.kd-export-choice input, .kd-export-items input { flex:none; }
+.kd-export-choice.is-selected { border-color:var(--kd-brand-primary);
+  background:color-mix(in srgb,var(--kd-brand-primary) 8%,var(--kd-surface)); }
+.kd-export-choice.has-description { align-items:flex-start; }
+.kd-export-mode-info { display:block; margin-top:2px; }
+.kd-export-subject-name { flex:1; min-width:0; }
+.kd-export-subject-status { flex:none; font-size:12px; color:var(--kd-label-secondary); border-radius:6px;
+  padding:1px 6px; background:var(--kd-bg-layer-2); }
+.kd-export-subject-status.is-enabled { color:var(--kd-brand-primary); }
+.kd-export-disclosure { width:100%; justify-content:space-between; min-height:40px; text-align:start; }
+.kd-export-toolbar { margin-block:8px; }
+.kd-export-filters { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr); }
+.kd-export-items { margin:0; padding:0; list-style:none; overflow-wrap:anywhere; }
+.kd-export-items li + li { border-top:1px solid var(--kd-border-l1); }
+.kd-export-items label { min-height:44px; align-items:center; padding:6px 4px; cursor:pointer; }
+.kd-export-item-copy, .kd-export-item-copy > .kd-meta { display:block; }
+.kd-export-items label > span { flex:1; min-width:0; }
+.kd-export-item-copy .kd-math svg { max-width:100%; height:auto; }
+.kd-export-dependency { padding-inline-start:10px; border-inline-start:2px solid var(--kd-border-l1); }
+.kd-export-sort { align-items:flex-end; }
+.kd-export-sort .kd-field { flex:1 1 160px; max-width:280px; }
+.kd-export-destination { border-top:1px solid var(--kd-border-l1); }
+.kd-export-footer-summary { flex:1 1 0; min-width:0; overflow-wrap:anywhere; }
+.kd-export-footer-result { gap:6px; margin-top:4px; }
+.kd-export-path { overflow-wrap:anywhere; user-select:text; }
+.kd-export-confirm { margin:0; }
+.kd-export-confirm > div { display:grid; gap:10px; grid-template-columns:84px minmax(0,1fr); padding-block:5px; }
+.kd-export-confirm dt { color:var(--kd-label-secondary); }
+.kd-export-confirm dd { margin:0; }
+@container (width < 760px) {
+  .kd-export-grid, .kd-export-filters { grid-template-columns:minmax(0,1fr); }
+  .kd-export-panel > .kd-modal-foot { align-items:stretch; flex-direction:column; }
+  .kd-export-footer-summary { flex:auto; }
+}
 .kd-backup-confirm { overflow-wrap:anywhere; }
 .kd-manage-stack { display:grid; gap:16px; min-width:0; }
 .kd-manage-fieldset { border:0; padding:0; margin:0; }
@@ -758,11 +820,11 @@ var DailyQuestionClient = (() => {
 .kd-manage-types { display:block; margin-top:3px; }
 .kd-manage-subject-options { display:grid; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--kd-border-l1); }
 .kd-manage-subject .kd-select, .kd-pdf-preview .kd-select { max-width:100%; min-height:34px; }
+.kd-add-subject { width:100%; min-height:44px; margin-top:12px; border-radius:12px; }
 .kd-manage-types-options .kd-checkline { padding:5px 9px; border:1px solid var(--kd-border-l1);
   border-radius:8px; background:var(--kd-bg-layer-1); }
 .kd-custom-subject { margin:0; gap:8px; }
 .kd-custom-subject .kd-field { margin:0; }
-.kd-custom-subject-actions { margin-top:8px; }
 .kd-manage-empty { margin:0; padding:14px; border:1px dashed var(--kd-border-l2); border-radius:10px; color:var(--kd-label-secondary); }
 .kd-manage-feedback { padding:9px 12px; border:1px solid var(--kd-border-l1); border-radius:9px;
   margin:10px 0 0; font-size:13px; color:var(--kd-label-secondary); background:var(--kd-bg-layer-1); overflow-wrap:anywhere; }
@@ -1354,8 +1416,8 @@ var DailyQuestionClient = (() => {
         // all other keywords
         other: "abstract as base break case catch checked const continue default delegate do else event explicit extern finally fixed for foreach goto if implicit in internal is lock namespace new null operator out override params private protected public readonly ref return sealed sizeof stackalloc static switch this throw try typeof unchecked unsafe using virtual volatile while yield"
       };
-      function keywordsToPattern(words) {
-        return "\\b(?:" + words.trim().replace(/ /g, "|") + ")\\b";
+      function keywordsToPattern(words2) {
+        return "\\b(?:" + words2.trim().replace(/ /g, "|") + ")\\b";
       }
       __name(keywordsToPattern, "keywordsToPattern");
       var typeDeclarationKeywords = keywordsToPattern(
@@ -4915,14 +4977,14 @@ var DailyQuestionClient = (() => {
   });
 
   // node_modules/property-information/lib/util/case-sensitive-transform.js
-  function caseSensitiveTransform(attributes2, attribute) {
-    return attribute in attributes2 ? attributes2[attribute] : attribute;
+  function caseSensitiveTransform(attributes3, attribute) {
+    return attribute in attributes3 ? attributes3[attribute] : attribute;
   }
   __name(caseSensitiveTransform, "caseSensitiveTransform");
 
   // node_modules/property-information/lib/util/case-insensitive-transform.js
-  function caseInsensitiveTransform(attributes2, property) {
-    return caseSensitiveTransform(attributes2, property.toLowerCase());
+  function caseInsensitiveTransform(attributes3, property) {
+    return caseSensitiveTransform(attributes3, property.toLowerCase());
   }
   __name(caseInsensitiveTransform, "caseInsensitiveTransform");
 
@@ -9508,6 +9570,90 @@ var DailyQuestionClient = (() => {
   refractor.register(basic);
   refractor.register(vbnet);
 
+  // lib/math-output.js
+  var HTML = "http://www.w3.org/1999/xhtml";
+  var SVG = "http://www.w3.org/2000/svg";
+  var MATHML = "http://www.w3.org/1998/Math/MathML";
+  var XLINK = "http://www.w3.org/1999/xlink";
+  var words = /* @__PURE__ */ __name((value) => new Set(value.split(/\s+/)), "words");
+  var tags = {
+    [HTML]: words("mjx-container mjx-assistive-mml"),
+    [SVG]: words("svg defs g path use rect line polyline polygon circle ellipse text tspan title desc"),
+    [MATHML]: words("math maction menclose merror mfenced mfrac mi mlabeledtr mmultiscripts mn mo mover mpadded mphantom mprescripts mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover none semantics annotation")
+  };
+  var attributes2 = words("jax display overflow justify role aria-hidden aria-label aria-labelledby aria-describedby focusable unselectable encoding data-mml-node data-c data-mjx-error data-mjx-texclass viewBox width height x y x1 y1 x2 y2 cx cy rx ry r d points transform preserveAspectRatio stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset fill-rule font-family font-size text-anchor opacity displaystyle scriptlevel stretchy symmetric largeop movablelimits accent accentunder fence separator form lspace rspace maxsize minsize mathvariant mathsize depth linethickness notation voffset rowspan columnspan rowalign columnalign rowspacing columnspacing frame framespacing rowlines columnlines equalrows equalcolumns side minlabelspacing open close separators");
+  var colors = words("color fill stroke mathcolor mathbackground");
+  var safeColor = /^(?:[a-z]+|#[\da-f]{3,8}|rgba?\([\d.,% +\-]+\))$/i;
+  var glyphId = /^MJX-[\w.-]+$/;
+  var layoutStyle = /^(?:vertical-align|(?:min-|max-)?(?:width|height)|font-size|(?:margin|padding)-(?:top|bottom|left|right))\s*:\s*[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|ex|rem|%)?$/;
+  function cleanMathOutput(root) {
+    if (root?.namespaceURI !== HTML || root.localName !== "mjx-container") return null;
+    const glyphs = /* @__PURE__ */ new Set();
+    for (const element of root.querySelectorAll("defs path[id]")) {
+      if (element.namespaceURI === SVG && glyphId.test(element.id)) glyphs.add("#" + element.id);
+    }
+    for (const element of [root, ...root.querySelectorAll("*")]) {
+      if (!tags[element.namespaceURI]?.has(element.localName)) {
+        if (element.namespaceURI === SVG && element.localName === "a") element.replaceWith(...element.childNodes);
+        else element.remove();
+        continue;
+      }
+      for (const attribute of [...element.attributes]) {
+        const { name, value, namespaceURI } = attribute;
+        if (element.namespaceURI === SVG && element.localName === "use" && glyphs.has(value) && (!namespaceURI && name === "href" || namespaceURI === XLINK && name === "xlink:href")) continue;
+        if (!namespaceURI) {
+          if (attributes2.has(name) || colors.has(name) && safeColor.test(value) || name === "id" && glyphId.test(value)) continue;
+          if (name === "class") {
+            const classes = value.split(/\s+/).filter((entry) => /^(?:MathJax|(?:mjx|MJX)-[\w-]+)$/.test(entry));
+            if (classes.length) {
+              element.setAttribute(name, classes.join(" "));
+              continue;
+            }
+          }
+          if (name === "style") {
+            const declarations = value.split(";").map((entry) => entry.trim()).filter((entry) => layoutStyle.test(entry));
+            if (declarations.length) {
+              element.setAttribute(name, declarations.join("; "));
+              continue;
+            }
+          }
+        }
+        element.removeAttributeNode(attribute);
+      }
+    }
+    return root.querySelector("svg") ? root : null;
+  }
+  __name(cleanMathOutput, "cleanMathOutput");
+
+  // lib/markdown-math.js
+  var BARE_MATH_START = /[A-Za-z0-9\\({+\-\p{Script=Greek}∂∫∑√]/u;
+  var BARE_MATH_BOUNDARY = /[\s\p{Script=Han}\u3000-\u303f\uff01-\uff65:;,!?]/u;
+  var BARE_MATH_RUN = /(?:[A-Za-z0-9 \t\\{}()[\]^_+\-=−/,|<>'\p{Script=Greek}∂∫∑√∞≤≥≠±×·]|\.(?=\d))+/uy;
+  var BARE_MATH_SIGNAL = /\\(?:(?:[dtc]?frac|boxed|fbox)(?=\s*\{)|sqrt(?=\s*[\[{])|(?:i{0,2}int|oint|sum|prod|lim|sin|cos|tan|log|ln|leq?|geq?|neq?|infty|pi|theta|alpha|beta|gamma|nabla|partial|times|cdot|pm)(?![A-Za-z]))|[A-Za-z0-9)}\]]\^(?=[\w{\\+\-\p{Script=Greek}])|[∂∫∑√≤≥≠]|[A-Za-z]_\{|\bO\(\s*[\w(]/u;
+  var BARE_MATH_FUNCTION = /(?<![\\A-Za-z])(?:sin|cos|tan|cot|ln|log)(?=\s+(?:[A-Za-z](?![A-Za-z])|[\p{Script=Greek}\d(]))/gu;
+  var MATH_WORDS = /* @__PURE__ */ new Set(["sin", "cos", "tan", "cot", "lim", "log", "ln", "exp", "det", "dim", "min", "max", "Cov", "Var"]);
+  function hasBareMath(text) {
+    return BARE_MATH_SIGNAL.test(text) || text.search(BARE_MATH_FUNCTION) !== -1;
+  }
+  __name(hasBareMath, "hasBareMath");
+  function bareMathAt(text, index) {
+    if (!BARE_MATH_START.test(text[index]) || index > 0 && !BARE_MATH_BOUNDARY.test(text[index - 1])) return "";
+    if (text[index] === "\\" && /[A-Za-z]:$/.test(text.slice(Math.max(0, index - 2), index))) return "";
+    BARE_MATH_RUN.lastIndex = index;
+    const run = BARE_MATH_RUN.exec(text)?.[0] || "";
+    const candidate = run.split(/\\[([]|\[[^\]]*\]\(|__/, 1)[0].trimEnd().replace(/(?<!\\),$/, "").trimEnd();
+    if (!hasBareMath(candidate)) return "";
+    let braces = 0;
+    for (const [token] of candidate.matchAll(/\\[A-Za-z]+|\\.|[A-Za-z]+|[{}]/g)) {
+      if (token === "{") braces++;
+      else if (token === "}") {
+        if (--braces < 0) return "";
+      } else if (/^[A-Za-z]{3,}$/.test(token) && !MATH_WORDS.has(token)) return "";
+    }
+    return braces === 0 ? candidate : "";
+  }
+  __name(bareMathAt, "bareMathAt");
+
   // ui/markdown.js
   var CODE_FENCE = /^\s{0,3}(```+|~~~+)\s*([^\s`]*)\s*$/;
   var QUOTE_PREFIX = /^\s{0,3}>\s?/;
@@ -9538,34 +9684,7 @@ var DailyQuestionClient = (() => {
     return lines;
   }
   __name(markdownLines, "markdownLines");
-  var BARE_MATH_START = /[A-Za-z0-9\\({+\-\p{Script=Greek}∂∫∑√]/u;
-  var BARE_MATH_BOUNDARY = /[\s\p{Script=Han}\u3000-\u303f\uff01-\uff65:;,!?]/u;
-  var BARE_MATH_RUN = /(?:[A-Za-z0-9 \t\\{}()[\]^_+\-=−/,|<>'\p{Script=Greek}∂∫∑√∞≤≥≠±×·]|\.(?=\d))+/uy;
-  var BARE_MATH_SIGNAL = /\\(?:[dtc]?frac(?=\s*\{)|sqrt(?=\s*[\[{])|(?:i{0,2}int|oint|sum|prod|lim|sin|cos|tan|log|ln|leq?|geq?|neq?|infty|pi|theta|alpha|beta|gamma|nabla|partial|times|cdot|pm)(?![A-Za-z]))|[A-Za-z0-9)}\]]\^(?=[\w{\\+\-\p{Script=Greek}])|[∂∫∑√≤≥≠]|[A-Za-z]_\{|\bO\(\s*[\w(]/u;
-  var BARE_MATH_FUNCTION = /(?<![\\A-Za-z])(?:sin|cos|tan|cot|ln|log)(?=\s+(?:[A-Za-z](?![A-Za-z])|[\p{Script=Greek}\d(]))/gu;
-  var MATH_WORDS = /* @__PURE__ */ new Set(["sin", "cos", "tan", "cot", "lim", "log", "ln", "exp", "det", "dim", "min", "max", "Cov", "Var"]);
   var BARE_CODE_ACCESS = /[A-Za-z_]\w*(?:(?:->(?=[A-Za-z_]\w)|::)[A-Za-z_]\w*)+/y;
-  function hasBareMath(text) {
-    return BARE_MATH_SIGNAL.test(text) || text.search(BARE_MATH_FUNCTION) !== -1;
-  }
-  __name(hasBareMath, "hasBareMath");
-  function bareMathAt(text, index) {
-    if (!BARE_MATH_START.test(text[index]) || index > 0 && !BARE_MATH_BOUNDARY.test(text[index - 1])) return "";
-    if (text[index] === "\\" && /[A-Za-z]:$/.test(text.slice(Math.max(0, index - 2), index))) return "";
-    BARE_MATH_RUN.lastIndex = index;
-    const run = BARE_MATH_RUN.exec(text)?.[0] || "";
-    const candidate = run.split(/\\[([]|\[[^\]]*\]\(|__/, 1)[0].trimEnd().replace(/(?<!\\),$/, "").trimEnd();
-    if (!hasBareMath(candidate)) return "";
-    let braces = 0;
-    for (const [token] of candidate.matchAll(/\\[A-Za-z]+|\\.|[A-Za-z]+|[{}]/g)) {
-      if (token === "{") braces++;
-      else if (token === "}") {
-        if (--braces < 0) return "";
-      } else if (/^[A-Za-z]{3,}$/.test(token) && !MATH_WORDS.has(token)) return "";
-    }
-    return braces === 0 ? candidate : "";
-  }
-  __name(bareMathAt, "bareMathAt");
   function createMarkdown(React, { window = globalThis.window } = {}) {
     const { createElement: h2, useState, useEffect, useMemo } = React;
     let uid = 0;
@@ -9615,7 +9734,10 @@ var DailyQuestionClient = (() => {
           enableMenu: false,
           menuOptions: { settings: { enrich: false, assistiveMml: true, breakInline: false, overflow: "Overflow" } }
         },
-        tex: { packages: { "[-]": ["require", "html", "texhtml", "setoptions"] } },
+        tex: {
+          packages: { "[-]": ["require", "html", "texhtml", "setoptions", "action"] },
+          autoload: { html: [], action: [] }
+        },
         output: {
           font: "mathjax-newcm",
           fontPath: assetRoot + "/newcm",
@@ -9623,7 +9745,7 @@ var DailyQuestionClient = (() => {
           displayOverflow: "overflow",
           linebreaks: { inline: false }
         },
-        // 每条公式自带 <defs>，注入 innerHTML 后不依赖全局字体缓存
+        // 每条公式自带 <defs>，不依赖全局字体缓存
         svg: { fontCache: "local" }
       };
       const script = window.document.createElement("script");
@@ -9688,24 +9810,21 @@ var DailyQuestionClient = (() => {
     }
     __name(normalizeTeX, "normalizeTeX");
     function MathFormula({ tex, display }) {
-      const [html3, setHtml] = useState(null);
+      const [output, setOutput] = useState(null);
       useEffect(() => {
         let active = true;
-        window.MathJax.tex2svgPromise(tex, { display }).then(
-          (node) => {
-            if (active) setHtml(node?.outerHTML || "");
-          },
-          () => {
-            if (active) setHtml("");
-          }
-        );
+        window.MathJax.tex2svgPromise(tex, { display }).then((node) => {
+          if (active) setOutput(cleanMathOutput(node) || false);
+        }).catch(() => {
+          if (active) setOutput(false);
+        });
         return () => {
           active = false;
         };
       }, [tex, display]);
       const tag = display ? "div" : "span";
       const className = display ? "kd-mathblock" : "kd-math";
-      return html3 ? h2(tag, { className, dangerouslySetInnerHTML: { __html: html3 } }) : h2(tag, { className }, mathFallback(tex, html3 === "" ? "公式无法渲染" : ""));
+      return output ? h2(tag, { className, key: "svg", ref: /* @__PURE__ */ __name((element) => element?.replaceChildren(output), "ref") }) : h2(tag, { className, key: "fallback" }, mathFallback(tex, output === false ? "公式无法渲染" : ""));
     }
     __name(MathFormula, "MathFormula");
     function mathFallback(tex, error, key) {
@@ -10232,11 +10351,26 @@ ${lines[index]}`;
   }
   __name(typeLabel, "typeLabel");
 
+  // lib/links.js
+  function safeHttpUrl(value) {
+    if (typeof value !== "string" || /[\u0000-\u001f\u007f\\]/.test(value)) return "";
+    const text = value.trim();
+    if (!/^https?:\/\//i.test(text)) return "";
+    try {
+      const url = new URL(text);
+      return url.username || url.password ? "" : text;
+    } catch {
+      return "";
+    }
+  }
+  __name(safeHttpUrl, "safeHttpUrl");
+
   // ui/fullscreen.js
-  function fullscreen(h2, Icon, { title, onClose, detail, settings = false, locked, dialog }, content) {
+  function fullscreen(h2, Icon, { title, onClose, detail, settings = false, locked, dialog, focus, inert }, content) {
     return h2(
       "section",
       {
+        ...focus,
         className: settings ? "kd-fullscreen kd-settings-screen" : "kd-fullscreen",
         role: "dialog",
         "aria-modal": true,
@@ -10244,7 +10378,7 @@ ${lines[index]}`;
       },
       h2(
         "header",
-        { className: "kd-stats-header", inert: dialog ? true : void 0 },
+        { className: "kd-stats-header", inert: dialog ? inert : void 0 },
         h2(
           "div",
           { className: "kd-stats-heading" },
@@ -10254,7 +10388,7 @@ ${lines[index]}`;
               type: "button",
               className: "kd-iconbtn",
               onClick: onClose,
-              autoFocus: true,
+              autoFocus: !focus,
               disabled: locked || Boolean(dialog),
               "aria-label": "返回练习",
               title: "返回练习"
@@ -10275,6 +10409,8 @@ ${lines[index]}`;
   var MEMORY_PREVIEW_NOTE = "此功能仍在开发中。作答记录较少时，可能无法识别薄弱点。AI 给出的分析或知识点归并建议也可能不准确。";
   function createComponents(React, { window, rpc, Markdown, useMathJaxStatus }) {
     const { createElement: h2, useState, useEffect, useRef, useMemo, useCallback, useId } = React;
+    const useLayoutEffect = React.useLayoutEffect ?? useEffect;
+    const inert = inertAttribute(React);
     const ICON_PATHS = {
       close: "M6 6l12 12M18 6L6 18",
       star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z",
@@ -10316,7 +10452,7 @@ ${lines[index]}`;
       }, h2("path", { d: path }));
     }
     __name(Icon, "Icon");
-    function Btn({ children, onClick, variant = "default", disabled, title, small, type = "button", ariaLabel, ariaDescribedBy }) {
+    function Btn({ children, onClick, variant = "default", disabled, title, small, type = "button", ariaLabel, ariaDescribedBy, ariaExpanded }) {
       return h2("button", {
         type,
         className: `kd-btn kd-btn-${variant}${small ? " kd-btn-sm" : ""}`,
@@ -10324,7 +10460,8 @@ ${lines[index]}`;
         disabled,
         title,
         "aria-label": ariaLabel,
-        "aria-describedby": ariaDescribedBy
+        "aria-describedby": ariaDescribedBy,
+        "aria-expanded": ariaExpanded
       }, children);
     }
     __name(Btn, "Btn");
@@ -10356,7 +10493,7 @@ ${lines[index]}`;
       }, [children, active]);
       return h2(
         "div",
-        { className: "kd-presence" + (active ? "" : " is-leaving"), inert: !active || void 0 },
+        { className: "kd-presence" + (active ? "" : " is-leaving"), inert: active ? void 0 : inert },
         active ? children : retained
       );
     }
@@ -10364,9 +10501,10 @@ ${lines[index]}`;
     function NotificationBanner({ id, message, tone = "ok", onUndo, onDismiss }) {
       const [phase, setPhase] = useState("visible");
       const [hovering, setHovering] = useState(false);
-      const remaining = useRef(2e3);
+      const [focused, setFocused] = useState(false);
+      const remaining = useRef(onUndo || tone !== "ok" ? 8e3 : 5e3);
       useEffect(() => {
-        if (phase === "hidden" || phase === "visible" && hovering) return void 0;
+        if (phase === "hidden" || phase === "visible" && (hovering || focused)) return void 0;
         const started = window.performance.now();
         const timeout = window.setTimeout(() => {
           if (phase === "visible") setPhase("leaving");
@@ -10379,7 +10517,7 @@ ${lines[index]}`;
           window.clearTimeout(timeout);
           if (phase === "visible") remaining.current = Math.max(0, remaining.current - (window.performance.now() - started));
         };
-      }, [phase, hovering, onDismiss, id]);
+      }, [phase, hovering, focused, onDismiss, id]);
       if (phase === "hidden") return null;
       return h2(
         "div",
@@ -10392,7 +10530,11 @@ ${lines[index]}`;
             {
               className: `kd-notification kd-notification-${tone}${phase === "leaving" ? " is-leaving" : ""}`,
               onMouseEnter: phase === "visible" ? () => setHovering(true) : void 0,
-              onMouseLeave: phase === "visible" ? () => setHovering(false) : void 0
+              onMouseLeave: phase === "visible" ? () => setHovering(false) : void 0,
+              onFocus: /* @__PURE__ */ __name(() => setFocused(true), "onFocus"),
+              onBlur: /* @__PURE__ */ __name((event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+              }, "onBlur")
             },
             h2("span", { role: tone === "bad" ? "alert" : "status" }, message),
             onUndo ? h2(Btn, { small: true, disabled: phase === "leaving", onClick: /* @__PURE__ */ __name(() => {
@@ -10410,23 +10552,80 @@ ${lines[index]}`;
       );
     }
     __name(NotificationBanner, "NotificationBanner");
-    function Modal({ title, children, footer, headerActions, dialog, onClose, wide, embedded = false, locked = false, explicitClose = false }) {
-      useEffect(() => {
-        if (embedded || explicitClose || locked || dialog) return void 0;
-        const onKey = /* @__PURE__ */ __name((event) => {
-          if (event.key === "Escape") onClose();
-        }, "onKey");
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-      }, [onClose, embedded, explicitClose, locked, dialog]);
-      const body = h2("div", { className: "kd-modal-body", inert: dialog ? true : void 0 }, children);
-      const actions = footer ? h2("div", { className: "kd-modal-foot" }, footer) : null;
+    function useDialogFocus(enabled, onEscape, returnFocus) {
+      const ref = useRef(null);
+      useLayoutEffect(() => {
+        const node = ref.current;
+        if (!enabled || !node) return void 0;
+        const document2 = node.ownerDocument;
+        const trigger = returnFocus || document2.activeElement;
+        const parentDialog = node.parentElement.closest('[aria-modal="true"]');
+        const inertSiblings = [];
+        if (parentDialog) {
+          for (let branch = node.parentElement; branch !== parentDialog; branch = branch.parentElement) {
+            for (const sibling of branch.parentElement.children) {
+              if (sibling === branch || sibling.inert) continue;
+              sibling.inert = true;
+              inertSiblings.push(sibling);
+            }
+          }
+        }
+        node.focus({ preventScroll: true });
+        return () => {
+          for (const sibling of inertSiblings) sibling.inert = false;
+          queueMicrotask(() => {
+            if (trigger?.isConnected && (document2.activeElement === document2.body || node.contains(document2.activeElement))) {
+              trigger.focus({ preventScroll: true });
+            }
+          });
+        };
+      }, [enabled, returnFocus]);
+      const onKeyDown = /* @__PURE__ */ __name((event) => {
+        const node = event.currentTarget;
+        if (event.defaultPrevented || event.isComposing || event.target.closest('[aria-modal="true"]') !== node) return;
+        if (event.key === "Escape" && onEscape) {
+          event.preventDefault();
+          event.stopPropagation();
+          onEscape();
+        }
+        if (event.key !== "Tab") return;
+        const controls = [...node.querySelectorAll("button,input,select,textarea,a[href],[tabindex],summary")].filter((element) => element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[inert]") && element.getClientRects().length > 0);
+        const edge = event.shiftKey ? controls[0] : controls.at(-1);
+        if (event.target === edge || !controls.includes(event.target)) {
+          event.preventDefault();
+          const next = (event.shiftKey ? controls.at(-1) : controls[0]) || node;
+          next.focus();
+        }
+      }, "onKeyDown");
+      return { ref, tabIndex: -1, onKeyDown };
+    }
+    __name(useDialogFocus, "useDialogFocus");
+    function Modal({
+      title,
+      children,
+      footer,
+      headerActions,
+      dialog,
+      onClose,
+      wide,
+      embedded = false,
+      locked = false,
+      explicitClose = false,
+      returnFocus,
+      sectionClassName = ""
+    }) {
+      const focus = useDialogFocus(!embedded, !locked && !dialog ? onClose : void 0, returnFocus);
+      useLayoutEffect(() => {
+        if (locked && !dialog) focus.ref.current?.focus({ preventScroll: true });
+      }, [locked, dialog]);
+      const body = h2("div", { className: "kd-modal-body", inert: dialog ? inert : void 0 }, children);
+      const actions = footer ? h2("div", { className: "kd-modal-foot", inert: dialog ? inert : void 0 }, footer) : null;
       if (embedded) return h2(
         "section",
-        { className: "kd-settings-section", "aria-label": title },
+        { className: ["kd-settings-section", sectionClassName].filter(Boolean).join(" "), "aria-label": title },
         h2(
           "div",
-          { className: "kd-modal-head", inert: dialog ? true : void 0 },
+          { className: "kd-modal-head", inert: dialog ? inert : void 0 },
           h2("h2", { className: "kd-modal-title" }, title),
           headerActions ? h2("div", { className: "kd-settings-header-actions" }, headerActions) : null
         ),
@@ -10442,6 +10641,7 @@ ${lines[index]}`;
       }, h2(
         "div",
         {
+          ...focus,
           className: `kd-modal${wide ? " kd-modal-wide" : ""}`,
           role: "dialog",
           "aria-modal": "true",
@@ -10449,7 +10649,7 @@ ${lines[index]}`;
         },
         h2(
           "div",
-          { className: "kd-modal-head" },
+          { className: "kd-modal-head", inert: dialog ? inert : void 0 },
           h2("div", { className: "kd-modal-title" }, title),
           h2("button", { className: "kd-iconbtn", onClick: onClose, disabled: locked || Boolean(dialog), "aria-label": T.close }, h2(Icon, { name: "close" }))
         ),
@@ -10486,7 +10686,7 @@ ${lines[index]}`;
       const cd = boot.countdown || {};
       const statusTone = cd.status === "official" ? "ok" : cd.status === "estimated" ? "warn" : "bad";
       const statusText = cd.status === "official" ? "官方公布" : cd.status === "estimated" ? "官方未公布 · 估算" : "尚未核实";
-      const sourceUrl = cd.status === "official" ? cd.sourceUrl : "";
+      const sourceUrl = cd.status === "official" ? safeHttpUrl(cd.sourceUrl) : "";
       const endDate = boot.examInfo?.endDate;
       const daySummary = cd.days > 0 ? `${cd.approx ? "约 " : ""}${cd.days} 天后开考` : cd.days === 0 ? cd.approx ? "预计今日开考" : "今日开考" : cd.expired ? "目标日期已过，请选择新的目标年份。" : cd.lines?.primary;
       const verifiedAt = cd.status === "official" && cd.verifiedAt;
@@ -10675,22 +10875,24 @@ ${lines[index]}`;
     }
     __name(MemoryEntry, "MemoryEntry");
     function SettingsModal({ active, ready, locked, dialog, onPick, onClose, children }) {
+      const focus = useDialogFocus(true);
       const sections = [
         ["subjects", T.manageSubjects, "subjects"],
         ["banks", T.manageBanks, "book"],
         ["syllabuses", T.manageSyllabuses, "syllabus"],
         ["past-papers", T.managePastPapers, "papers"],
         ["exam-date", "考研日期", "calendar"],
+        ["question-export", "题目导出", "upload"],
         ["backup", "备份与恢复", "backup"],
         ["about", "关于", "info"]
       ];
       return fullscreen(
         h2,
         Icon,
-        { title: "设置", onClose, settings: true, locked, dialog },
+        { title: "设置", onClose, settings: true, locked, dialog, focus, inert },
         h2(
           "div",
-          { className: "kd-settings-layout", inert: dialog ? true : void 0 },
+          { className: "kd-settings-layout", inert: dialog ? inert : void 0 },
           h2(
             "nav",
             { className: "kd-settings-nav", "aria-label": "设置选项" },
@@ -10755,6 +10957,7 @@ ${lines[index]}`;
             key: subject.id,
             type: "button",
             className: `kd-nav-item${subject.id === subjectId ? " is-active" : ""}`,
+            "aria-current": subject.id === subjectId ? "true" : void 0,
             onClick: /* @__PURE__ */ __name(() => onPick(subject.id), "onClick"),
             title: subject.name
           },
@@ -10784,7 +10987,9 @@ ${lines[index]}`;
       );
     }
     __name(SubjectNav, "SubjectNav");
-    function TabBar({ kind, counts, onPick, todayDisabled, onBack }) {
+    function TabBar({ kind, counts, onPick, todayDisabled, onBack, tabsId }) {
+      const [focusedTab, setFocusedTab] = useState(null);
+      const tabStop = (focusedTab || kind) === "today" && todayDisabled ? "review" : focusedTab || kind;
       const items = [
         ["today", T.tabs.today, null],
         ["review", T.tabs.review, counts?.review],
@@ -10797,12 +11002,33 @@ ${lines[index]}`;
         { className: "kd-tabs" },
         h2(
           "div",
-          { className: "kd-tab-strip" },
+          {
+            className: "kd-tab-strip",
+            role: "tablist",
+            "aria-label": "练习视图",
+            onBlur: /* @__PURE__ */ __name((event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
+            }, "onBlur"),
+            onKeyDown: /* @__PURE__ */ __name((event) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || event.target.getAttribute("role") !== "tab") return;
+              const tabs = [...event.currentTarget.querySelectorAll("button:not(:disabled)")];
+              const index = tabs.indexOf(event.target);
+              const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1) : tabs[(index + tabs.length + (event.key === "ArrowLeft" ? -1 : 1)) % tabs.length];
+              event.preventDefault();
+              next?.focus();
+            }, "onKeyDown")
+          },
           items.map(([value, label, count]) => h2("button", {
             key: value,
             type: "button",
+            role: "tab",
+            id: `${tabsId}-${value}`,
+            "aria-selected": kind === value,
+            "aria-controls": `${tabsId}-panel`,
+            tabIndex: tabStop === value ? 0 : -1,
             className: `kd-tab${kind === value ? " is-active" : ""}`,
             disabled: value === "today" && todayDisabled,
+            onFocus: /* @__PURE__ */ __name(() => setFocusedTab(value), "onFocus"),
             onClick: /* @__PURE__ */ __name(() => onPick(value), "onClick")
           }, label, count ? h2("span", { className: "kd-tab-count" }, String(count)) : null))
         ),
@@ -10854,7 +11080,7 @@ ${lines[index]}`;
     function ResultBanner({ attempt, inWrongBook }) {
       if (!attempt) return null;
       const status = statusLabel(attempt.result);
-      const text = attempt.result === "correct" ? "本题作答正确" : attempt.result === "wrong" ? (attempt.mode === "giveup" ? "本题标记为未能作答" : "本题作答错误") + (inWrongBook ? "，已进入错题本" : "") : "已查看答案，等待你判定「作答正确 / 作答错误」";
+      const text = attempt.result === "correct" ? "本题作答正确" : attempt.result === "wrong" ? (attempt.autoJudged ? "本题当日未判定，已自动判错" : attempt.mode === "giveup" ? "本题标记为未能作答" : "本题作答错误") + (inWrongBook ? "，已进入错题本" : "") : "已查看答案，等待你判定「作答正确 / 作答错误」";
       return h2(
         "div",
         { className: "kd-actions", style: { marginTop: "0", marginBottom: "10px" } },
@@ -10871,7 +11097,7 @@ ${lines[index]}`;
         ...attempts.map((attempt, index) => h2(
           "div",
           { className: "kd-row", key: attempt.id },
-          h2("span", { className: "kd-meta" }, `${index + 1}. ${formatDateTime(attempt.at)} · ${statusLabel(attempt.result).text}${attempt.mode === "giveup" ? " · 未能作答" : attempt.mode === "done" ? " · 作答完毕" : ""}${attempt.choice ? ` · 选择 ${attempt.choice}` : ""}`),
+          h2("span", { className: "kd-meta" }, `${index + 1}. ${formatDateTime(attempt.at)} · ${statusLabel(attempt.result).text}${attempt.autoJudged ? " · 逾期自动判错" : attempt.mode === "giveup" ? " · 未能作答" : attempt.mode === "done" ? " · 作答完毕" : ""}${attempt.choice ? ` · 选择 ${attempt.choice}` : ""}`),
           onInspect ? h2(Btn, { small: true, variant: "ghost", onClick: /* @__PURE__ */ __name(() => onInspect(attempt.id), "onClick") }, "查看当时答案") : null
         ))
       );
@@ -10885,7 +11111,7 @@ ${lines[index]}`;
       return text ? h2(Markdown, { text, allowBareMath: true, allowBareCode: true, className: "kd-verify-copy" }) : null;
     }
     __name(VerificationMarkdown, "VerificationMarkdown");
-    function AnswerBlock({ question, focused, onRevise, revising, onRemoveWrong, onInspect }) {
+    function AnswerBlock({ question, focused, onRevise, revising, revisionError, onRemoveWrong, onInspect }) {
       const answer = question.answer;
       if (!answer) {
         if (focused || question.answerState !== "revealed") return null;
@@ -10969,6 +11195,7 @@ ${lines[index]}`;
                   onClick: onRevise
                 }, revising ? h2("span", { className: "kd-spinner" }) : null, T.revision)
               ),
+              revisionError ? h2("div", { className: "kd-error-text", role: "alert" }, `修订失败：${revisionError}`) : null,
               answer.verification?.summary ? h2(
                 "div",
                 null,
@@ -11008,6 +11235,7 @@ ${lines[index]}`;
       localRedo,
       onRevise,
       revising,
+      revisionError,
       onToggleThread,
       threadOpen,
       onRemoveWrong,
@@ -11020,7 +11248,7 @@ ${lines[index]}`;
       onToggleFocus
     }) {
       if (!q) return null;
-      const revealed = !localRedo && q.answerState === "revealed" && q.attemptCount > 0;
+      const revealed = !localRedo && q.answerState === "revealed";
       const last = q.lastAttempt;
       const isChoice = typeof q.isChoice === "boolean" ? q.isChoice : isChoiceType(q.type);
       const canSelect = isChoice && (q.canSelect ?? q.options?.length >= 2);
@@ -11085,17 +11313,21 @@ ${lines[index]}`;
               q.examAlignment.basisSubject?.name || q.subjectName,
               q.examAlignment.checkedAt ? ` · 核验时间：${formatDateTime(q.examAlignment.checkedAt)}` : null
             ),
-            ...(q.examAlignment.sources || []).map((source) => h2(
-              "div",
-              { key: source.id },
-              source.url ? h2(
-                "a",
-                { className: "kd-link", href: source.url, target: "_blank", rel: "noreferrer noopener" },
-                `${source.year} ${source.title}（${source.official ? "官方来源" : source.kind === "outline" ? source.verificationLabel || "非官方大纲转载" : "非官方真题转载"}）`
-              ) : source.manual && source.kind === "paper" ? `${source.year} 年 · ${source.title}（手动导入）` : null,
-              source.coverage ? h2("div", null, source.coverage) : null,
-              source.publisherUrl ? h2("a", { className: "kd-link", href: source.publisherUrl, target: "_blank", rel: "noreferrer noopener" }, `出版社版本记录 · ISBN ${source.isbn}`) : null
-            )),
+            ...(q.examAlignment.sources || []).map((source) => {
+              const url = safeHttpUrl(source.url);
+              const publisherUrl = safeHttpUrl(source.publisherUrl);
+              return h2(
+                "div",
+                { key: source.id },
+                url ? h2(
+                  "a",
+                  { className: "kd-link", href: url, target: "_blank", rel: "noreferrer noopener" },
+                  `${source.year} ${source.title}（${source.official ? "官方来源" : source.kind === "outline" ? source.verificationLabel || "非官方大纲转载" : "非官方真题转载"}）`
+                ) : source.manual && source.kind === "paper" ? `${source.year} 年 · ${source.title}（手动导入）` : null,
+                source.coverage ? h2("div", null, source.coverage) : null,
+                publisherUrl ? h2("a", { className: "kd-link", href: publisherUrl, target: "_blank", rel: "noreferrer noopener" }, `出版社版本记录 · ISBN ${source.isbn}`) : null
+              );
+            }),
             revealed ? h2(
               "div",
               null,
@@ -11119,6 +11351,7 @@ ${lines[index]}`;
                 key: option.key,
                 type: "button",
                 className: cls.join(" "),
+                "aria-pressed": isSelected,
                 disabled: revealed || busy === "reveal",
                 onClick: /* @__PURE__ */ __name(() => onSelect(option.key), "onClick")
               },
@@ -11148,15 +11381,16 @@ ${lines[index]}`;
               q.favorite ? T.unfavorite : T.favorite
             ) : null,
             revealed ? h2(Btn, { variant: "ghost", onClick: onRedo, disabled: busy === "reveal" }, h2(Icon, { name: "refresh", size: 13 }), T.redo) : null,
-            revealed ? h2(Btn, { variant: "ghost", onClick: onToggleThread }, h2(Icon, { name: "book" }), threadOpen ? "收起追问" : T.followup) : null
+            revealed ? h2(Btn, { variant: "ghost", onClick: onToggleThread, ariaExpanded: threadOpen }, h2(Icon, { name: "book" }), threadOpen ? "收起追问" : T.followup) : null
           ) : null,
-          revealed ? h2(AnswerBlock, { question: q, focused, onRevise, revising, onRemoveWrong, onInspect: onInspectAttempt }) : null,
+          revealed ? h2(AnswerBlock, { question: q, focused, onRevise, revising, revisionError, onRemoveWrong, onInspect: onInspectAttempt }) : null,
           !focused && revealed && last && last.result !== "pending" && onNextReview ? h2(Btn, { variant: "primary", disabled: Boolean(busy), onClick: onNextReview }, "下一道复习") : null,
           !focused && revising && onCancel ? h2(Btn, { variant: "ghost", onClick: onCancel }, "取消修订") : null,
           revealed && last?.result === "pending" ? h2(
             "div",
             { className: "kd-actions", style: { marginTop: "12px" } },
-            h2("span", { className: "kd-meta" }, focused ? "请判定本次作答：" : "这道题由你自己判定（系统不会替你把“作答完毕”当成答对）："),
+            h2("span", { className: "kd-meta" }, "本题请由你自主判定"),
+            last.autoJudgeDate ? h2("span", { className: "kd-meta" }, "如果今天未判定，次日将自动判错。") : null,
             h2(Btn, { variant: "primary", disabled: busy === "judge", onClick: /* @__PURE__ */ __name(() => onJudge("correct"), "onClick") }, T.correct),
             h2(Btn, { variant: "danger", disabled: busy === "judge", onClick: /* @__PURE__ */ __name(() => onJudge("wrong"), "onClick") }, T.wrong)
           ) : null
@@ -11185,9 +11419,10 @@ ${lines[index]}`;
       return { top: lastLine * lineHeight, start: Math.max(0, end - 72), end };
     }
     __name(previewFadePosition, "previewFadePosition");
-    function QuestionPreview({ text, summary }) {
+    function QuestionPreview({ text, summary, inline = false }) {
       const ref = useRef(null);
-      const [visible, setVisible] = useState(() => !window?.IntersectionObserver);
+      const tag = inline ? "span" : "div";
+      const [visible, setVisible] = useState(() => !summary || !window?.IntersectionObserver);
       const [truncated, setTruncated] = useState(false);
       const mathStatus = useMathJaxStatus(visible);
       useEffect(() => {
@@ -11228,8 +11463,8 @@ ${lines[index]}`;
           mutations.disconnect();
         };
       }, [text, mathStatus, visible]);
-      if (!visible) return h2("div", { ref, className: "kd-list-summary kd-list-summary-pending" }, summary || "正在加载题目预览…");
-      return h2("div", { ref, className: "kd-list-summary" + (truncated ? " is-truncated" : "") }, h2(Markdown, { text }));
+      if (!visible) return h2(tag, { ref, className: "kd-list-summary kd-list-summary-pending" }, summary || "正在加载题目预览…");
+      return h2(tag, { ref, className: "kd-list-summary" + (truncated ? " is-truncated" : "") }, h2(Markdown, { text, inline }));
     }
     __name(QuestionPreview, "QuestionPreview");
     function ListPane({ list, kind, subjectName, onOpen, managing, selected, onManage, onToggle, onSelectAll, onBulk, onPage, busy, filtered }) {
@@ -11281,22 +11516,14 @@ ${lines[index]}`;
             key: item.id,
             "data-question-id": item.id,
             className: "kd-list-row" + (managing && selected.includes(item.id) ? " is-selected" : ""),
-            role: managing ? void 0 : "button",
-            tabIndex: managing ? void 0 : 0,
             onClick: /* @__PURE__ */ __name((event) => {
-              if (event.target.closest("a,input")) return;
+              if (event.target.closest("a,input,button")) return;
               if (managing) {
                 if (!busy) onToggle(item.id);
               } else {
                 onOpen(item.id);
               }
-            }, "onClick"),
-            onKeyDown: managing ? void 0 : (event) => {
-              if (event.target === event.currentTarget && ["Enter", " "].includes(event.key)) {
-                event.preventDefault();
-                onOpen(item.id);
-              }
-            }
+            }, "onClick")
           },
           managing ? h2("input", {
             type: "checkbox",
@@ -11312,7 +11539,17 @@ ${lines[index]}`;
               "div",
               { className: "kd-list-heading" },
               h2(QuestionPreview, { text: item.stem || item.summary || "(无题干)", summary: item.summary }),
-              !managing ? h2("span", { className: "kd-list-open", "aria-hidden": true }, "查看题目", h2(Icon, { name: "chevron" })) : null
+              !managing ? h2(
+                "button",
+                {
+                  type: "button",
+                  className: "kd-list-open",
+                  onClick: /* @__PURE__ */ __name(() => onOpen(item.id), "onClick"),
+                  "aria-label": item.summary ? `查看题目：${item.summary}` : "查看题目"
+                },
+                "查看题目",
+                h2(Icon, { name: "chevron" })
+              ) : null
             ),
             h2(
               "div",
@@ -11343,12 +11580,13 @@ ${lines[index]}`;
       );
     }
     __name(ListPane, "ListPane");
-    function ThreadPane({ thread, openingSuggestions, onSend, onClear, onClose, onCancel, narrow, ratio = 33, onRatioChange }) {
+    function ThreadPane({ thread, openingSuggestions, onSend, onClear, onClose, onCancel, narrow, active = true, ratio = 33, onRatioChange }) {
       const [draft, setDraft] = useState("");
       const [sending, setSending] = useState(false);
       const [localError, setLocalError] = useState("");
       const [pending, setPending] = useState(null);
       const [liveReply, setLiveReply] = useState("");
+      const [copyStatus, setCopyStatus] = useState("");
       const scrollRef = useRef(null);
       const sendingRef = useRef(false);
       const sendingMessage = useRef(null);
@@ -11357,7 +11595,7 @@ ${lines[index]}`;
       useEffect(() => {
         const node = scrollRef.current;
         if (node) node.scrollTop = node.scrollHeight;
-      }, [messages2.length, pending?.id, sending, liveReply]);
+      }, [active, messages2.length, pending?.id, sending, liveReply]);
       const send = useCallback(async (text, messageId) => {
         const value = String(text || "").trim();
         if (!value || sendingRef.current) return;
@@ -11365,10 +11603,12 @@ ${lines[index]}`;
         sendingMessage.current = messageId;
         setSending(true);
         setLocalError("");
+        setCopyStatus("");
         setPending({ id: messageId, text: value });
         setLiveReply("");
         try {
           await onSend(value, messageId, (delta) => setLiveReply((current) => current + delta));
+          setLiveReply("");
           setPending(null);
           setDraft((current) => current.trim() === value ? "" : current);
         } catch (error) {
@@ -11377,9 +11617,9 @@ ${lines[index]}`;
           sendingRef.current = false;
           sendingMessage.current = null;
           setSending(false);
-          setLiveReply("");
         }
       }, [onSend]);
+      if (!active) return null;
       const rows = [];
       for (const message of messages2) {
         const failed = message.status === "failed" && !(sending && message.id === pending?.id);
@@ -11414,18 +11654,41 @@ ${lines[index]}`;
           sending ? null : h2(Btn, { small: true, variant: "ghost", onClick: /* @__PURE__ */ __name(() => send(pending.text, pending.id), "onClick") }, "重试")
         ));
       }
-      if (sending && savedMessage?.status !== "sent") {
+      if ((sending || liveReply) && savedMessage?.status !== "sent") {
         rows.push(h2(
           "div",
           { key: "sending", className: "kd-msg kd-msg-assistant" },
           liveReply ? h2(Markdown, { text: liveReply }) : null,
-          h2("div", { className: "kd-msg-meta" }, h2("span", { className: "kd-spinner" }), T.sending)
+          h2(
+            "div",
+            { className: "kd-msg-meta" },
+            sending ? [h2("span", { key: "spinner", className: "kd-spinner" }), T.sending] : "回复中断 · 已接收片段"
+          ),
+          !sending && window.navigator?.clipboard?.writeText ? h2(Btn, { small: true, variant: "ghost", onClick: /* @__PURE__ */ __name(async () => {
+            try {
+              await window.navigator.clipboard.writeText(liveReply);
+              setCopyStatus("已复制片段");
+            } catch {
+              setCopyStatus("请选中片段正文手动复制");
+            }
+          }, "onClick") }, "复制片段") : null,
+          copyStatus ? h2("span", { role: "status", className: "kd-msg-meta" }, copyStatus) : null
         ));
       }
       const resize = /* @__PURE__ */ __name((value) => onRatioChange(Math.max(20, Math.min(55, value))), "resize");
       return h2(
         "aside",
-        { className: "kd-thread", "aria-label": T.followup, style: { "--kd-thread-ratio": ratio / 100 } },
+        {
+          className: "kd-thread",
+          "aria-label": T.followup,
+          style: { "--kd-thread-ratio": ratio / 100 },
+          onKeyDown: /* @__PURE__ */ __name((event) => {
+            if (event.key === "Escape" && !event.nativeEvent?.isComposing) {
+              event.stopPropagation();
+              onClose?.();
+            }
+          }, "onKeyDown")
+        },
         !narrow ? h2("div", {
           className: "kd-thread-resize",
           role: "separator",
@@ -11495,7 +11758,7 @@ ${lines[index]}`;
             }, h2(Markdown, { text, inline: true, allowBareMath: true })))
           ) : !rows.length ? h2("div", { className: "kd-empty-body" }, "还没有追问。") : null
         ),
-        localError ? h2("div", { className: "kd-error-text", style: { padding: "0 14px" } }, localError) : null,
+        localError ? h2("div", { className: "kd-error-text", role: "alert", style: { padding: "0 14px" } }, localError) : null,
         h2(
           "div",
           { className: "kd-thread-foot" },
@@ -11505,6 +11768,7 @@ ${lines[index]}`;
             h2("textarea", {
               className: "kd-textarea",
               value: draft,
+              autoFocus: !sending,
               "aria-label": "追问内容",
               disabled: sending,
               onChange: /* @__PURE__ */ __name((event) => setDraft(event.target.value), "onChange"),
@@ -11581,6 +11845,7 @@ ${lines[index]}`;
       const [outlineDraft, setOutlineDraft] = useState("");
       const [deletion, setDeletion] = useState(null);
       const [undoOpen, setUndoOpen] = useState(false);
+      const [adding, setAdding] = useState(false);
       const outlineEditor = /* @__PURE__ */ __name((value, onChange, label) => h2(
         "label",
         { className: "kd-field" },
@@ -11663,7 +11928,6 @@ ${lines[index]}`;
         setTypes((current) => current.filter((item) => item !== value));
       }, "dropCustomType");
       const selectedTypes = [.../* @__PURE__ */ new Set([...types, ...typeDraft.trim() ? [typeDraft.trim().slice(0, 24)] : []])];
-      const hasCustomInput = Boolean(name.trim() || selectedTypes.length || referenceSubjectId !== "auto" || referenceExamName.trim() || referenceExamCode.trim() || subjectCode.trim() || outlineDraft.trim());
       const savedSubjects = boot.settings.subjects;
       const savedSources = boot.settings.subjectSource || {};
       const savedCustomSubjects = boot.customSubjects || [];
@@ -11675,17 +11939,42 @@ ${lines[index]}`;
         referenceExamName2?.trim() || "",
         referenceExamCode2?.trim() || ""
       ], "customSettings");
-      const hasChanges = hasCustomInput || draft.deleteSubjectIds.length > 0 || enabled.size !== savedSubjects.length || savedSubjects.some((id) => !enabled.has(id)) || Object.keys(draft.subjectSource).some((id) => (draft.subjectSource[id] || "auto") !== (savedSources[id] || "auto")) || JSON.stringify(draft.customSubjects.map(customSettings)) !== JSON.stringify(savedCustomSubjects.map(customSettings));
+      const hasChanges = draft.deleteSubjectIds.length > 0 || enabled.size !== savedSubjects.length || savedSubjects.some((id) => !enabled.has(id)) || Object.keys(draft.subjectSource).some((id) => (draft.subjectSource[id] || "auto") !== (savedSources[id] || "auto")) || JSON.stringify(draft.customSubjects.map(customSettings)) !== JSON.stringify(savedCustomSubjects.map(customSettings));
       useEffect(() => {
         onDirtyChange?.(hasChanges);
       }, [onDirtyChange, hasChanges]);
-      const missingFields = [
-        !name.trim() && "填写科目名称",
-        !selectedTypes.length && "选择至少一种练习题型",
-        referenceSubjectId === "independent" && !referenceExamName.trim() && "填写参考考试名称"
-      ].filter(Boolean);
-      const canAdd = missingFields.length === 0;
-      const withCustomSubject = /* @__PURE__ */ __name((current) => {
+      const canAdd = Boolean(name.trim() && selectedTypes.length && (referenceSubjectId !== "independent" || referenceExamName.trim()));
+      const finish = /* @__PURE__ */ __name(async () => {
+        if (saving || adding || !hasChanges) return;
+        if (draft.customSubjects.some((s2) => s2.referenceSubjectId === "independent" && !s2.referenceExamName?.trim())) {
+          onNotify?.("独立参考考试请填写准确的考试名称（院校自命题请包含院校名称）。", "bad");
+          return;
+        }
+        setSaving(true);
+        onBusyChange?.(true);
+        try {
+          await onDone(draft);
+        } catch (error) {
+          onNotify?.(error.message || "保存失败，请重试", "bad");
+        } finally {
+          setSaving(false);
+          onBusyChange?.(false);
+        }
+      }, "finish");
+      const closeAdd = /* @__PURE__ */ __name(() => {
+        setAdding(false);
+        setName("");
+        setTypes([]);
+        setCustomTypes([]);
+        setTypeDraft("");
+        setReferenceSubjectId("auto");
+        setReferenceExamName("");
+        setReferenceExamCode("");
+        setSubjectCode("");
+        setOutlineDraft("");
+      }, "closeAdd");
+      const submit = /* @__PURE__ */ __name(() => {
+        if (saving || !canAdd) return;
         const subject = {
           id: "custom_" + newAttemptId(),
           name: name.trim(),
@@ -11696,42 +11985,8 @@ ${lines[index]}`;
           referenceExamCode: referenceExamCode.trim(),
           outline: outlineDraft.split("\n")
         };
-        return { ...current, subjects: [...current.subjects, subject.id], customSubjects: [...current.customSubjects, subject] };
-      }, "withCustomSubject");
-      const finish = /* @__PURE__ */ __name(async () => {
-        if (saving || !hasChanges) return;
-        if (hasCustomInput && !canAdd) {
-          onNotify?.(`添加自定义科目前，请${missingFields.join("，并")}。`, "bad");
-          return;
-        }
-        const next = canAdd ? withCustomSubject(draft) : draft;
-        if (next.customSubjects.some((s2) => s2.referenceSubjectId === "independent" && !s2.referenceExamName?.trim())) {
-          onNotify?.("独立参考考试请填写准确的考试名称（院校自命题请包含院校名称）。", "bad");
-          return;
-        }
-        setSaving(true);
-        onBusyChange?.(true);
-        try {
-          await onDone(next);
-        } catch (error) {
-          onNotify?.(error.message || "保存失败，请重试", "bad");
-        } finally {
-          setSaving(false);
-          onBusyChange?.(false);
-        }
-      }, "finish");
-      const submit = /* @__PURE__ */ __name(() => {
-        if (!canAdd) return;
-        setDraft(withCustomSubject);
-        setName("");
-        setTypes([]);
-        setCustomTypes([]);
-        setTypeDraft("");
-        setReferenceSubjectId("auto");
-        setReferenceExamName("");
-        setReferenceExamCode("");
-        setSubjectCode("");
-        setOutlineDraft("");
+        setDraft((current) => ({ ...current, subjects: [...current.subjects, subject.id], customSubjects: [...current.customSubjects, subject] }));
+        closeAdd();
       }, "submit");
       if (deletion) {
         const { subject, final } = deletion;
@@ -11766,6 +12021,187 @@ ${lines[index]}`;
         h2(Btn, { key: "undo", onClick: /* @__PURE__ */ __name(() => setUndoDialog(true), "onClick"), disabled: saving || !hasChanges }, "撤销"),
         h2(Btn, { key: "save", variant: "primary", onClick: finish, disabled: saving || !hasChanges }, saving ? "保存中…" : "保存")
       ];
+      const subjectList = h2(
+        "fieldset",
+        { disabled: saving, className: "kd-manage-stack kd-manage-fieldset" },
+        h2(
+          ManageSection,
+          {
+            title: `科目列表 · ${enabled.size} 门已启用`,
+            hint: "勾选要练习的科目，点击「保存」统一生效。停用科目会保留历史记录。"
+          },
+          !subjects.length ? h2("p", { className: "kd-manage-empty" }, "暂无科目") : null,
+          subjects.map((subject) => h2(
+            "div",
+            {
+              key: subject.id,
+              className: "kd-manage-card kd-manage-subject" + (enabled.has(subject.id) ? " is-enabled" : "")
+            },
+            h2(
+              "div",
+              { className: "kd-row-between kd-manage-subject-head" },
+              h2(
+                "label",
+                { className: "kd-checkline kd-manage-subject-label" },
+                h2("input", {
+                  type: "checkbox",
+                  checked: enabled.has(subject.id),
+                  onChange: /* @__PURE__ */ __name(() => toggleSubject(subject.id), "onChange")
+                }),
+                h2(
+                  "span",
+                  null,
+                  h2("strong", null, subject.name),
+                  subject.code ? h2("span", { className: "kd-manage-subject-code" }, subject.code) : null,
+                  h2("span", { className: "kd-meta kd-manage-types" }, subject.typeLabels.join(" / "))
+                )
+              ),
+              h2(Btn, { small: true, variant: "danger", ariaLabel: `删除${subject.name}`, onClick: /* @__PURE__ */ __name(() => setDeletion({ subject, final: false }), "onClick") }, "删除")
+            ),
+            enabled.has(subject.id) ? h2(
+              "div",
+              { className: "kd-manage-subject-options" },
+              h2(
+                "div",
+                { className: "kd-row" },
+                h2(
+                  "label",
+                  { className: "kd-row" },
+                  h2("span", { className: "kd-meta" }, "出题来源"),
+                  h2(
+                    "select",
+                    {
+                      className: "kd-select",
+                      value: draft.subjectSource[subject.id] || "auto",
+                      "aria-label": `${subject.name} 出题来源`,
+                      onChange: /* @__PURE__ */ __name((event) => {
+                        const source = event.target.value;
+                        setDraft((current) => ({ ...current, subjectSource: { ...current.subjectSource, [subject.id]: source } }));
+                      }, "onChange")
+                    },
+                    h2("option", { value: "auto" }, "自动（优先题库）"),
+                    h2("option", { value: "online" }, "在线出题"),
+                    h2("option", { value: "bank" }, "题库出题")
+                  )
+                ),
+                h2(Badge, null, subject.bankItemCount ? `题库 ${subject.bankItemCount} 题` : "题库为空")
+              ),
+              subject.custom ? h2("span", { className: "kd-field-label" }, "参考考试") : null,
+              subject.custom ? referenceEditor(
+                draft.customSubjects.find((s2) => s2.id === subject.id) || subject,
+                (patch) => setDraft((current) => ({ ...current, customSubjects: current.customSubjects.map((s2) => s2.id === subject.id ? { ...s2, ...patch } : s2) })),
+                `${subject.name} 参考考试科目`
+              ) : null,
+              subject.custom ? outlineEditor(
+                (draft.customSubjects.find((s2) => s2.id === subject.id)?.outline || []).join("\n"),
+                (text) => setDraft((current) => ({ ...current, customSubjects: current.customSubjects.map((s2) => s2.id === subject.id ? { ...s2, outline: text.split("\n") } : s2) })),
+                `${subject.name} 练习范围`
+              ) : null
+            ) : null
+          )),
+          h2("button", {
+            type: "button",
+            className: "kd-btn kd-btn-default kd-add-subject",
+            "aria-haspopup": "dialog",
+            onClick: /* @__PURE__ */ __name(() => setAdding(true), "onClick")
+          }, h2(Icon, { name: "plus" }), T.addSubject)
+        )
+      );
+      const addDialog = adding ? h2(
+        Modal,
+        {
+          title: T.addSubject,
+          onClose: closeAdd,
+          explicitClose: true,
+          footer: h2(Btn, { variant: "primary", disabled: !canAdd, onClick: submit }, "加入科目列表")
+        },
+        h2(
+          "div",
+          { className: "kd-field kd-custom-subject" },
+          h2(
+            "label",
+            { className: "kd-field" },
+            h2("span", { className: "kd-field-label" }, "科目名称（必填）"),
+            h2("input", {
+              className: "kd-input",
+              value: name,
+              "aria-required": true,
+              placeholder: "例如：数据结构（自命题）",
+              onChange: /* @__PURE__ */ __name((event) => setName(event.target.value), "onChange"),
+              onKeyDown: /* @__PURE__ */ __name((event) => {
+                if (event.key === "Enter" && !event.nativeEvent?.isComposing && event.keyCode !== 229) submit();
+              }, "onKeyDown")
+            })
+          ),
+          h2("div", { className: "kd-field-label" }, "练习题型（至少选一种）"),
+          h2(
+            "div",
+            { className: "kd-row kd-manage-types-options" },
+            [["single", "单项选择题"], ["multiple", "多项选择题"], ["fill", "填空题"], ["solution", "解答题"]].map(([value, label]) => h2(
+              "label",
+              { key: value, className: "kd-checkline", style: { cursor: "pointer" } },
+              h2("input", {
+                type: "checkbox",
+                checked: types.includes(value),
+                onChange: /* @__PURE__ */ __name(() => toggleType(value), "onChange")
+              }),
+              h2("span", null, label)
+            ))
+          ),
+          customTypes.length ? h2(
+            "div",
+            { className: "kd-row", style: { marginTop: "6px" } },
+            customTypes.map((value) => h2(
+              "span",
+              { key: value, className: "kd-chip" },
+              h2(
+                "label",
+                { className: "kd-checkline", style: { cursor: "pointer" } },
+                h2("input", {
+                  type: "checkbox",
+                  checked: types.includes(value),
+                  onChange: /* @__PURE__ */ __name(() => toggleType(value), "onChange")
+                }),
+                h2("span", null, value)
+              ),
+              h2("button", {
+                type: "button",
+                className: "kd-iconbtn",
+                title: "删除这个自定义题型",
+                onClick: /* @__PURE__ */ __name(() => dropCustomType(value), "onClick")
+              }, h2(Icon, { name: "close", size: 12 }))
+            ))
+          ) : null,
+          h2(
+            "div",
+            { className: "kd-row", style: { marginTop: "8px" } },
+            h2("input", {
+              className: "kd-input",
+              style: { flex: "1 1 160px" },
+              value: typeDraft,
+              "aria-label": "自定义题型名称",
+              placeholder: "自定义题型，例如：名词解释",
+              onChange: /* @__PURE__ */ __name((event) => setTypeDraft(event.target.value), "onChange"),
+              onKeyDown: /* @__PURE__ */ __name((event) => {
+                if (event.key === "Enter" && !event.nativeEvent?.isComposing && event.keyCode !== 229) addCustomType();
+              }, "onKeyDown")
+            }),
+            h2(Btn, { small: true, disabled: !typeDraft.trim(), onClick: addCustomType }, "添加题型")
+          ),
+          h2("div", { className: "kd-divider" }),
+          h2("div", { className: "kd-field-label" }, "参考考试（选填）"),
+          h2("div", { className: "kd-meta" }, "例如可选 408 作为参考考试，科目名称仍由上方的输入框决定。"),
+          referenceEditor({ referenceSubjectId, referenceExamName, referenceExamCode, code: subjectCode }, (patch) => {
+            if (patch.referenceSubjectId !== void 0) setReferenceSubjectId(patch.referenceSubjectId);
+            if (patch.referenceExamName !== void 0) setReferenceExamName(patch.referenceExamName);
+            if (patch.referenceExamCode !== void 0) setReferenceExamCode(patch.referenceExamCode);
+            if (patch.code !== void 0) setSubjectCode(patch.code);
+          }, "自定义科目的参考考试"),
+          outlineEditor(outlineDraft, setOutlineDraft, "练习范围（选填）"),
+          h2("div", { className: "kd-meta" }, "考试大纲和用于难度校验的真题，可分别在「大纲管理」和「真题管理」中导入。"),
+          h2("div", { className: "kd-meta" }, "加入列表后，点击科目管理的「保存」统一生效。")
+        )
+      ) : null;
       return h2(
         Modal,
         {
@@ -11785,188 +12221,14 @@ ${lines[index]}`;
               setUndoDialog(false);
               close();
             }, "onConfirm")
-          }) : null
+          }) : addDialog
         },
         draft.deleteSubjectIds.length ? h2(
           "div",
           { className: "kd-error-text", role: "status" },
           `有 ${draft.deleteSubjectIds.length} 个科目待删除，点击「保存」后生效。`
         ) : null,
-        h2(
-          "fieldset",
-          { disabled: saving, className: "kd-manage-stack kd-manage-fieldset" },
-          h2(
-            ManageSection,
-            {
-              title: `科目列表 · ${enabled.size} 门已启用`,
-              hint: "勾选要练习的科目，点击「保存」统一生效。停用科目会保留历史记录。"
-            },
-            !subjects.length ? h2("p", { className: "kd-manage-empty" }, "暂无科目，可在下方添加自定义科目。") : null,
-            subjects.map((subject) => h2(
-              "div",
-              {
-                key: subject.id,
-                className: "kd-manage-card kd-manage-subject" + (enabled.has(subject.id) ? " is-enabled" : "")
-              },
-              h2(
-                "div",
-                { className: "kd-row-between kd-manage-subject-head" },
-                h2(
-                  "label",
-                  { className: "kd-checkline kd-manage-subject-label" },
-                  h2("input", {
-                    type: "checkbox",
-                    checked: enabled.has(subject.id),
-                    onChange: /* @__PURE__ */ __name(() => toggleSubject(subject.id), "onChange")
-                  }),
-                  h2(
-                    "span",
-                    null,
-                    h2("strong", null, subject.name),
-                    subject.code ? h2("span", { className: "kd-manage-subject-code" }, subject.code) : null,
-                    h2("span", { className: "kd-meta kd-manage-types" }, subject.typeLabels.join(" / "))
-                  )
-                ),
-                h2(Btn, { small: true, variant: "danger", ariaLabel: `删除${subject.name}`, onClick: /* @__PURE__ */ __name(() => setDeletion({ subject, final: false }), "onClick") }, "删除")
-              ),
-              enabled.has(subject.id) ? h2(
-                "div",
-                { className: "kd-manage-subject-options" },
-                h2(
-                  "div",
-                  { className: "kd-row" },
-                  h2(
-                    "label",
-                    { className: "kd-row" },
-                    h2("span", { className: "kd-meta" }, "出题来源"),
-                    h2(
-                      "select",
-                      {
-                        className: "kd-select",
-                        value: draft.subjectSource[subject.id] || "auto",
-                        "aria-label": `${subject.name} 出题来源`,
-                        onChange: /* @__PURE__ */ __name((event) => {
-                          const source = event.target.value;
-                          setDraft((current) => ({ ...current, subjectSource: { ...current.subjectSource, [subject.id]: source } }));
-                        }, "onChange")
-                      },
-                      h2("option", { value: "auto" }, "自动（优先题库）"),
-                      h2("option", { value: "online" }, "在线出题"),
-                      h2("option", { value: "bank" }, "题库出题")
-                    )
-                  ),
-                  h2(Badge, null, subject.bankItemCount ? `题库 ${subject.bankItemCount} 题` : "题库为空")
-                ),
-                subject.custom ? h2("span", { className: "kd-field-label" }, "参考考试") : null,
-                subject.custom ? referenceEditor(
-                  draft.customSubjects.find((s2) => s2.id === subject.id) || subject,
-                  (patch) => setDraft((current) => ({ ...current, customSubjects: current.customSubjects.map((s2) => s2.id === subject.id ? { ...s2, ...patch } : s2) })),
-                  `${subject.name} 参考考试科目`
-                ) : null,
-                subject.custom ? outlineEditor(
-                  (draft.customSubjects.find((s2) => s2.id === subject.id)?.outline || []).join("\n"),
-                  (text) => setDraft((current) => ({ ...current, customSubjects: current.customSubjects.map((s2) => s2.id === subject.id ? { ...s2, outline: text.split("\n") } : s2) })),
-                  `${subject.name} 练习范围`
-                ) : null
-              ) : null
-            ))
-          ),
-          h2(
-            ManageSection,
-            { title: "添加自定义科目" },
-            h2(
-              "div",
-              { className: "kd-field kd-custom-subject" },
-              h2(
-                "label",
-                { className: "kd-field" },
-                h2("span", { className: "kd-field-label" }, "科目名称（必填）"),
-                h2("input", {
-                  className: "kd-input",
-                  value: name,
-                  "aria-required": true,
-                  placeholder: "例如：数据结构（自命题）",
-                  onChange: /* @__PURE__ */ __name((event) => setName(event.target.value), "onChange"),
-                  onKeyDown: /* @__PURE__ */ __name((event) => {
-                    if (event.key === "Enter") submit();
-                  }, "onKeyDown")
-                })
-              ),
-              h2("div", { className: "kd-field-label" }, "练习题型（至少选一种）"),
-              h2(
-                "div",
-                { className: "kd-row kd-manage-types-options" },
-                [["single", "单项选择题"], ["multiple", "多项选择题"], ["fill", "填空题"], ["solution", "解答题"]].map(([value, label]) => h2(
-                  "label",
-                  { key: value, className: "kd-checkline", style: { cursor: "pointer" } },
-                  h2("input", {
-                    type: "checkbox",
-                    checked: types.includes(value),
-                    onChange: /* @__PURE__ */ __name(() => toggleType(value), "onChange")
-                  }),
-                  h2("span", null, label)
-                ))
-              ),
-              customTypes.length ? h2(
-                "div",
-                { className: "kd-row", style: { marginTop: "6px" } },
-                customTypes.map((value) => h2(
-                  "span",
-                  { key: value, className: "kd-chip" },
-                  h2(
-                    "label",
-                    { className: "kd-checkline", style: { cursor: "pointer" } },
-                    h2("input", {
-                      type: "checkbox",
-                      checked: types.includes(value),
-                      onChange: /* @__PURE__ */ __name(() => toggleType(value), "onChange")
-                    }),
-                    h2("span", null, value)
-                  ),
-                  h2("button", {
-                    type: "button",
-                    className: "kd-iconbtn",
-                    title: "删除这个自定义题型",
-                    onClick: /* @__PURE__ */ __name(() => dropCustomType(value), "onClick")
-                  }, h2(Icon, { name: "close", size: 12 }))
-                ))
-              ) : null,
-              h2(
-                "div",
-                { className: "kd-row", style: { marginTop: "8px" } },
-                h2("input", {
-                  className: "kd-input",
-                  style: { flex: "1 1 160px" },
-                  value: typeDraft,
-                  "aria-label": "自定义题型名称",
-                  placeholder: "自定义题型，例如：名词解释",
-                  onChange: /* @__PURE__ */ __name((event) => setTypeDraft(event.target.value), "onChange"),
-                  onKeyDown: /* @__PURE__ */ __name((event) => {
-                    if (event.key === "Enter") addCustomType();
-                  }, "onKeyDown")
-                }),
-                h2(Btn, { small: true, disabled: !typeDraft.trim(), onClick: addCustomType }, "添加题型")
-              ),
-              h2("div", { className: "kd-divider" }),
-              h2("div", { className: "kd-field-label" }, "参考考试（选填）"),
-              h2("div", { className: "kd-meta" }, "例如可选 408 作为参考考试，科目名称仍由上方的输入框决定。"),
-              referenceEditor({ referenceSubjectId, referenceExamName, referenceExamCode, code: subjectCode }, (patch) => {
-                if (patch.referenceSubjectId !== void 0) setReferenceSubjectId(patch.referenceSubjectId);
-                if (patch.referenceExamName !== void 0) setReferenceExamName(patch.referenceExamName);
-                if (patch.referenceExamCode !== void 0) setReferenceExamCode(patch.referenceExamCode);
-                if (patch.code !== void 0) setSubjectCode(patch.code);
-              }, "自定义科目的参考考试"),
-              outlineEditor(outlineDraft, setOutlineDraft, "练习范围（选填）"),
-              h2("div", { className: "kd-meta" }, "考试大纲和用于难度校验的真题，可分别在「大纲管理」和「真题管理」中导入。"),
-              h2(
-                "div",
-                { className: "kd-row-between kd-custom-subject-actions" },
-                h2("span", { className: "kd-meta" }, "可以直接点「保存」。要继续添加其他科目，可先加入列表，再统一保存。"),
-                h2(Btn, { disabled: !canAdd, onClick: submit }, "加入科目列表")
-              )
-            )
-          )
-        )
+        subjectList
       );
     }
     __name(SubjectsModal, "SubjectsModal");
@@ -12535,7 +12797,13 @@ ${lines[index]}`;
             throw new Error("无法读取 JSON 备份，请检查文件");
           }
         }
-        const result = await rpc("restoreBackup", { data, kind: pending.kind, confirmed: true });
+        const result = await rpc("restoreBackup", {
+          data,
+          kind: pending.kind,
+          version: pending.version,
+          fileName: pending.file?.name,
+          confirmed: true
+        });
         chooseBackupAction(null);
         onRestored(result.warning);
       }), "restore");
@@ -12607,27 +12875,30 @@ ${lines[index]}`;
             pointsError ? h2("p", { role: "alert", className: "kd-error-text" }, pointsError) : !points ? h2("p", { role: "status", className: "kd-meta kd-backup-empty" }, "正在读取恢复点…") : points.length ? h2(
               "ul",
               { className: "kd-recovery-list" },
-              ...points.map((point) => h2(
-                "li",
-                { key: point.kind, className: "kd-row-between" },
-                h2(
-                  "div",
-                  null,
-                  h2("strong", null, labels2[point.kind]),
-                  h2("div", { className: "kd-meta" }, formatDateTime(point.at))
-                ),
-                h2(
-                  "div",
-                  { className: "kd-row" },
-                  h2(Btn, { small: true, disabled: busy, onClick: /* @__PURE__ */ __name(() => chooseBackupAction({ ...point, label: labels2[point.kind] }), "onClick") }, "使用此恢复点"),
-                  h2(Btn, {
-                    small: true,
-                    variant: "danger",
-                    disabled: busy,
-                    onClick: /* @__PURE__ */ __name(() => chooseBackupAction({ ...point, label: labels2[point.kind], action: "delete" }), "onClick")
-                  }, "删除恢复点")
-                )
-              ))
+              ...points.map((point) => {
+                const recovery = { ...point, label: point.label || labels2[point.kind] };
+                return h2(
+                  "li",
+                  { key: point.kind, className: "kd-row-between" },
+                  h2(
+                    "div",
+                    null,
+                    h2("strong", null, recovery.label),
+                    h2("div", { className: "kd-meta" }, formatDateTime(point.at))
+                  ),
+                  h2(
+                    "div",
+                    { className: "kd-row" },
+                    h2(Btn, { small: true, disabled: busy, onClick: /* @__PURE__ */ __name(() => chooseBackupAction(recovery), "onClick") }, "使用恢复点"),
+                    h2(Btn, {
+                      small: true,
+                      variant: "danger",
+                      disabled: busy,
+                      onClick: /* @__PURE__ */ __name(() => chooseBackupAction({ ...recovery, action: "delete" }), "onClick")
+                    }, "删除恢复点")
+                  )
+                );
+              })
             ) : h2("p", { className: "kd-meta kd-backup-empty" }, "暂无恢复点。")
           )
         )
@@ -12660,7 +12931,7 @@ ${lines[index]}`;
       );
     }
     __name(AttemptModal, "AttemptModal");
-    function RevisionModal({ question, onClose, onConfirm, onDiscard, busy }) {
+    function RevisionModal({ question, onClose, onConfirm, onDiscard, busy, error, returnFocus }) {
       const candidate = question?.pendingRevision;
       if (!candidate) return null;
       return h2(
@@ -12669,8 +12940,10 @@ ${lines[index]}`;
           title: T.revision,
           onClose,
           wide: true,
+          locked: busy,
+          returnFocus,
           footer: [
-            h2(Btn, { key: "discard", onClick: onDiscard }, T.discardRevision),
+            h2(Btn, { key: "discard", onClick: onDiscard, disabled: busy }, T.discardRevision),
             h2(Btn, {
               key: "ok",
               variant: "primary",
@@ -12703,6 +12976,7 @@ ${lines[index]}`;
           h2("div", { className: "kd-answer-label" }, "候选解析"),
           h2(AnswerMarkdown, { text: candidate.explanation })
         ),
+        error ? h2("p", { className: "kd-error-text", role: "alert" }, error) : null,
         h2("div", { className: "kd-msg-meta" }, "确认后才会替换正式版本；旧版本会保留在版本历史中。")
       );
     }
@@ -12712,6 +12986,7 @@ ${lines[index]}`;
         title,
         embedded,
         explicitClose,
+        locked: busy,
         onClose,
         footer: [
           h2(Btn, { key: "cancel", onClick: onClose, disabled: busy }, T.cancel),
@@ -12767,7 +13042,9 @@ ${lines[index]}`;
       MobileBar,
       SettingsModal,
       AboutPanel,
+      Markdown,
       QuestionPane,
+      QuestionPreview,
       previewFadePosition,
       ListPane,
       ThreadPane,
@@ -12825,10 +13102,9 @@ ${lines[index]}`;
             "div",
             { className: "kd-stats-legend" },
             h2("span", { className: "is-correct" }, "正确"),
-            h2("span", { className: "is-wrong" }, "错误"),
-            h2("span", { className: "is-pending" }, "待判定")
+            h2("span", { className: "is-wrong" }, "错误")
           ),
-          max === 0 ? h2("p", { className: "kd-meta kd-stats-chart-empty" }, "所选范围内暂无作答。") : null,
+          max === 0 ? h2("p", { className: "kd-meta kd-stats-chart-empty" }, "所选范围内暂无已判定的作答。") : null,
           h2(
             "ol",
             {
@@ -12849,7 +13125,7 @@ ${lines[index]}`;
                   h2(
                     "div",
                     { className: "kd-stats-bar", style: { "--kd-bar-share": day.attempts / (max || 1) } },
-                    ...["correct", "wrong", "pending"].filter((status) => day[status]).map((status) => h2("span", { key: status, className: `is-${status}`, style: { flex: day[status] } }))
+                    ...["correct", "wrong"].filter((status) => day[status]).map((status) => h2("span", { key: status, className: `is-${status}`, style: { flex: day[status] } }))
                   )
                 ),
                 h2(
@@ -13388,14 +13664,761 @@ ${lines[index]}`;
   }
   __name(createStudyMemoryPage, "createStudyMemoryPage");
 
+  // lib/question-export-config.js
+  var EXPORT_LIMITS = { questions: 500, images: 100, imageBytes: 8 * 1024 ** 2, totalImageBytes: 40 * 1024 ** 2 };
+  var choices = {
+    grouping: ["merged", "subject"],
+    scope: ["all", "favorite", "wrong", "custom"],
+    sort: ["wrong-count", "wrong-rate", "date-asc", "date-desc", "random"],
+    content: ["questions", "answers", "analysis", "full"],
+    layout: ["continuous", "separate"],
+    format: ["pdf", "md"],
+    blankSize: [30, 60, 90]
+  };
+  var SUBJECTIVE_TYPES = ["solution", "analysis", "translation", "writing", "shortanswer"];
+  var METADATA_FIELDS = ["date", "wrongCount", "wrongRate"];
+  var strings = /* @__PURE__ */ __name((value) => Array.isArray(value) ? [...new Set(value.filter((entry) => typeof entry === "string" && entry))] : [], "strings");
+  function numberIn(value, min, max, fallback) {
+    return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+  }
+  __name(numberIn, "numberIn");
+  function exportConfig(input = {}, enabled = []) {
+    return {
+      ...Object.fromEntries(Object.entries(choices).map(([key, values]) => [key, values.includes(input?.[key]) ? input[key] : key === "blankSize" ? 60 : values[0]])),
+      content: choices.content.includes(input?.content) ? input.content : "full",
+      subjects: strings(input?.subjects ?? enabled),
+      types: Object.fromEntries(Object.entries(input?.types || {}).map(([key, value]) => [key, strings(value)])),
+      selected: strings(input?.selected),
+      numbering: input?.numbering !== false,
+      metadata: input?.metadata !== false,
+      fields: strings(input?.fields).filter((field) => METADATA_FIELDS.includes(field)),
+      blank: input?.blank === true,
+      blankTypes: strings(input?.blankTypes ?? SUBJECTIVE_TYPES),
+      includeExplanation: input?.includeExplanation !== false,
+      fontSize: numberIn(input?.fontSize, 10, 16, 12),
+      margins: Array.from({ length: 4 }, (_2, i) => numberIn(input?.margins?.[i], 12, 30, 18)),
+      subjectPage: input?.subjectPage !== false,
+      typePage: input?.typePage === true,
+      sectionPage: input?.sectionPage !== false,
+      footerPage: input?.footerPage !== false
+    };
+  }
+  __name(exportConfig, "exportConfig");
+
+  // ui/question-export.js
+  var STORAGE = "daily-question.export.v1";
+  var DIRECTORY_STORAGE = "daily-question.export-directory.v1";
+  var GROUPING = [["merged", "合并导出"], ["subject", "按科目分别导出"]];
+  var SCOPE = [["all", "全部"], ["favorite", "仅收藏"], ["wrong", "仅错题本"], ["custom", "自定义勾选"]];
+  var SORT = [
+    ["wrong-count", "出错次数降序"],
+    ["wrong-rate", "出错率降序"],
+    ["date-asc", "首次出题日期升序"],
+    ["date-desc", "首次出题日期降序"],
+    ["random", "随机"]
+  ];
+  var CONTENT = [
+    ["questions", "只导出题目"],
+    ["answers", "只导出答案（不包含解析）"],
+    ["analysis", "只导出答案和解析"],
+    ["full", "导出题目、答案和解析"]
+  ];
+  var FORMATS = [["pdf", "PDF"], ["md", "Markdown"]];
+  var META = [["date", "首次出题日期"], ["wrongCount", "出错次数"], ["wrongRate", "出错率"]];
+  var LAYOUT = [
+    ["continuous", "连续模式", "每道题后紧跟该题的答案。启用解析时，解析紧接答案。"],
+    ["separate", "分离模式", "每份文件先列出所有题目，再按相同题序集中列出答案。启用解析时，解析与对应答案放在一起。"]
+  ];
+  var MARGINS = ["上", "右", "下", "左"];
+  var TABS = [["questions", "选择题目"], ["content", "内容与排序"], ["files", "文件与排版"]];
+  var REMOVE_FROM_PLAN = ["subjects", "types", "scope", "selected", "sort"];
+  var labelOf = /* @__PURE__ */ __name((pairs, value) => pairs.find(([id]) => id === value)?.[1], "labelOf");
+  var toggle = /* @__PURE__ */ __name((array, value) => array.includes(value) ? array.filter((entry) => entry !== value) : [...array, value], "toggle");
+  function createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview }) {
+    const { createElement: h2, useEffect, useId, useRef, useState } = React;
+    const useLayoutEffect = React.useLayoutEffect ?? useEffect;
+    return /* @__PURE__ */ __name(function QuestionExportPanel({ embedded, onClose, onBusyChange }) {
+      const id = useId();
+      const [catalog, setCatalog] = useState(null);
+      const [config, setConfig] = useState(null);
+      const [customDirectory, setCustomDirectory] = useState(() => {
+        try {
+          return window.localStorage?.getItem(DIRECTORY_STORAGE) || null;
+        } catch {
+          return null;
+        }
+      });
+      const [directoryError, setDirectoryError] = useState("");
+      const directoryPicker = window.__DSH_DIRECTORY_PICKER__;
+      const [filter, setFilter] = useState({ subject: "", type: "", query: "", page: 1 });
+      const [loadAttempt, setLoadAttempt] = useState(0);
+      const [preview, setPreview] = useState(null);
+      const [previewAttempt, setPreviewAttempt] = useState(0);
+      const [removed, setRemoved] = useState(0);
+      const [loadError, setLoadError] = useState("");
+      const [previewError, setPreviewError] = useState("");
+      const [error, setError] = useState("");
+      const [confirm, setConfirm] = useState(false);
+      const [busy, setBusy] = useState(false);
+      const [jobId, setJobId] = useState(null);
+      const [job, setJob] = useState(null);
+      const [planId, setPlanId] = useState(null);
+      const [tab, setTab] = useState("questions");
+      const [focusedTab, setFocusedTab] = useState(null);
+      const [typesOpen, setTypesOpen] = useState(false);
+      const [showResults, setShowResults] = useState(false);
+      const panelRef = useRef(null);
+      const progressRef = useRef(null);
+      useLayoutEffect(() => {
+        const scroll = panelRef.current?.closest(".kd-modal-body");
+        if (scroll) scroll.scrollTop = 0;
+      }, [tab]);
+      useLayoutEffect(() => {
+        if (busy) progressRef.current?.focus({ preventScroll: true });
+      }, [busy]);
+      useEffect(() => {
+        let cancelled = false;
+        setLoadError("");
+        rpc("questionExportOptions").then((value) => {
+          if (cancelled) return;
+          let saved;
+          try {
+            saved = JSON.parse(window.localStorage?.getItem(STORAGE) || "null");
+          } catch {
+          }
+          const initial = exportConfig(saved, value.subjects.filter(({ enabled }) => enabled).map(({ id: id2 }) => id2));
+          const valid2 = new Set(value.subjects.map(({ id: id2 }) => id2));
+          initial.subjects = initial.subjects.filter((subject) => valid2.has(subject));
+          setConfig(initial);
+          setCatalog(value);
+        }).catch((issue) => {
+          if (!cancelled) setLoadError(issue.message);
+        });
+        return () => {
+          cancelled = true;
+        };
+      }, [loadAttempt]);
+      const selection = config && { subjects: config.subjects, types: config.types, scope: config.scope, selected: config.selected };
+      const listKey = selection ? JSON.stringify([selection.subjects, selection.types, selection.scope, filter]) : "";
+      const requestKey = selection ? JSON.stringify([listKey, selection.selected, previewAttempt]) : "";
+      const shown = preview?.key === requestKey ? preview.data : null;
+      const listed = preview?.listKey === listKey ? preview.data : null;
+      useEffect(() => {
+        if (!selection) return;
+        let cancelled = false;
+        setPreviewError("");
+        const timer = window.setTimeout(() => {
+          rpc("previewQuestionExport", { config: selection, filter }).then((data) => {
+            if (cancelled) return;
+            if (data.validSelected && data.validSelected.length < selection.selected.length) {
+              setRemoved(selection.selected.length - data.validSelected.length);
+              setConfig((current) => ({ ...current, selected: data.validSelected }));
+              setPlanId(null);
+              return;
+            }
+            setPreview({ key: requestKey, listKey, data });
+          }).catch((issue) => {
+            if (!cancelled) setPreviewError(issue.message);
+          });
+        }, 120);
+        return () => {
+          cancelled = true;
+          window.clearTimeout(timer);
+        };
+      }, [requestKey]);
+      useEffect(() => {
+        onBusyChange?.(busy || confirm || showResults);
+        return () => onBusyChange?.(false);
+      }, [busy, confirm, showResults, onBusyChange]);
+      useEffect(() => {
+        if (!jobId || !busy) return;
+        let cancelled = false;
+        let timer;
+        let failures = 0;
+        const poll = /* @__PURE__ */ __name(async () => {
+          try {
+            const status = await rpc("questionExportStatus", { jobId });
+            if (cancelled) return;
+            failures = 0;
+            setError("");
+            setJob(status);
+            if (!status.running) {
+              setBusy(false);
+              if (!status.errors.length) {
+                try {
+                  window.localStorage?.setItem(STORAGE, JSON.stringify(config));
+                } catch {
+                }
+              }
+              return;
+            }
+          } catch (issue) {
+            if (cancelled) return;
+            if (++failures >= 3) {
+              setError(`无法读取导出进度。请重新检查。 ${issue.message}`);
+              setBusy(false);
+              return;
+            }
+            setError(`暂时无法读取进度，正在重试。 ${issue.message}`);
+          }
+          timer = window.setTimeout(poll, 700);
+        }, "poll");
+        poll();
+        return () => {
+          cancelled = true;
+          window.clearTimeout(timer);
+        };
+      }, [jobId, busy]);
+      const update = /* @__PURE__ */ __name((patch) => {
+        setConfig((previous) => ({ ...previous, ...patch }));
+        if (REMOVE_FROM_PLAN.some((key) => Object.hasOwn(patch, key))) setPlanId(null);
+        if (["subjects", "types"].some((key) => Object.hasOwn(patch, key))) setRemoved(0);
+        if (["subjects", "types", "scope"].some((key) => Object.hasOwn(patch, key))) {
+          setFilter((previous) => ({ ...previous, page: 1 }));
+        }
+      }, "update");
+      const selectSubjects = /* @__PURE__ */ __name((subjects2) => {
+        update({ subjects: subjects2 });
+        if (filter.subject && !subjects2.includes(filter.subject)) setFilter({ ...filter, subject: "", type: "", page: 1 });
+      }, "selectSubjects");
+      const selectTypes = /* @__PURE__ */ __name((types) => {
+        update({ types });
+        if (filter.type) setFilter({ ...filter, type: "", page: 1 });
+      }, "selectTypes");
+      const setSearch = /* @__PURE__ */ __name((patch) => setFilter((previous) => ({ ...previous, page: 1, ...patch })), "setSearch");
+      const selectDirectory = /* @__PURE__ */ __name((directory) => {
+        setCustomDirectory(directory);
+        setDirectoryError("");
+        try {
+          if (directory) window.localStorage?.setItem(DIRECTORY_STORAGE, directory);
+          else window.localStorage?.removeItem(DIRECTORY_STORAGE);
+        } catch {
+        }
+      }, "selectDirectory");
+      const pickDirectory = /* @__PURE__ */ __name(async () => {
+        setDirectoryError("");
+        try {
+          const directory = await directoryPicker.pick();
+          if (typeof directory === "string" && directory) selectDirectory(directory);
+        } catch {
+          setDirectoryError("无法打开目录选择窗口，请重试。");
+        }
+      }, "pickDirectory");
+      const start = /* @__PURE__ */ __name(async (retry = false) => {
+        setConfirm(false);
+        setShowResults(false);
+        setBusy(true);
+        setError("");
+        setJobId(null);
+        try {
+          const request = retry ? { retryJobId: jobId } : {
+            config,
+            planId,
+            customDirectory,
+            expectedCount: shown.count,
+            expectedSubjects: shown.subjectCount,
+            expectedSelection: shown.selectionId
+          };
+          const result = await rpc("startQuestionExport", request);
+          setJob({ completed: 0, total: 0, message: "准备导出", running: true, outputs: [], errors: [] });
+          setJobId(result.jobId);
+          setPlanId(result.planId);
+        } catch (issue) {
+          setError(issue.message);
+          setBusy(false);
+          setJobId(jobId);
+          if (!retry) setPreviewAttempt((previous) => previous + 1);
+        }
+      }, "start");
+      const section = /* @__PURE__ */ __name((title, ...children) => h2("fieldset", { className: "kd-export-section" }, h2("legend", null, title), ...children), "section");
+      const check = /* @__PURE__ */ __name((label, checked, onChange, key, disabled) => h2(
+        "label",
+        { className: "kd-checkline", key },
+        h2("input", { type: "checkbox", checked, onChange, disabled }),
+        h2("span", null, label)
+      ), "check");
+      const radios = /* @__PURE__ */ __name((title, key, entries, { cards = false, disabled = false } = {}) => h2(
+        "fieldset",
+        { className: "kd-export-options", disabled },
+        h2("legend", null, title),
+        h2("div", { className: cards ? "kd-export-grid" : "kd-row" }, entries.map(([value, label, description]) => {
+          const descriptionId = description ? `${id}-${key}-${value}-description` : void 0;
+          return h2(
+            "label",
+            {
+              key: value,
+              className: "kd-checkline" + (cards ? " kd-export-choice" : "") + (cards && config[key] === value ? " is-selected" : "") + (description ? " has-description" : "")
+            },
+            h2("input", {
+              type: "radio",
+              name: `${id}-${key}`,
+              value,
+              checked: config[key] === value,
+              "aria-label": description ? label : void 0,
+              "aria-describedby": descriptionId,
+              onChange: /* @__PURE__ */ __name(() => update({ [key]: value }), "onChange")
+            }),
+            description ? h2("span", null, label, h2("span", { id: descriptionId, className: "kd-meta kd-export-mode-info" }, description)) : label
+          );
+        }))
+      ), "radios");
+      const select = /* @__PURE__ */ __name((title, value, options, onChange) => h2(
+        "label",
+        { className: "kd-field" },
+        h2("span", { className: "kd-field-label" }, title),
+        h2(
+          "select",
+          { className: "kd-select", "aria-label": title, value, onChange: /* @__PURE__ */ __name((event) => onChange(event.target.value), "onChange") },
+          options.map(([key, label]) => h2("option", { key, value: key }, label))
+        )
+      ), "select");
+      const number2 = /* @__PURE__ */ __name((title, value, min, max, onChange) => h2(
+        "label",
+        { className: "kd-field", key: title },
+        h2("span", { className: "kd-field-label" }, title),
+        h2(
+          "select",
+          { className: "kd-select", "aria-label": title, value, onChange: /* @__PURE__ */ __name((event) => onChange(Number(event.target.value)), "onChange") },
+          Array.from({ length: max - min + 1 }, (_2, index) => h2("option", { key: index + min }, index + min))
+        )
+      ), "number");
+      if (!catalog || !config) return h2(
+        Modal,
+        { embedded, title: "题目导出", onClose },
+        loadError ? h2("div", { role: "alert" }, loadError, h2(Btn, { onClick: /* @__PURE__ */ __name(() => setLoadAttempt((value) => value + 1), "onClick") }, "重试")) : h2("p", { role: "status" }, "正在读取科目和题型…")
+      );
+      const subjects = catalog.subjects.filter((subject) => config.subjects.includes(subject.id));
+      const allowedTypes = /* @__PURE__ */ __name((subject) => {
+        const chosen = Object.hasOwn(config.types, subject.id) ? config.types[subject.id] : [];
+        return chosen.length ? subject.types.filter(({ id: id2 }) => chosen.includes(id2)) : subject.types;
+      }, "allowedTypes");
+      const filterSubjects = filter.subject ? subjects.filter(({ id: id2 }) => id2 === filter.subject) : subjects;
+      const filterTypes = new Map(filterSubjects.flatMap((subject) => allowedTypes(subject).map(({ id: id2, label }) => [id2, label])));
+      const blankTypes = new Map(subjects.flatMap((subject) => allowedTypes(subject).map(({ id: id2, label }) => [id2, label])));
+      const allTypes = Object.fromEntries(subjects.map(({ id: id2, types }) => [id2, types.map((type) => type.id)]));
+      const empty = !subjects.length ? "请至少选择一门科目。" : config.scope === "custom" && config.selected.length === 0 ? "请至少勾选一道题。" : previewError ? "无法确认导出范围，请重试。" : !shown ? "正在核对导出范围…" : !shown.count ? "当前科目、题型和题目范围的交集为空。" : shown.count > EXPORT_LIMITS.questions ? `已选 ${shown.count} 道，单次最多 ${EXPORT_LIMITS.questions} 道。` : "";
+      const contentLabel = config.content === "full" && !config.includeExplanation ? "题目＋答案" : labelOf(CONTENT, config.content);
+      const formatLabel = labelOf(FORMATS, config.format);
+      const fileCount = shown?.count ? config.grouping === "subject" ? shown.subjectCount : 1 : 0;
+      const summary = shown ? `${shown.subjectCount} 门科目 · ${shown.count} 道题 · ${fileCount} 份 ${formatLabel}` : "";
+      const selected = new Set(config.selected);
+      const matches = listed?.matchingIds || [];
+      const selectMatches = /* @__PURE__ */ __name((invert) => {
+        const next = new Set(selected);
+        for (const qid of matches) {
+          if (invert && selected.has(qid)) next.delete(qid);
+          else next.add(qid);
+        }
+        update({ selected: [...next] });
+      }, "selectMatches");
+      const removedMessage = removed ? `已移除 ${removed} 道超出范围的题目` : "";
+      const typeSummary = subjects.filter((subject) => allowedTypes(subject).length < subject.types.length).length;
+      const hasQuestions = config.content === "questions" || config.content === "full";
+      const isSeparated = config.content === "full" && config.layout === "separate";
+      const typeOptions = h2(
+        "div",
+        { className: "kd-export-type-panel" },
+        h2(
+          "button",
+          {
+            className: "kd-btn kd-btn-default kd-export-disclosure",
+            type: "button",
+            disabled: !subjects.length,
+            "aria-expanded": typesOpen && Boolean(subjects.length),
+            "aria-controls": `${id}-types`,
+            onClick: /* @__PURE__ */ __name(() => setTypesOpen((open) => !open), "onClick")
+          },
+          "题型筛选",
+          h2("span", { className: "kd-meta" }, typeSummary ? `已筛选 ${typeSummary} 门科目` : "不限题型")
+        ),
+        !subjects.length ? h2("p", { className: "kd-meta" }, "请先选择科目") : null,
+        h2(
+          "div",
+          { id: `${id}-types`, hidden: !typesOpen || !subjects.length },
+          h2(
+            "div",
+            { className: "kd-row kd-export-toolbar" },
+            h2(Btn, { small: true, onClick: /* @__PURE__ */ __name(() => selectTypes(allTypes), "onClick") }, "全选题型"),
+            h2(Btn, { small: true, onClick: /* @__PURE__ */ __name(() => selectTypes({}), "onClick") }, "清空题型"),
+            h2("span", { className: "kd-meta" }, "清空后按该科全部题型导出")
+          ),
+          subjects.map((subject) => {
+            const chosen = Object.hasOwn(config.types, subject.id) ? config.types[subject.id] : [];
+            return h2(
+              "fieldset",
+              { className: "kd-export-options", key: subject.id },
+              h2("legend", null, subject.name),
+              h2("div", { className: "kd-row" }, subject.types.map((type) => check(
+                type.label,
+                chosen.includes(type.id),
+                () => selectTypes({ ...config.types, [subject.id]: toggle(chosen, type.id) }),
+                type.id
+              )))
+            );
+          })
+        )
+      );
+      const picker = config.scope === "custom" ? section(
+        "自定义题目列表",
+        h2(
+          "div",
+          { className: "kd-export-filters" },
+          select(
+            "筛选科目",
+            filter.subject,
+            [["", "全部科目"], ...subjects.map(({ id: id2, name }) => [id2, name])],
+            (subject) => setSearch({ subject, type: "" })
+          ),
+          select("筛选题型", filter.type, [["", "全部题型"], ...filterTypes], (type) => setSearch({ type })),
+          h2(
+            "label",
+            { className: "kd-field" },
+            h2("span", { className: "kd-field-label" }, "搜索题干或知识点"),
+            h2("input", {
+              className: "kd-input",
+              type: "search",
+              maxLength: 120,
+              value: filter.query,
+              onChange: /* @__PURE__ */ __name((event) => setSearch({ query: event.target.value }), "onChange")
+            })
+          )
+        ),
+        h2(
+          "div",
+          { className: "kd-row kd-export-toolbar" },
+          h2(Btn, { small: true, disabled: !matches.length, onClick: /* @__PURE__ */ __name(() => selectMatches(false), "onClick") }, "全选匹配题目"),
+          h2(Btn, { small: true, disabled: !matches.length, onClick: /* @__PURE__ */ __name(() => selectMatches(true), "onClick") }, "反选匹配题目"),
+          h2(Btn, { small: true, disabled: !selected.size, onClick: /* @__PURE__ */ __name(() => update({ selected: [] }), "onClick") }, "清空已选"),
+          h2("span", { className: "kd-meta", role: "status" }, `已选 ${selected.size} 道`),
+          removedMessage ? h2("span", { className: "kd-meta", role: "status" }, removedMessage) : null
+        ),
+        listed?.items?.length ? h2("ul", { className: "kd-export-items" }, listed.items.map((item) => h2(
+          "li",
+          { key: item.id },
+          check(
+            h2(
+              "span",
+              { className: "kd-export-item-copy" },
+              h2(QuestionPreview, { text: item.stem || item.summary, summary: item.summary, inline: true }),
+              h2(
+                "span",
+                { className: "kd-meta" },
+                `${item.subject} · ${item.type} · 首次出题日期 `,
+                item.firstAssignedDate ? h2("time", { dateTime: item.firstAssignedDate }, formatDate(item.firstAssignedDate)) : "未记录"
+              )
+            ),
+            selected.has(item.id),
+            () => update({ selected: toggle(config.selected, item.id) })
+          )
+        ))) : h2("p", { className: "kd-meta" }, listed ? "没有符合条件的题目。" : "正在读取题目…"),
+        listed?.totalPages > 1 ? h2(
+          "div",
+          { className: "kd-row kd-export-toolbar" },
+          h2(Btn, { small: true, disabled: listed.page === 1, onClick: /* @__PURE__ */ __name(() => setSearch({ page: listed.page - 1 }), "onClick") }, "上一页"),
+          h2("span", { className: "kd-meta" }, `${listed.page} / ${listed.totalPages}`),
+          h2(Btn, { small: true, disabled: listed.page === listed.totalPages, onClick: /* @__PURE__ */ __name(() => setSearch({ page: listed.page + 1 }), "onClick") }, "下一页")
+        ) : null
+      ) : null;
+      const questionsPanel = /* @__PURE__ */ __name(() => [
+        h2(
+          "section",
+          { className: "kd-export-section", "aria-labelledby": `${id}-subjects` },
+          h2(
+            "div",
+            { className: "kd-row-between kd-export-section-head" },
+            h2("h3", { id: `${id}-subjects` }, "科目"),
+            h2(
+              "div",
+              { className: "kd-row" },
+              h2(Btn, { small: true, ariaLabel: "全选科目", onClick: /* @__PURE__ */ __name(() => selectSubjects(catalog.subjects.map(({ id: id2 }) => id2)), "onClick") }, "全选"),
+              h2(Btn, { small: true, ariaLabel: "清空科目", onClick: /* @__PURE__ */ __name(() => selectSubjects([]), "onClick") }, "清空")
+            )
+          ),
+          h2("div", { className: "kd-export-grid" }, catalog.subjects.map(({ id: id2, name, enabled }) => h2(
+            "label",
+            { className: "kd-checkline kd-export-choice" + (config.subjects.includes(id2) ? " is-selected" : ""), key: id2 },
+            h2("input", {
+              type: "checkbox",
+              checked: config.subjects.includes(id2),
+              onChange: /* @__PURE__ */ __name(() => selectSubjects(toggle(config.subjects, id2)), "onChange")
+            }),
+            h2("span", { className: "kd-export-subject-name" }, name),
+            h2("span", { className: "kd-export-subject-status" + (enabled ? " is-enabled" : "") }, enabled ? "已启用" : "未启用")
+          )))
+        ),
+        section("范围与题型", radios("题目范围", "scope", SCOPE), typeOptions),
+        picker
+      ], "questionsPanel");
+      const contentPanel = /* @__PURE__ */ __name(() => [
+        section(
+          "导出内容",
+          radios("内容组合", "content", CONTENT, { cards: true }),
+          config.content === "full" ? h2(
+            "div",
+            { className: "kd-export-dependency" },
+            radios("题答组织", "layout", LAYOUT, { cards: true }),
+            check("包含解析", config.includeExplanation, () => update({ includeExplanation: !config.includeExplanation }))
+          ) : null
+        ),
+        section(
+          "每题显示",
+          check("显示题号", config.numbering, () => update({ numbering: !config.numbering })),
+          hasQuestions || config.format === "md" ? [
+            check("显示元信息", config.metadata, () => update({ metadata: !config.metadata }), "metadata"),
+            h2(
+              "div",
+              { className: "kd-export-dependency", key: "metadata-fields" },
+              h2("div", { className: "kd-row" }, META.map(([value, label]) => check(label, config.fields.includes(value), () => update({ fields: toggle(config.fields, value) }), value, !config.metadata))),
+              config.metadata && !config.fields.length ? h2("p", { className: "kd-meta" }, "本次不输出元信息") : null
+            )
+          ] : null
+        ),
+        section(
+          "组内排序",
+          h2(
+            "div",
+            { className: "kd-row kd-export-sort" },
+            select("排序", config.sort, SORT, (sort) => update({ sort })),
+            config.sort === "random" && planId ? h2(Btn, { small: true, onClick: /* @__PURE__ */ __name(() => setPlanId(null), "onClick") }, "重新随机") : null
+          ),
+          config.sort === "random" ? h2("p", { className: "kd-meta" }, "同一批次切换格式或重试时沿用本批顺序。") : null
+        )
+      ], "contentPanel");
+      const blankSize = config.format === "pdf" ? [[30, "30 毫米"], [60, "60 毫米"], [90, "90 毫米"]] : [[30, "3 条分隔线"], [60, "6 条分隔线"], [90, "9 条分隔线"]];
+      const destination = customDirectory || catalog.directory;
+      const filesPanel = /* @__PURE__ */ __name(() => [
+        section(
+          "输出文件",
+          radios("文件格式", "format", FORMATS),
+          radios("分组方式", "grouping", GROUPING, { disabled: subjects.length < 2 }),
+          h2(
+            "div",
+            { className: "kd-export-destination" },
+            h2("p", null, "预计文件数 ", shown ? fileCount : "核对中"),
+            h2("p", { className: "kd-export-path" }, "保存位置 ", h2("strong", null, destination)),
+            typeof directoryPicker?.pick === "function" || customDirectory ? h2(
+              "div",
+              { className: "kd-row kd-export-toolbar" },
+              typeof directoryPicker?.pick === "function" ? h2(Btn, { small: true, onClick: pickDirectory }, "选择文件夹") : null,
+              customDirectory ? h2(Btn, { small: true, onClick: /* @__PURE__ */ __name(() => selectDirectory(null), "onClick") }, "恢复默认位置") : null
+            ) : null,
+            directoryError ? h2("p", { className: "kd-error-text", role: "alert" }, directoryError) : null
+          )
+        ),
+        hasQuestions ? section(
+          "书写留白",
+          check("主观题留白", config.blank, () => update({ blank: !config.blank })),
+          config.blank ? h2(
+            "div",
+            { className: "kd-export-dependency" },
+            select("留白大小", config.blankSize, blankSize, (value) => update({ blankSize: Number(value) })),
+            h2(
+              "fieldset",
+              { className: "kd-export-options" },
+              h2("legend", null, "适用题型"),
+              h2("div", { className: "kd-row" }, [...blankTypes].map(([value, label]) => check(label, config.blankTypes.includes(value), () => update({ blankTypes: toggle(config.blankTypes, value) }), value)))
+            )
+          ) : null
+        ) : null,
+        config.format === "pdf" ? section(
+          "PDF 排版",
+          h2("p", { className: "kd-meta" }, "A4 纵向"),
+          h2(
+            "div",
+            { className: "kd-export-grid" },
+            number2("正文字号（pt）", config.fontSize, 10, 16, (fontSize) => update({ fontSize })),
+            ...MARGINS.map((name, index) => number2(
+              `${name}页边距（mm）`,
+              config.margins[index],
+              12,
+              30,
+              (value) => update({ margins: config.margins.map((margin, i) => i === index ? value : margin) })
+            ))
+          ),
+          h2(
+            "fieldset",
+            { className: "kd-export-options" },
+            h2("legend", null, "分页"),
+            h2(
+              "div",
+              { className: "kd-row" },
+              check("科目另起一页", config.subjectPage, () => update({ subjectPage: !config.subjectPage })),
+              check("题型小节另起一页", config.typePage, () => update({ typePage: !config.typePage })),
+              check("题目与答案分区另起一页", config.sectionPage, () => update({ sectionPage: !config.sectionPage }), void 0, !isSeparated),
+              check("右下角显示页码", config.footerPage, () => update({ footerPage: !config.footerPage }))
+            )
+          )
+        ) : section(
+          "Markdown 排版",
+          h2("p", { className: "kd-meta" }, "图片保存在 Markdown 文件旁的同名资源目录，请一起移动。")
+        )
+      ], "filesPanel");
+      const tabList = h2("div", {
+        className: "kd-export-tabs",
+        role: "tablist",
+        "aria-label": "导出设置",
+        onBlur: /* @__PURE__ */ __name((event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
+        }, "onBlur"),
+        onKeyDown: /* @__PURE__ */ __name((event) => {
+          const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]')];
+          const index = tabs.indexOf(event.target);
+          if (index === -1) return;
+          const length = tabs.length;
+          const next = { ArrowLeft: (index + length - 1) % length, ArrowRight: (index + 1) % length, Home: 0, End: length - 1 }[event.key];
+          if (next === void 0) return;
+          event.preventDefault();
+          tabs[next].focus();
+        }, "onKeyDown")
+      }, TABS.map(([value, label]) => h2("button", {
+        key: value,
+        className: "kd-tab kd-export-tab" + (tab === value ? " is-active" : ""),
+        type: "button",
+        role: "tab",
+        id: `${id}-tab-${value}`,
+        "aria-controls": `${id}-panel-${value}`,
+        "aria-selected": tab === value,
+        tabIndex: (focusedTab || tab) === value ? 0 : -1,
+        onFocus: /* @__PURE__ */ __name(() => setFocusedTab(value), "onFocus"),
+        onClick: /* @__PURE__ */ __name(() => setTab(value), "onClick")
+      }, label)));
+      const completed = job && !job.running;
+      const closeConfirm = /* @__PURE__ */ __name(() => setConfirm(false), "closeConfirm");
+      const closeResults = /* @__PURE__ */ __name(() => setShowResults(false), "closeResults");
+      const dialog = confirm ? h2(
+        Modal,
+        {
+          title: "确认导出题目",
+          explicitClose: true,
+          onClose: closeConfirm,
+          footer: [
+            h2(Btn, { key: "cancel", onClick: closeConfirm }, "取消"),
+            h2(Btn, { key: "export", variant: "primary", onClick: /* @__PURE__ */ __name(() => start(), "onClick"), disabled: Boolean(empty) }, "确认导出")
+          ]
+        },
+        h2(
+          "dl",
+          { className: "kd-export-confirm" },
+          [
+            ["科目数", `${shown?.subjectCount ?? 0} 门`],
+            ["题目数", `${shown?.count ?? 0} 道`],
+            ["格式", formatLabel],
+            ["分组", labelOf(GROUPING, config.grouping)],
+            ["内容组合", contentLabel],
+            ["文件数", `${fileCount} 份`],
+            ["保存位置", destination]
+          ].map(([label, value]) => h2(
+            "div",
+            { key: label },
+            h2("dt", null, label),
+            h2("dd", { className: label === "保存位置" ? "kd-export-path" : void 0 }, value)
+          ))
+        ),
+        removedMessage ? h2("p", { className: "kd-meta" }, removedMessage) : null,
+        h2("p", { className: "kd-meta" }, "含公网 HTTPS 图片的题目会在导出时读取图片。")
+      ) : showResults && completed ? h2(
+        Modal,
+        {
+          title: "导出结果",
+          explicitClose: true,
+          onClose: closeResults,
+          footer: [
+            h2(Btn, { key: "close", onClick: closeResults }, "关闭"),
+            job.errors.length ? h2(Btn, { key: "retry", variant: "primary", onClick: /* @__PURE__ */ __name(() => start(true), "onClick") }, "重试失败文件") : null
+          ]
+        },
+        job.outputs.length ? h2(
+          "section",
+          null,
+          h2("h3", null, "已保存文件"),
+          h2("ul", null, job.outputs.map((file) => h2("li", { key: file, className: "kd-export-path" }, file)))
+        ) : null,
+        job.errors.length ? h2(
+          "section",
+          null,
+          h2("h3", null, "失败原因"),
+          h2("ul", { className: "kd-error-text" }, job.errors.map(({ file, message }, index) => h2("li", { key: index }, file ? `${file} · ${message}` : message)))
+        ) : null
+      ) : null;
+      const footerStatus = busy ? h2(
+        "div",
+        {
+          key: "status",
+          className: "kd-export-footer-summary",
+          role: "status",
+          tabIndex: -1,
+          ref: progressRef
+        },
+        job?.message || "准备导出",
+        job?.total ? h2("span", { className: "kd-meta" }, ` · 已生成 ${job.completed}/${job.total} 份`) : null
+      ) : h2(
+        "div",
+        { key: "status", className: "kd-export-footer-summary" },
+        h2("div", { role: "status" }, empty || summary),
+        !empty ? h2("div", { className: "kd-meta" }, contentLabel) : null,
+        completed ? h2(
+          "div",
+          { className: "kd-row kd-export-footer-result" },
+          h2("span", { className: "kd-meta", role: "status" }, `已生成 ${job.completed} 份 · 失败 ${job.errors.length ? job.total - job.completed : 0} 份`),
+          h2(Btn, { small: true, onClick: /* @__PURE__ */ __name(() => setShowResults(true), "onClick") }, "查看结果")
+        ) : null
+      );
+      return h2(
+        Modal,
+        {
+          title: "题目导出",
+          embedded,
+          onClose,
+          dialog,
+          sectionClassName: "kd-export-panel",
+          headerActions: tabList,
+          footer: [
+            footerStatus,
+            h2(
+              Btn,
+              { key: "export", variant: "primary", disabled: busy || Boolean(empty), onClick: /* @__PURE__ */ __name(() => setConfirm(true), "onClick") },
+              busy ? "导出中…" : "导出"
+            )
+          ]
+        },
+        TABS.map(([value]) => h2(
+          "div",
+          {
+            key: value,
+            role: "tabpanel",
+            id: `${id}-panel-${value}`,
+            "aria-labelledby": `${id}-tab-${value}`,
+            hidden: tab !== value,
+            ref: tab === value ? panelRef : void 0
+          },
+          tab === value ? h2(
+            "fieldset",
+            { className: "kd-export-form", disabled: busy },
+            ...value === "questions" ? questionsPanel() : value === "content" ? contentPanel() : filesPanel()
+          ) : null
+        )),
+        previewError ? h2(
+          "p",
+          { className: "kd-error-text", role: "alert" },
+          previewError,
+          h2(Btn, { small: true, onClick: /* @__PURE__ */ __name(() => setPreviewAttempt((value) => value + 1), "onClick") }, "重新核对范围")
+        ) : null,
+        error ? h2("p", { className: "kd-error-text", role: "alert" }, error) : null,
+        !busy && error && jobId && job?.running ? h2(Btn, { onClick: /* @__PURE__ */ __name(() => setBusy(true), "onClick") }, "重新检查导出进度") : null
+      );
+    }, "QuestionExportPanel");
+  }
+  __name(createQuestionExportPanel, "createQuestionExportPanel");
+
   // ui/page.js
-  var SETTINGS_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers", "exam-date", "backup", "about"]);
+  var SETTINGS_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers", "exam-date", "question-export", "backup", "about"]);
   var MANAGEMENT_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers"]);
   var MAX_NOTIFICATIONS = 3;
   var LIST_ROW_SELECTOR = ".kd-list-row[data-question-id]";
   function createPage(React, { window, rpc, components, styleState }) {
     const { createElement: h2, useState, useEffect, useRef, useMemo, useCallback } = React;
     const useScrollEffect = React.useLayoutEffect ?? useEffect;
+    const inert = inertAttribute(React);
     const navigator = window?.navigator;
     const platform = navigator?.userAgentData?.platform || navigator?.platform || "";
     const codePlatform = /^win/i.test(platform) ? "windows" : /^mac/i.test(platform) ? "macos" : void 0;
@@ -13423,10 +14446,13 @@ ${lines[index]}`;
       AttemptModal,
       RevisionModal,
       ConfirmModal,
-      PluginLogo
+      PluginLogo,
+      Modal,
+      QuestionPreview
     } = components;
     const StudyStatsPage = createStudyStatsPage(React, { window, rpc, Btn, Icon });
     const StudyMemoryPage = createStudyMemoryPage(React, { window, rpc, Btn, Icon });
+    const QuestionExportPanel = createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview });
     function watchDayChange(snapshot, onSnapshot, load = () => rpc("bootstrap", { practiceOnly: true })) {
       let timer, stopped = false, checking = false;
       const schedule = /* @__PURE__ */ __name((retry = false) => {
@@ -13519,6 +14545,11 @@ ${lines[index]}`;
       const [managementAttempt, setManagementAttempt] = useState(0);
       const [dailyProgress, setDailyProgress] = useState(null);
       const localBankFileRef = useRef(null);
+      const [progressUnavailable, setProgressUnavailable] = useState(null);
+      const [revisionFailure, setRevisionFailure] = useState(null);
+      const [threadVersion, setThreadVersion] = useState(0);
+      const threadTrigger = useRef(null);
+      const tabsId = React.useId();
       const managementSection = MANAGEMENT_SECTIONS.has(modal?.kind) ? modal.kind : null;
       const questionFocused = Boolean(focusedQuestionId && view === "detail" && question?.id === focusedQuestionId && !modal && !studyPage);
       currentView.current = { subjectId, kind, view, page: list?.page || 1, loading: busy === "list", filters, failures: boot?.failures };
@@ -13693,18 +14724,22 @@ ${lines[index]}`;
         if (progressRequest === null) return;
         let stopped = false;
         let timer;
+        let failures = 0;
         const isCurrent = /* @__PURE__ */ __name(() => !stopped && progressRequest === dailyRequest.current, "isCurrent");
         const poll = /* @__PURE__ */ __name(async () => {
           if (!isCurrent()) return;
-          try {
-            const { progress } = await rpc("dailyProgress", { subjectId });
-            if (isCurrent() && progress) {
-              if (progress.percent === 100) return;
-              setDailyProgress(progress);
-            }
-          } catch {
+          const response = await rpc("dailyProgress", { subjectId }).catch(() => null);
+          if (!isCurrent()) return;
+          const progress = response?.progress;
+          if (progress) {
+            if (failures >= 3) setProgressUnavailable(null);
+            failures = 0;
+            if (progress.percent === 100) return;
+            setDailyProgress(progress);
+          } else if (++failures === 3) {
+            setProgressUnavailable(progressRequest);
           }
-          if (isCurrent()) timer = window.setTimeout(poll, 750);
+          timer = window.setTimeout(poll, 750);
         }, "poll");
         poll();
         return () => {
@@ -13791,10 +14826,27 @@ ${lines[index]}`;
           cancelled = true;
         };
       }, [boot?.today, loadToday, refreshBoot, notify]);
+      const openQuestionId = question?.id;
+      const openAttemptId = question?.lastAttempt?.id;
+      const openJudgeDate = question?.lastAttempt?.autoJudgeDate;
+      useEffect(/* @__PURE__ */ __name(function refreshExpiredJudgment() {
+        if (kind === "today" || view !== "detail" || !boot?.today || !openJudgeDate || openJudgeDate > boot.today) return void 0;
+        const request = dailyRequest.current;
+        let cancelled = false;
+        rpc("getQuestion", { qid: openQuestionId, attemptId: openAttemptId }).then(({ question: fresh }) => {
+          if (cancelled || request !== dailyRequest.current) return;
+          setQuestion((current) => current?.lastAttempt?.id === openAttemptId && current.lastAttempt.result === "pending" ? fresh : current);
+        }).catch((issue) => {
+          if (!cancelled && request === dailyRequest.current) notify(issue.message, "warn");
+        });
+        return () => {
+          cancelled = true;
+        };
+      }, "refreshExpiredJudgment"), [boot?.today, kind, view, openQuestionId, openAttemptId, openJudgeDate, notify]);
       const loadQuestion = useCallback(async (qid, entryKind, request) => {
         const result = await rpc("getQuestion", { qid });
         if (request !== dailyRequest.current) return;
-        const canResume = entryKind !== "review" && result.isToday && result.question.answerState === "revealed" && result.question.attemptCount > 0 && !redoQuestions.current.has(qid);
+        const canResume = result.question.answerState === "revealed" && !redoQuestions.current.has(qid) && (result.question.lastAttempt?.result === "pending" || entryKind !== "review" && result.isToday);
         if (!canResume) redoQuestions.current.add(qid);
         setQuestion(result.question);
         setThread(result.thread || null);
@@ -13989,7 +15041,8 @@ ${lines[index]}`;
             mode,
             choice: mode === "submit" ? choice : "",
             attemptId,
-            fromReview: kind === "review"
+            fromReview: kind === "review",
+            fromToday: kind === "today"
           });
           if (request === dailyRequest.current) showSaved(result.question);
           showReviewRemoval(question.id, result.reviewRemovalId);
@@ -14051,12 +15104,24 @@ ${lines[index]}`;
       const sendFollowup = useCallback(async (text, messageId, onDelta) => {
         if (!question) throw new Error("没有打开任何题目");
         const request = dailyRequest.current;
-        const threadVersion = ++threadRequest.current;
-        const isCurrent = /* @__PURE__ */ __name(() => request === dailyRequest.current && threadVersion === threadRequest.current, "isCurrent");
-        const result = await rpc("followup", { qid: question.id, message: text, clientMessageId: messageId, attemptId: question.lastAttempt?.id }, (delta) => {
-          if (isCurrent()) onDelta?.(delta);
-        });
-        if (isCurrent()) setThread(result.thread);
+        const threadVersion2 = ++threadRequest.current;
+        const isCurrent = /* @__PURE__ */ __name(() => request === dailyRequest.current && threadVersion2 === threadRequest.current, "isCurrent");
+        const target = { qid: question.id, attemptId: question.lastAttempt?.id };
+        try {
+          const result = await rpc("followup", { ...target, message: text, clientMessageId: messageId }, (delta) => {
+            if (isCurrent()) onDelta?.(delta);
+          });
+          if (isCurrent()) setThread(result.thread);
+        } catch (issue) {
+          if (isCurrent()) {
+            const saved = await rpc("getQuestion", target).catch(() => null);
+            if (isCurrent() && saved?.thread) {
+              setThread(saved.thread);
+              if (saved.thread.messages.some((message) => message.id === messageId && message.status === "sent")) return;
+            }
+          }
+          throw issue;
+        }
       }, [question]);
       const clearThread = useCallback(async () => {
         if (!question) return;
@@ -14068,12 +15133,13 @@ ${lines[index]}`;
           danger: true,
           onConfirm: /* @__PURE__ */ __name(async () => {
             const request = dailyRequest.current;
-            const threadVersion = ++threadRequest.current;
+            const threadVersion2 = ++threadRequest.current;
             setModal(null);
             try {
               const result = await rpc("clearThread", { qid: question.id });
-              if (request === dailyRequest.current && threadVersion === threadRequest.current) {
+              if (request === dailyRequest.current && threadVersion2 === threadRequest.current) {
                 setThread(result.thread);
+                setThreadVersion((version) => version + 1);
                 notify("本题追问已清空");
               }
             } catch (issue) {
@@ -14089,24 +15155,27 @@ ${lines[index]}`;
           notify(issue.message, "bad");
         }
       }, "cancelWork");
-      const revise = useCallback(async () => {
+      const revise = useCallback(async (event) => {
         if (!question) return;
         const request = dailyRequest.current;
+        const returnFocus = event?.currentTarget;
+        setRevisionFailure(null);
         setBusy("revise");
         try {
           const result = await rpc("revise", { qid: question.id });
           if (request !== dailyRequest.current) return;
           setQuestion(result.question);
-          setModal({ kind: "revision" });
+          setModal({ kind: "revision", returnFocus });
         } catch (issue) {
-          if (request === dailyRequest.current) notify(issue.message, "bad");
+          if (request === dailyRequest.current) setRevisionFailure({ request, message: issue.message });
         } finally {
           if (request === dailyRequest.current) setBusy("");
         }
-      }, [question, notify]);
+      }, [question]);
       const confirmRevision = useCallback(async () => {
         if (!question?.pendingRevision) return;
         const request = dailyRequest.current;
+        setModal((current) => current?.kind === "revision" ? { ...current, error: void 0 } : current);
         setBusy("revise");
         try {
           const result = await rpc("confirmRevision", {
@@ -14118,7 +15187,7 @@ ${lines[index]}`;
           setModal(null);
           notify("已替换为通过校验的新版本，旧版本已保留");
         } catch (issue) {
-          if (request === dailyRequest.current) notify(issue.message, "bad");
+          if (request === dailyRequest.current) setModal((current) => current?.kind === "revision" ? { ...current, error: issue.message } : current);
         } finally {
           if (request === dailyRequest.current) setBusy("");
         }
@@ -14408,6 +15477,11 @@ ${lines[index]}`;
                 elapsed ? h2("span", { className: "kd-generation-elapsed" }, `本阶段已用 ${elapsed}`) : null
               ) : null
             ),
+            progressRequest !== null && progressUnavailable === progressRequest ? h2(
+              "div",
+              { className: "kd-meta", role: "status" },
+              "暂时无法读取出题进度，正在重试。"
+            ) : null,
             completed ? null : h2(Btn, { variant: "ghost", onClick: /* @__PURE__ */ __name(() => cancelWork("daily"), "onClick") }, "取消生成")
           );
         }
@@ -14573,7 +15647,11 @@ ${lines[index]}`;
             onRevise: revise,
             onCancel: /* @__PURE__ */ __name(() => cancelWork("revise", question.id), "onCancel"),
             revising: busy === "revise",
-            onToggleThread: /* @__PURE__ */ __name(() => setThreadOpen((value) => !value), "onToggleThread"),
+            revisionError: revisionFailure?.request === dailyRequest.current ? revisionFailure.message : void 0,
+            onToggleThread: /* @__PURE__ */ __name((event) => {
+              if (event?.currentTarget) threadTrigger.current = event.currentTarget;
+              setThreadOpen((value) => !value);
+            }, "onToggleThread"),
             onRemoveWrong: /* @__PURE__ */ __name(async () => {
               if (!question) return;
               const request = dailyRequest.current;
@@ -14604,7 +15682,7 @@ ${lines[index]}`;
           if (boot?.settings.subjects.includes(subjectId)) loadToday(subjectId);
         } else loadList(subjectId, value);
       }, "pickTab");
-      const showThread = !questionFocused && subjectVisible && view === "detail" && question && threadOpen && !localRedo && question.answerState === "revealed" && question.attemptCount > 0;
+      const hasThread = subjectVisible && view === "detail" && question && !localRedo && question.answerState === "revealed";
       const finishSettingsNavigation = /* @__PURE__ */ __name((destination) => {
         subjectsDirty.current = false;
         setModal(destination === "close" ? null : { kind: destination });
@@ -14705,6 +15783,8 @@ ${lines[index]}`;
                 onYearChange: changeYear
               })
             );
+          case "question-export":
+            return h2(QuestionExportPanel, embedded);
           case "backup":
             return h2(BackupModal, { ...embedded, onNotify: notify, onRestored: /* @__PURE__ */ __name((warning) => {
               if (warning) window.alert(warning);
@@ -14739,7 +15819,7 @@ ${lines[index]}`;
         styleState.injected ? null : h2("style", null, CSS),
         h2(
           "div",
-          { className: "kd-practice-screen", inert: Boolean(studyPage) || settingsOpen || void 0 },
+          { className: "kd-practice-screen", inert: studyPage || modal ? inert : void 0 },
           h2(
             "div",
             { className: "kd-header" },
@@ -14787,6 +15867,7 @@ ${lines[index]}`;
                 { className: "kd-main-toolbar" },
                 h2(TabBar, {
                   kind,
+                  tabsId,
                   counts,
                   onPick: pickTab,
                   todayDisabled: !boot.settings.subjects.includes(subjectId),
@@ -14811,7 +15892,11 @@ ${lines[index]}`;
               ) : null,
               h2(
                 "div",
-                { className: "kd-main-scroll" + (!error && !loading && noSubjects ? " is-no-subjects" : ""), ref: mainScroll },
+                {
+                  className: "kd-main-scroll" + (!error && !loading && noSubjects ? " is-no-subjects" : ""),
+                  ref: mainScroll,
+                  ...boot?.settings.subjects.length ? { role: "tabpanel", id: `${tabsId}-panel`, "aria-labelledby": `${tabsId}-${kind}` } : {}
+                },
                 h2(
                   "div",
                   { className: "kd-main-inner" },
@@ -14819,8 +15904,9 @@ ${lines[index]}`;
                 )
               )
             ),
-            h2(Presence, null, showThread ? h2(ThreadPane, {
-              key: question.id,
+            hasThread ? h2(ThreadPane, {
+              key: `${question.id}|${threadVersion}`,
+              active: threadOpen && !questionFocused,
               thread,
               openingSuggestions: question.openingSuggestions,
               narrow,
@@ -14829,76 +15915,81 @@ ${lines[index]}`;
               onSend: sendFollowup,
               onClear: clearThread,
               onCancel: /* @__PURE__ */ __name((messageId) => cancelWork("followup", question.id, messageId), "onCancel"),
-              onClose: /* @__PURE__ */ __name(() => setThreadOpen(false), "onClose")
-            }) : null)
-          ),
-          h2("input", {
-            ref: fileRef,
-            type: "file",
-            accept: STUDY_FILE_ACCEPT,
-            style: { display: "none" },
-            onChange: /* @__PURE__ */ __name((event) => onFile(event, "model"), "onChange")
-          }),
-          h2("input", {
-            ref: localBankFileRef,
-            type: "file",
-            accept: MARKDOWN_FILE_ACCEPT,
-            style: { display: "none" },
-            onChange: /* @__PURE__ */ __name((event) => onFile(event, "local"), "onChange")
-          }),
-          h2(
-            Presence,
-            null,
-            settingsOpen ? h2(SettingsModal, {
-              active: modal.kind,
-              ready: Boolean(boot),
-              locked: settingsBusy || ["import", "commit", "delete-bank"].includes(busy),
-              onPick: requestSettingsNavigation,
-              onClose: closeSettings,
-              dialog: modal.leaveTo ? h2(ConfirmModal, {
-                title: "放弃本次更改",
-                message: modal.leaveTo === "close" ? "科目管理还有未保存的更改。确定放弃更改并关闭设置吗？" : "科目管理还有未保存的更改。确定放弃更改并切换设置项吗？",
-                explicitClose: true,
-                confirmLabel: "放弃更改",
-                onClose: /* @__PURE__ */ __name(() => setModal({ ...modal, leaveTo: void 0 }), "onClose"),
-                onConfirm: /* @__PURE__ */ __name(() => finishSettingsNavigation(modal.leaveTo), "onConfirm")
-              }) : null
-            }, settingsPanel()) : null,
-            modal?.kind === "attempt" ? h2(AttemptModal, { record: modal.record, onClose: /* @__PURE__ */ __name(() => setModal(null), "onClose") }) : null,
-            modal?.kind === "revision" ? h2(RevisionModal, {
-              question,
-              busy: busy === "revise",
-              onClose: /* @__PURE__ */ __name(() => setModal(null), "onClose"),
-              onConfirm: confirmRevision,
-              onDiscard: discardRevision
-            }) : null,
-            modal?.kind === "confirm" ? h2(ConfirmModal, {
-              key: modal.title,
-              title: modal.title,
-              message: modal.message,
-              confirmLabel: modal.confirmLabel,
-              danger: modal.danger,
-              busy: busy === "bulk",
-              onConfirm: modal.onConfirm,
               onClose: /* @__PURE__ */ __name(() => {
-                if (!bulkLock.current) setModal(null);
+                setThreadOpen(false);
+                threadTrigger.current?.focus({ preventScroll: true });
               }, "onClose")
-            }) : null,
-            studyPage === "stats" ? h2(StudyStatsPage, { today: boot?.today, onClose: closeStudyPage }) : null,
-            studyPage === "memory" ? h2(StudyMemoryPage, {
-              subjects: boot?.subjects || [],
-              onClose: closeStudyPage,
-              onRelated: openRelated
             }) : null
-          ),
-          toasts.length ? h2("div", { className: "kd-notification-stack" }, toasts.map((toast) => h2(NotificationBanner, { key: toast.id, ...toast, onDismiss: dismissToast }))) : null,
-          busy === "import" || busy === "commit" ? h2(
-            "div",
-            { className: "kd-loading", style: { position: "absolute", inset: "auto 0 60px 0", zIndex: 45, pointerEvents: "none" } },
-            h2("span", { className: "kd-spinner" }),
-            busy === "import" ? "正在识别题库…" : "正在入库…"
-          ) : null
-        )
+          )
+        ),
+        h2("input", {
+          ref: fileRef,
+          type: "file",
+          accept: STUDY_FILE_ACCEPT,
+          style: { display: "none" },
+          onChange: /* @__PURE__ */ __name((event) => onFile(event, "model"), "onChange")
+        }),
+        h2("input", {
+          ref: localBankFileRef,
+          type: "file",
+          accept: MARKDOWN_FILE_ACCEPT,
+          style: { display: "none" },
+          onChange: /* @__PURE__ */ __name((event) => onFile(event, "local"), "onChange")
+        }),
+        h2(
+          Presence,
+          null,
+          settingsOpen ? h2(SettingsModal, {
+            active: modal.kind,
+            ready: Boolean(boot),
+            locked: settingsBusy || ["import", "commit", "delete-bank"].includes(busy),
+            onPick: requestSettingsNavigation,
+            onClose: closeSettings,
+            dialog: modal.leaveTo ? h2(ConfirmModal, {
+              title: "放弃本次更改",
+              message: modal.leaveTo === "close" ? "科目管理还有未保存的更改。确定放弃更改并关闭设置吗？" : "科目管理还有未保存的更改。确定放弃更改并切换设置项吗？",
+              explicitClose: true,
+              confirmLabel: "放弃更改",
+              onClose: /* @__PURE__ */ __name(() => setModal({ ...modal, leaveTo: void 0 }), "onClose"),
+              onConfirm: /* @__PURE__ */ __name(() => finishSettingsNavigation(modal.leaveTo), "onConfirm")
+            }) : null
+          }, settingsPanel()) : null,
+          modal?.kind === "attempt" ? h2(AttemptModal, { record: modal.record, onClose: /* @__PURE__ */ __name(() => setModal(null), "onClose") }) : null,
+          modal?.kind === "revision" ? h2(RevisionModal, {
+            question,
+            returnFocus: modal.returnFocus,
+            error: modal.error,
+            busy: busy === "revise",
+            onClose: /* @__PURE__ */ __name(() => setModal(null), "onClose"),
+            onConfirm: confirmRevision,
+            onDiscard: discardRevision
+          }) : null,
+          modal?.kind === "confirm" ? h2(ConfirmModal, {
+            key: modal.title,
+            title: modal.title,
+            message: modal.message,
+            confirmLabel: modal.confirmLabel,
+            danger: modal.danger,
+            busy: busy === "bulk",
+            onConfirm: modal.onConfirm,
+            onClose: /* @__PURE__ */ __name(() => {
+              if (!bulkLock.current) setModal(null);
+            }, "onClose")
+          }) : null,
+          studyPage === "stats" ? h2(StudyStatsPage, { today: boot?.today, onClose: closeStudyPage }) : null,
+          studyPage === "memory" ? h2(StudyMemoryPage, {
+            subjects: boot?.subjects || [],
+            onClose: closeStudyPage,
+            onRelated: openRelated
+          }) : null
+        ),
+        toasts.length ? h2("div", { className: "kd-notification-stack", inert: modal ? inert : void 0 }, toasts.map((toast) => h2(NotificationBanner, { key: toast.id, ...toast, onDismiss: dismissToast }))) : null,
+        busy === "import" || busy === "commit" ? h2(
+          "div",
+          { className: "kd-loading", style: { position: "absolute", inset: "auto 0 60px 0", zIndex: 45, pointerEvents: "none" } },
+          h2("span", { className: "kd-spinner" }),
+          busy === "import" ? "正在识别题库…" : "正在入库…"
+        ) : null
       );
     }
     __name(Page, "Page");
@@ -14962,10 +16053,11 @@ ${lines[index]}`;
     async function rpc(op, args, onDelta) {
       let response;
       const slowPdf = op === "importBank" || op === "importSyllabus" || op === "importPastPaper";
+      const timeout = op === "ensureDaily" || op === "revise" || slowPdf ? 16 * 6e4 : ["followup", "analyzeStudyMemory", "suggestMemoryMerges"].includes(op) ? 6 * 6e4 : ["dailyProgress", "questionExportStatus"].includes(op) ? 3e3 : 6e4;
       try {
         response = await fetch("/api/daily-question/rpc", {
           method: "POST",
-          signal: AbortSignal.timeout(op === "ensureDaily" || op === "revise" || slowPdf ? 16 * 60 * 1e3 : ["followup", "analyzeStudyMemory", "suggestMemoryMerges"].includes(op) ? 6 * 60 * 1e3 : 6e4),
+          signal: AbortSignal.timeout(timeout),
           headers: { "content-type": "application/json", ...onDelta ? { accept: "application/x-ndjson" } : {} },
           body: JSON.stringify({ op, args: args || {} })
         });

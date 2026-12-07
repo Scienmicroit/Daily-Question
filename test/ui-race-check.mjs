@@ -14,7 +14,7 @@ function fixture(responder,detail=false,initialBoot,window={}) {
   const React = {
     createElement: h,
     useState(value){const i=index++;if(!state.has(i))state.set(i,typeof value==='function'?value():value);return [state.get(i),v=>state.set(i,typeof v==='function'?v(state.get(i)):v)]},
-    useRef(value){return refs[refIndex++]??={current:value}},useEffect(fn){effects.push(fn)},useCallback:f=>f,useMemo:f=>f(),
+    useRef(value){return refs[refIndex++]??={current:value}},useEffect(fn){effects.push(fn)},useCallback:f=>f,useMemo:f=>f(),useId:()=> 'test-tabs',
   }
   const components = createClient(React, { window, fetch: async (_url, options) => {
     const {op,args}=JSON.parse(options.body)
@@ -117,8 +117,17 @@ function fixture(responder,detail=false,initialBoot,window={}) {
   assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('正在独立解题')))
   assert(ui.node((node) => node?.children?.includes('本阶段已用 2 秒')))
   assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('等待模型返回')))
+  const retryWarning = () => ui.node((node) => node?.children?.includes('暂时无法读取出题进度，正在重试。'))
+  readProgress = () => { throw new Error('断线') }
+  await runNextTimer()
+  await runNextTimer()
+  assert.throws(retryWarning, /缺少/)
+  await runNextTimer()
+  assert.equal(retryWarning().props.role, 'status')
+  assert.equal(ui.props('progress').value, 45, '断线时保留已收到的进度')
   readProgress = () => ({ progress: { percent: 45, label: '正在独立解题', elapsedSeconds: 63, modelState: 'waiting' } })
   await runNextTimer()
+  assert.throws(retryWarning, /缺少/)
   assert.equal(ui.props('progress').value, 45)
   assert(ui.node((node) => node?.children?.includes('本阶段已用 1 分 3 秒')))
   readProgress = () => ({ progress: { percent: 45.7, label: '正在独立解题', elapsedSeconds: 64, modelState: 'receiving' } })
@@ -253,6 +262,26 @@ function fixture(responder,detail=false,initialBoot,window={}) {
   assert.equal(search.props('QuestionPane').focused, false)
   await search.props('QuestionPane').onInspectAttempt('prior')
   assert.equal(search.props('AttemptModal').record.lastAttempt.id, 'prior')
+}
+
+{
+  const boot = { today: '2026-11-17', settings: { subjects: ['math1'] }, subjects: [] }
+  const pending = { id: 'A', type: 'solution', attemptCount: 0, answerState: 'revealed',
+    lastAttempt: { id: 'pending', result: 'pending', autoJudgeDate: '2026-11-18' } }
+  const expired = { ...pending, attemptCount: 1, lastAttempt: { id: 'pending', result: 'wrong', autoJudged: true } }
+  const ui = fixture((op, args) => {
+    if (op === 'listQuestions') return { items: [{ id: pending.id }], total: 1, page: 1 }
+    assert.equal(op, 'getQuestion')
+    return { question: args.attemptId ? expired : pending }
+  }, false, boot)
+  ui.props('TabBar').onPick('review')
+  await tick()
+  assert.equal(ui.props('QuestionPane').localRedo, false, '重开今日复习时恢复上次的零计数待判定记录')
+  ui.state.set(0, { ...boot, today: '2026-11-18' })
+  const stop = ui.effect('refreshExpiredJudgment')
+  await tick()
+  assert.deepEqual(ui.props('QuestionPane').q, expired, '已打开的待判定题跨日后及时刷新结果')
+  stop()
 }
 
 for (const items of [[], [{ id: 'A' }, { id: 'B' }]]) {
@@ -536,6 +565,10 @@ assert.deepEqual(switchCalls.map(([op,args])=>[op,args.activeSubject||args.subje
 
 const settingsNav = fixture(() => { throw new Error('放弃草稿不应提交设置') })
 settingsNav.state.set(14,{kind:'subjects'})
+const practice = settingsNav.node((node) => node?.props?.className === 'kd-practice-screen')
+assert.equal(practice.props.inert, true)
+assert(!practice.children.some((node) => node?.type?.name === 'Presence'),
+  '设置及其他弹窗在练习页外侧，练习页设为 inert 时仍可操作')
 settingsNav.props('SettingsModal').onPick('banks')
 assert.deepEqual(settingsNav.state.get(14),{kind:'banks'},'无修改时直接切换')
 settingsNav.props('SettingsModal').onPick('subjects')
@@ -642,6 +675,41 @@ await f.props('ConfirmModal').onConfirm()
 lateThread.resolve({thread:{messages:[{role:'assistant',text:'清空前的回复'}],suggestions:['清空前的建议？']}});await sending
 assert.deepEqual(f.state.get(7).messages,[],'清空后不能被网络迟到的旧追问响应恢复')
 assert.deepEqual(f.state.get(7).suggestions, [], '清空后丢弃迟到的旧建议')
+
+{
+  const failed = { messages: [{ role: 'user', id: 'failed', text: '请解释', status: 'failed' }] }
+  const calls = []
+  const ui = fixture((op, args) => {
+    calls.push([op, args])
+    if (op === 'getQuestion') return { thread: failed }
+    throw new Error('连接中断')
+  }, true)
+  ui.props('QuestionPane').onToggleThread()
+  await assert.rejects(ui.props('ThreadPane').onSend('请解释', 'failed'), /连接中断/)
+  assert.deepEqual(calls.at(-1), ['getQuestion', { qid: 'A', attemptId: 'attempt-A' }])
+  const pane = ui.props('ThreadPane')
+  pane.onClose()
+  assert.equal(ui.props('ThreadPane').active, false)
+  assert.equal(ui.props('ThreadPane').key, pane.key)
+  ui.props('QuestionPane').onToggleThread()
+  assert.deepEqual(ui.props('ThreadPane').thread, failed, '重开侧栏能看到服务端已保存的失败消息')
+  await ui.props('QuestionPane').onRevise()
+  assert.match(ui.props('QuestionPane').revisionError, /连接中断/)
+  assert.equal(ui.props('QuestionPane').q.lastAttempt.id, 'attempt-A', '修订失败仍保留原题及作答')
+}
+
+{
+  const ui = fixture((op) => {
+    if (op === 'revise') return { question: { id: 'A', pendingRevision: { candidateId: 'next' } } }
+    throw new Error('保存候选版本失败')
+  }, true)
+  const trigger = {}
+  await ui.props('QuestionPane').onRevise({ currentTarget: trigger })
+  assert.equal(ui.props('RevisionModal').returnFocus, trigger)
+  await ui.props('RevisionModal').onConfirm()
+  assert.match(ui.props('RevisionModal').error, /保存候选版本失败/)
+  assert.equal(ui.props('RevisionModal').question.pendingRevision.candidateId, 'next')
+}
 
 {
   const deltas = []

@@ -2,7 +2,7 @@ import { fitResponse, generateWithLocalReferences as createVerifiedQuestion } fr
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { resolveExamDate, computeCountdown, calendarDiff, daysBetween, addDays, yearOptions, verifyExamDateOnline } from '../lib/exam-dates.js'
+import { parseISODate, resolveExamDate, computeCountdown, calendarDiff, daysBetween, addDays, yearOptions, verifyExamDateOnline } from '../lib/exam-dates.js'
 import { parseBankText } from '../lib/bank.js'
 import { emptyData, Store } from '../lib/store.js'
 import { CHOICE_TYPES, findSubject, subjectTypes, SUBJECT_CATALOG, REFERENCE_EXAMS } from '../lib/subjects.js'
@@ -31,6 +31,12 @@ for (const [year, start, end] of [
     estimated.status === 'estimated' && estimated.date === start && estimated.endDate === end, JSON.stringify(estimated))
 }
 const officialOverride = { date: '2027-12-25', endDate: '2027-12-27', status: 'official', sourceUrl: 'https://www.moe.gov.cn/notice' }
+check('日期严格校验月份、闰年、边界和格式', ['2027-02-29', '2027-12-32', '2027-13-01', '2027-01-00', '2027-01-01\n']
+  .every((date) => parseISODate(date) === null) && parseISODate('2028-02-29')?.day === 29
+  && addDays('0099-12-31', 1) === '0100-01-01' && daysBetween('2027-12-31', '2027-12-32') === null)
+check('非法或倒序的官方日期覆盖不会标为官方', [
+  { date: '2027-12-32' }, { endDate: '2027-02-30' }, { endDate: '2027-12-24' }, { endDate: false },
+].every((values) => resolveExamDate(2028, { 2028: { ...officialOverride, ...values } }, '2026-12-07').status === 'estimated'))
 const overridden = resolveExamDate(2028, { 2028: officialOverride }, estimateToday)
 check('同一届次的核验日期优先于周末估算',
   overridden.status === 'official' && overridden.date === officialOverride.date && overridden.endDate === officialOverride.endDate
@@ -214,6 +220,19 @@ check('编号解析步骤留在本题，明确的下一题仍单独切分', numb
 const readingImport = parseBankText('## 第 1 题\n题型：阅读理解\n阅读下面的句子并选择。\nA. 甲\nB. 乙\n答案：AB')
 check('阅读理解导入保留题干，但多字母答案不作自动判分依据',
   readingImport.usable === 1 && readingImport.items[0].type === 'reading' && readingImport.items[0].answerKey === '')
+const multilineBank = (line) => parseBankText([
+  '## 第 1 题', '下列选项中哪项完整描述了该条件？', 'A. 第一行', line, '   1. 子条目', 'B.',
+  '   第二项正文', '答案：A', '解析：此处是说明。', '## 第 2 题', '解释连续函数的两个性质。',
+].join('\n'))
+const continued = multilineBank('   第二行含 $x^2$')
+check('缩进续行与选项内的数字列表留在对应选项，下一道题单独切分', continued.items.length === 2
+  && continued.items[0].stem === '下列选项中哪项完整描述了该条件？'
+  && JSON.stringify(continued.items[0].options) === JSON.stringify([
+    { key: 'A', text: '第一行\n第二行含 $x^2$\n1. 子条目' }, { key: 'B', text: '第二项正文' },
+  ]) && continued.items[0].answerKey === 'A')
+const ambiguousOption = multilineBank('未缩进的说明文字').items[0]
+check('未缩进的选项续行提示核对，并交由用户判定', ambiguousOption.stem.includes('未缩进的说明文字')
+  && ambiguousOption.issues.some((issue) => issue.includes('未缩进')) && ambiguousOption.answerKey === '')
 
 // ---- 模型回复的 JSON 修复 ----
 const jsonBadEscape = '{"explanation": "由 $\\sqrt{2}$ 得 $\\alpha$，故 $a \\to 0$"}'
@@ -224,6 +243,12 @@ check('非法 JSON 转义（\\sqrt / \\alpha / \\to）自动修复',
 
 const jsonFrac = '{"explanation": "即 $\\frac{1}{2}$ 与 $\\theta$、$\\beta$、$\\times$"}'
 const repairedFrac = parseJsonLoose(jsonFrac)
+const latexCommand = (command, formula = true) => parseJsonLoose('{"answer":"'
+  + (formula ? '$' : '') + '\\' + command + '{x}' + (formula ? '$' : '') + '"}').answer
+check('修复高频 LaTeX 合法 JSON 转义和明确的裸公式',
+  ['boxed', 'bigl', 'bigr', 'bigg', 'biggl', 'biggr', 'nmid', 'nsim', 'bf'].every((command) => latexCommand(command) === '$\\' + command + '{x}$')
+  && latexCommand('boxed', false) === '\\boxed{x}'
+  && parseJsonLoose(JSON.stringify({ answer: '第一行\n下一行\t缩进\n$x\ninside + y$' })).answer === '第一行\n下一行\t缩进\n$x\ninside + y$')
 check('合法转义被吃掉后还原为 LaTeX 命令',
   ['\\frac', '\\theta', '\\beta', '\\times'].every((cmd) => repairedFrac.explanation.includes(cmd)),
   repairedFrac.explanation)

@@ -28,9 +28,8 @@ export function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
       h('div', { className: 'kd-stats-chart-body' },
         h('div', { className: 'kd-stats-legend' },
           h('span', { className: 'is-correct' }, '正确'),
-          h('span', { className: 'is-wrong' }, '错误'),
-          h('span', { className: 'is-pending' }, '待判定')),
-        max === 0 ? h('p', { className: 'kd-meta kd-stats-chart-empty' }, '所选范围内暂无作答。') : null,
+          h('span', { className: 'is-wrong' }, '错误')),
+        max === 0 ? h('p', { className: 'kd-meta kd-stats-chart-empty' }, '所选范围内暂无已判定的作答。') : null,
         h('ol', { className: 'kd-stats-chart', tabIndex: 0,
           style: { '--kd-stats-columns': days.length, '--kd-stats-column-min': monthly ? '49px' : '32px' } },
         days.map((day) => {
@@ -40,7 +39,7 @@ export function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
             h('div', { className: 'kd-stats-bar-area', 'aria-hidden': true },
               h('span', { className: 'kd-stats-bar-value' }, day.attempts),
               h('div', { className: 'kd-stats-bar', style: { '--kd-bar-share': day.attempts / (max || 1) } },
-                ...['correct', 'wrong', 'pending'].filter((status) => day[status]).map((status) =>
+                ...['correct', 'wrong'].filter((status) => day[status]).map((status) =>
                   h('span', { key: status, className: `is-${status}`, style: { flex: day[status] } })))),
             h('span', { className: 'kd-stats-day', 'aria-hidden': true },
               (monthly ? day.date.slice(0, 7) : day.date.slice(5)).replace('-', '/')))

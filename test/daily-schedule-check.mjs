@@ -41,6 +41,20 @@ try {
     const imported = await service.importBank({ name: id, kind: 'md', fileName: 'test.md', text: bankText })
     await service.commitBank({ importId: imported.importId, name: id, subjectId: id })
   }
+  const pick = service.pickFromBank.bind(service)
+  const failuresBeforeMidnight = (await service.data()).failures
+  service.pickFromBank = (...args) => {
+    const item = pick(...args)
+    day = 18
+    return item
+  }
+  assert.equal((await service.ensureDaily('math1', { manual: true })).status, 'date-changed')
+  const lateBank = await service.data()
+  assert.deepEqual(Object.keys(lateBank.daily), [])
+  assert.deepEqual(Object.keys(lateBank.questions), [])
+  assert.deepEqual(lateBank.failures, failuresBeforeMidnight)
+  service.pickFromBank = pick
+  day = 17
   const first = await service.ensureDaily('math1', { manual: true })
   assert(first.created)
   assert.equal((await service.bootstrap()).dailyPlans.math1.pendingStart, false)

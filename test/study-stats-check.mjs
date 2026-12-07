@@ -39,12 +39,12 @@ try {
     ]
   })
   const result = await service.studyStats()
-  assert.deepEqual(result.totals, { attempts: 4, correct: 1, wrong: 2, pending: 1,
+  assert.deepEqual(result.totals, { attempts: 3, correct: 1, wrong: 2, pending: 1,
     attempted: 2, favorite: 1, wrongBook: 1, review: 1 })
   assert.equal(result.streak, 2, '今天尚未作答时，从昨天计算连续练习')
-  assert.deepEqual(result.days.at(-2), { date: '2026-11-16', attempts: 2, correct: 0, wrong: 1, pending: 1 })
+  assert.deepEqual(result.days.at(-2), { date: '2026-11-16', attempts: 1, correct: 0, wrong: 1, pending: 1 })
   assert.deepEqual(result.subjects.map((row) => [row.id, row.enabled, row.attempted, row.all, row.attempts]),
-    [['math1', true, 1, 2, 2], ['math3', true, 0, 0, 0], ['math2', false, 1, 1, 2]])
+    [['math1', true, 1, 2, 2], ['math3', true, 0, 0, 0], ['math2', false, 1, 1, 1]])
 
   await service.store.update((draft) => {
     const dates = ['2025-10-28', '2025-10-29', '2025-10-30', '2025-10-31',
@@ -60,7 +60,7 @@ try {
   assert.deepEqual(historical.ranges.year[0],
     { date: '2025-11-18', endDate: '2025-11-30', attempts: 1, correct: 1, wrong: 0, pending: 0 })
   assert.deepEqual(historical.ranges.year.at(-1),
-    { date: '2026-11-01', endDate: '2026-11-17', attempts: 4, correct: 1, wrong: 2, pending: 1 })
+    { date: '2026-11-01', endDate: '2026-11-17', attempts: 3, correct: 1, wrong: 2, pending: 1 })
 } finally {
   globalThis.Date = OriginalDate
   await rm(dir, { recursive: true, force: true })

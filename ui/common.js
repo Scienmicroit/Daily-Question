@@ -101,3 +101,8 @@ export function newAttemptId() {
 export function isChoiceType(type) {
   return type === 'single' || type === 'multiple' || type === 'cloze' || type === 'reading'
 }
+
+export function inertAttribute(React) {
+  // React 18 only forwards the attribute as a string.
+  return React.version?.startsWith('18.') ? '' : true
+}

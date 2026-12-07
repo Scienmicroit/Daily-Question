@@ -1,0 +1,30 @@
+export const checks = [
+  'attempt-binding-check.mjs',
+  'backup-concurrency-check.mjs',
+  'check.mjs',
+  'client-entry-check.mjs',
+  'daily-attempt-check.mjs',
+  'daily-schedule-check.mjs',
+  'followup-check.mjs',
+  'generation-check.mjs',
+  'generation-history-check.mjs',
+  'import-recognition-check.mjs',
+  'list-performance-check.mjs',
+  'pdf-import-check.mjs',
+  'pdf-safety-check.mjs',
+  'question-export-check.mjs',
+  'reference-check.mjs',
+  'render-check.mjs',
+  'review-search-check.mjs',
+  'service-check.mjs',
+  'store-recovery-check.mjs',
+  'study-memory-check.mjs',
+  'study-stats-check.mjs',
+  'task-check.mjs',
+  'tutor-status-check.mjs',
+  'ui-race-check.mjs',
+  'update-check.mjs',
+]
+
+// 联网、需本机样本或显式检查发布包的脚本由维护者单独运行。
+export const manual = ['live-check.mjs', 'pdf-check.mjs', 'release-check.mjs']

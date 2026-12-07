@@ -24,6 +24,10 @@ try {
   }
   await Promise.all(Array.from({ length: 8 }, () => viewer.store.read()))
   assert.equal(fullReads, 1, '同一版本的并行读取只读取一次完整文件')
+  await viewer.store.update((draft) => { draft.settings.savedLocally = true })
+  const afterWrite = fullReads
+  assert.equal((await viewer.store.read()).settings.savedLocally, true)
+  assert.equal(fullReads, afterWrite, '同一实例保存后的首次读取直接复用快照')
   const childCode = `
     import { Store } from ${JSON.stringify(new URL('../lib/store.js', import.meta.url).href)}
     const store = new Store(process.argv[1])
@@ -49,6 +53,7 @@ try {
   })
   assert.equal(await childCheck, 0)
   assert.equal((await viewer.data()).settings.childSaved, true, '其他窗口保存后读到最新设置')
+  assert.equal(fullReads, afterWrite + 1, '其他实例保存后重新读取一份完整快照')
   assert.equal((await viewer.data()).attempts[0].id, 'a', '先前的作答与随后保存的设置同时存在')
   const racingReader = new Store(root)
   const readBeforeSave = racingReader.readRaw.bind(racingReader)
@@ -84,20 +89,54 @@ try {
   } finally { other.dispose() }
 
   await service.saveSettings({ deleteSubjectIds: ['math1'] })
+  const [beforeDelete] = await store.recoveryPoints()
+  assert.equal(beforeDelete.label, '删除数学一前')
   await service.saveSettings({ deleteSubjectIds: ['math1'] })
+  assert.deepEqual(await viewer.store.recoveryPoints(), [beforeDelete], '重复删除不会覆盖原恢复点或标题')
   assert.equal((await service.data()).questions.q, undefined)
   assert.equal((await viewer.data()).questions.q, undefined, '另一个窗口刷新时读到删除')
   assert.deepEqual((await store.recoveryPoints()).map((point) => point.kind), ['before-delete'])
   await assert.rejects(service.restoreBackup({ data: exported }), /确认/)
   await assert.rejects(service.restoreBackup({ data: { ...exported, questions: { q: null } }, confirmed: true }), /格式无效/)
   await assert.rejects(service.restoreBackup({ data: { ...exported, version: 99 }, confirmed: true }), /高于/)
+  const unchanged = await store.readRaw()
+  const checkpoints = await store.recoveryPoints()
+  for (const damaged of [
+    { settings: { ...exported.settings, subjects: ['math1', 123] } },
+    { settings: { ...exported.settings, dailySchedule: { math1: null } } },
+    { settings: { ...exported.settings, dailySkippedDates: ['2027-02-29'] } },
+    { daily: { '2027-12-07|math1': 'garbage' } },
+    { daily: { '2027-12-32|math1': { questionId: 'q' } } },
+    { daily: { '2027-12-07|math1': { questionId: 'q', subjectId: 'math2' } } },
+    { examDates: { 2028: { status: 'official', date: '2027-12-32' } } },
+    { examDates: { 2028: { status: 'official', date: '2027-12-19', endDate: '2027-12-18' } } },
+    { attempts: [{ questionId: 'q', result: 'correct', practiceDate: '2027-02-29' }] },
+    { attempts: [{ questionId: 'q', result: 'correct', at: '2027-02-29T08:00:00.000Z' }] },
+    { failures: { math1: null } }, { studyMemory: { math1: [] } },
+  ]) {
+    await assert.rejects(service.restoreBackup({ data: { ...exported, ...damaged }, confirmed: true }), /格式无效/)
+    assert.equal(await store.readRaw(), unchanged)
+    assert.deepEqual(await store.recoveryPoints(), checkpoints)
+  }
+  const urlStore = new Store(join(root, 'links'))
+  await urlStore.restore(JSON.stringify({ ...exported,
+    daily: { '2028-02-29|math1': { questionId: 'q' } },
+    examDates: { 2028: { status: 'official', date: '2027-12-19', sourceUrl: 'data:text/plain,source' } },
+    questions: { ...exported.questions, q: { ...exported.questions.q, examAlignment: { sources: [
+      { url: 'https://example.com/outline', publisherUrl: 'about:blank' },
+    ] } } },
+  }))
+  const restoredLinks = await urlStore.read()
+  assert.equal(restoredLinks.examDates[2028].sourceUrl, '')
+  assert.deepEqual(restoredLinks.questions.q.examAlignment.sources, [{ url: 'https://example.com/outline', publisherUrl: '' }])
   assert.equal((await service.data()).questions.q, undefined)
 
-  await service.restoreBackup({ kind: 'before-delete', confirmed: true })
+  await service.restoreBackup({ kind: 'before-delete', version: beforeDelete.version, confirmed: true })
   assert.equal((await service.data()).attempts[0].id, 'a')
   assert.equal((await viewer.getQuestion({ qid: 'q' })).question.id, 'q', '另一个窗口读到恢复的题目')
   assert.equal((await viewer.bootstrap()).counts.math1.all, (await service.bootstrap()).counts.math1.all)
-  assert((await store.recoveryPoints()).some((point) => point.kind === 'before-restore'))
+  const restorePoint = (await store.recoveryPoints()).find((point) => point.kind === 'before-restore')
+  assert.equal(restorePoint.label, '恢复「删除数学一前」快照前')
   const previous = await readFile(store.backupFile('before-restore'), 'utf8')
   const write = store.persist
   store.persist = async function (text, file) {
@@ -107,17 +146,20 @@ try {
   try {
     await assert.rejects(service.restoreBackup({ kind: 'before-restore', confirmed: true }), /写入失败/)
     assert.equal(await readFile(store.backupFile('before-restore'), 'utf8'), previous)
+    assert.deepEqual(await store.recoveryPoint('before-restore'), restorePoint)
     assert.equal((await service.data()).attempts[0].id, 'a')
   } finally { store.persist = write }
   await writeFile(store.file, '{damaged', 'utf8')
   await assert.rejects(service.bootstrap(), { code: 'DATA_INVALID' })
-  await service.restoreBackup({ data: exported, confirmed: true })
+  await service.restoreBackup({ data: exported, fileName: 'C:\\Downloads\\数学一学习备份.json', confirmed: true })
+  assert.equal((await viewer.store.recoveryPoint('before-restore')).label, '从备份文件「数学一学习备份.json」恢复数据前')
   assert.equal(await readFile(store.backupFile('before-restore'), 'utf8'), '{damaged')
   assert.equal((await service.bootstrap()).counts.math1.all, 1)
   assert.equal((await viewer.bootstrap()).counts.math1.all, 1, '从文件恢复后另一个窗口刷新计数')
 
   const stalePoint = (await store.recoveryPoints()).find((point) => point.kind === 'before-restore')
   await viewer.restoreBackup({ data: exported, confirmed: true })
+  await assert.rejects(service.restoreBackup({ ...stalePoint, confirmed: true }), /恢复点已更新/)
   await assert.rejects(service.deleteRecoveryPoint({ ...stalePoint, confirmed: true }), /恢复点已更新/)
   const points = await store.recoveryPoints()
   const point = points.find((point) => point.kind === 'before-delete')
@@ -129,6 +171,18 @@ try {
   assert.deepEqual(await viewer.store.recoveryPoints(), remaining)
   assert.deepEqual((await service.deleteRecoveryPoint({ ...point, confirmed: true })).points, remaining)
   assert.equal(await readFile(store.file, 'utf8'), learningData)
+
+  await service.saveSettings({ customSubjects: [{ id: 'cs', name: '数据结构', types: ['solution'] }] })
+  await service.saveSettings({ customSubjects: [], deleteSubjectIds: ['math1', 'cs'] })
+  assert.equal((await store.recoveryPoint('before-delete')).label, '删除数学一、数据结构前')
+  await writeFile(urlStore.backupFile('before-delete'), JSON.stringify(exported))
+  const legacyPoint = await urlStore.recoveryPoint('before-delete')
+  assert.equal(legacyPoint.label, undefined)
+  await urlStore.restore(undefined, legacyPoint.kind, { version: legacyPoint.version })
+  assert.equal((await urlStore.read()).attempts[0].id, 'a', '旧恢复点缺少标题元数据时仍可恢复')
+  const rollbackPoint = await urlStore.recoveryPoint('before-restore')
+  await urlStore.restore(undefined, rollbackPoint.kind, { version: rollbackPoint.version })
+  assert.equal((await urlStore.recoveryPoint('before-restore')).label, '从上次恢复前的快照还原数据前')
 } finally {
   service.dispose()
   assert.equal(dirname(resolve(root)), temp)

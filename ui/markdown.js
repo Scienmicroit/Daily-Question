@@ -1,4 +1,6 @@
 import { refractor } from 'refractor'
+import { cleanMathOutput } from '../lib/math-output.js'
+import { bareMathAt, hasBareMath, BARE_MATH_BOUNDARY, BARE_MATH_FUNCTION } from '../lib/markdown-math.js'
 
 const CODE_FENCE = /^\s{0,3}(```+|~~~+)\s*([^\s`]*)\s*$/
 const QUOTE_PREFIX = /^\s{0,3}>\s?/
@@ -31,35 +33,7 @@ function markdownLines(source) {
   return lines
 }
 
-const BARE_MATH_START = /[A-Za-z0-9\\({+\-\p{Script=Greek}∂∫∑√]/u
-const BARE_MATH_BOUNDARY = /[\s\p{Script=Han}\u3000-\u303f\uff01-\uff65:;,!?]/u
-const BARE_MATH_RUN = /(?:[A-Za-z0-9 \t\\{}()[\]^_+\-=−/,|<>'\p{Script=Greek}∂∫∑√∞≤≥≠±×·]|\.(?=\d))+/uy
-const BARE_MATH_SIGNAL = /\\(?:[dtc]?frac(?=\s*\{)|sqrt(?=\s*[\[{])|(?:i{0,2}int|oint|sum|prod|lim|sin|cos|tan|log|ln|leq?|geq?|neq?|infty|pi|theta|alpha|beta|gamma|nabla|partial|times|cdot|pm)(?![A-Za-z]))|[A-Za-z0-9)}\]]\^(?=[\w{\\+\-\p{Script=Greek}])|[∂∫∑√≤≥≠]|[A-Za-z]_\{|\bO\(\s*[\w(]/u
-const BARE_MATH_FUNCTION = /(?<![\\A-Za-z])(?:sin|cos|tan|cot|ln|log)(?=\s+(?:[A-Za-z](?![A-Za-z])|[\p{Script=Greek}\d(]))/gu
-const MATH_WORDS = new Set(['sin', 'cos', 'tan', 'cot', 'lim', 'log', 'ln', 'exp', 'det', 'dim', 'min', 'max', 'Cov', 'Var'])
 const BARE_CODE_ACCESS = /[A-Za-z_]\w*(?:(?:->(?=[A-Za-z_]\w)|::)[A-Za-z_]\w*)+/y
-
-function hasBareMath(text) {
-  return BARE_MATH_SIGNAL.test(text) || text.search(BARE_MATH_FUNCTION) !== -1
-}
-
-// 没有定界符的旧内容只在边界和数学记号都明确时交给 MathJax。
-function bareMathAt(text, index) {
-  if (!BARE_MATH_START.test(text[index]) || (index > 0 && !BARE_MATH_BOUNDARY.test(text[index - 1]))) return ''
-  if (text[index] === '\\' && /[A-Za-z]:$/.test(text.slice(Math.max(0, index - 2), index))) return ''
-  BARE_MATH_RUN.lastIndex = index
-  const run = BARE_MATH_RUN.exec(text)?.[0] || ''
-  const candidate = run.split(/\\[([]|\[[^\]]*\]\(|__/, 1)[0].trimEnd().replace(/(?<!\\),$/, '').trimEnd()
-  if (!hasBareMath(candidate)) return ''
-
-  let braces = 0
-  for (const [token] of candidate.matchAll(/\\[A-Za-z]+|\\.|[A-Za-z]+|[{}]/g)) {
-    if (token === '{') braces++
-    else if (token === '}') { if (--braces < 0) return '' }
-    else if (/^[A-Za-z]{3,}$/.test(token) && !MATH_WORDS.has(token)) return ''
-  }
-  return braces === 0 ? candidate : ''
-}
 
 export function createMarkdown(React, { window = globalThis.window } = {}) {
   const { createElement: h, useState, useEffect, useMemo } = React
@@ -108,7 +82,10 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         enableMenu: false,
         menuOptions: { settings: { enrich: false, assistiveMml: true, breakInline: false, overflow: 'Overflow' } },
       },
-      tex: { packages: { '[-]': ['require', 'html', 'texhtml', 'setoptions'] } },
+      tex: {
+        packages: { '[-]': ['require', 'html', 'texhtml', 'setoptions', 'action'] },
+        autoload: { html: [], action: [] },
+      },
       output: {
         font: 'mathjax-newcm',
         fontPath: assetRoot + '/newcm',
@@ -116,7 +93,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         displayOverflow: 'overflow',
         linebreaks: { inline: false },
       },
-      // 每条公式自带 <defs>，注入 innerHTML 后不依赖全局字体缓存
+      // 每条公式自带 <defs>，不依赖全局字体缓存
       svg: { fontCache: 'local' },
     }
     const script = window.document.createElement('script')
@@ -192,19 +169,18 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
   }
 
   function MathFormula({ tex, display }) {
-    const [html, setHtml] = useState(null)
+    const [output, setOutput] = useState(null)
     useEffect(() => {
       let active = true
-      window.MathJax.tex2svgPromise(tex, { display }).then(
-        (node) => { if (active) setHtml(node?.outerHTML || '') },
-        () => { if (active) setHtml('') },
-      )
+      window.MathJax.tex2svgPromise(tex, { display })
+        .then((node) => { if (active) setOutput(cleanMathOutput(node) || false) })
+        .catch(() => { if (active) setOutput(false) })
       return () => { active = false }
     }, [tex, display])
     const tag = display ? 'div' : 'span'
     const className = display ? 'kd-mathblock' : 'kd-math'
-    return html ? h(tag, { className, dangerouslySetInnerHTML: { __html: html } })
-      : h(tag, { className }, mathFallback(tex, html === '' ? '公式无法渲染' : ''))
+    return output ? h(tag, { className, key: 'svg', ref: (element) => element?.replaceChildren(output) })
+      : h(tag, { className, key: 'fallback' }, mathFallback(tex, output === false ? '公式无法渲染' : ''))
   }
 
   function mathFallback(tex, error, key) {

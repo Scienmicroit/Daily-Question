@@ -199,6 +199,29 @@ try {
     cancelledModel.resolve();await new Promise(r=>setImmediate(r))
     if(kind==='daily')assert.equal(Object.keys((await service.data()).questions).length,2,'取消后的旧模型输出不能发布第二题')
   }
+  const midnight = new DailyQuestionService(ctx)
+  midnight.store = new Store(join(root, 'midnight'))
+  await midnight.saveSettings({ subjects: ['math1'], subjectSource: { math1: 'online' } })
+  const SystemDate = Date
+  let hour = 23, day = 7
+  globalThis.Date = class extends SystemDate {
+    constructor(...args) { super(...(args.length ? args : [2026, 11, day, hour, 59])) }
+  }
+  try {
+    gate = deferred(); started = deferred(); mode = 'hold-solver'
+    const old = midnight.ensureDaily('math1', { manual: true })
+    await started.promise
+    day = 8; hour = 0; mode = 'ok'; gate.resolve()
+    assert.equal((await old).status, 'date-changed')
+    const after = await midnight.data()
+    assert.deepEqual(Object.keys(after.daily), [])
+    assert.deepEqual(Object.keys(after.questions), [])
+    assert.deepEqual(Object.keys(after.failures), [])
+    assert.equal((await midnight.ensureDaily('math1', { manual: true })).question.assignedDate, '2026-12-08')
+  } finally {
+    globalThis.Date = SystemDate
+    midnight.dispose()
+  }
   mode='hang';gate=deferred();started=deferred()
   const stopped=assert.rejects(service.followup({qid:'q',message:'卸载',clientMessageId:'dispose'}),/插件已停止/)
   await started.promise;service.dispose();await stopped;gate.resolve()

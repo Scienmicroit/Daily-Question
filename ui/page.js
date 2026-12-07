@@ -1,10 +1,11 @@
-import { T, formatDate, newAttemptId } from './common.js'
+import { T, formatDate, newAttemptId, inertAttribute } from './common.js'
 import { CSS } from './styles.js'
 import { MARKDOWN_FILE_ACCEPT, STUDY_FILE_ACCEPT, readBankFile } from './import-file.js'
 import { createStudyStatsPage } from './study-stats.js'
 import { createStudyMemoryPage } from './study-memory.js'
+import { createQuestionExportPanel } from './question-export.js'
 
-const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'exam-date', 'backup', 'about'])
+const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'exam-date', 'question-export', 'backup', 'about'])
 const MANAGEMENT_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers'])
 const MAX_NOTIFICATIONS = 3
 const LIST_ROW_SELECTOR = '.kd-list-row[data-question-id]'
@@ -12,16 +13,18 @@ const LIST_ROW_SELECTOR = '.kd-list-row[data-question-id]'
 export function createPage(React, { window, rpc, components, styleState }) {
   const { createElement: h, useState, useEffect, useRef, useMemo, useCallback } = React
   const useScrollEffect = React.useLayoutEffect ?? useEffect
+  const inert = inertAttribute(React)
   const navigator = window?.navigator
   const platform = navigator?.userAgentData?.platform || navigator?.platform || ''
   const codePlatform = /^win/i.test(platform) ? 'windows' : /^mac/i.test(platform) ? 'macos' : undefined
   const {
     Icon, Btn, EmptyState, Presence, NotificationBanner, CountdownLines, ExamDateSettings, SubjectNav, TabBar, MobileBar, QuestionPane,
     ListPane, ThreadPane, SettingsModal, AboutPanel, SubjectsModal, BanksModal, SyllabusesModal, PastPapersModal, BackupModal,
-    AttemptModal, RevisionModal, ConfirmModal, PluginLogo,
+    AttemptModal, RevisionModal, ConfirmModal, PluginLogo, Modal, QuestionPreview,
   } = components
   const StudyStatsPage = createStudyStatsPage(React, { window, rpc, Btn, Icon })
   const StudyMemoryPage = createStudyMemoryPage(React, { window, rpc, Btn, Icon })
+  const QuestionExportPanel = createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview })
 
   function watchDayChange(snapshot, onSnapshot, load = () => rpc('bootstrap', { practiceOnly: true })) {
     let timer, stopped = false, checking = false
@@ -106,6 +109,11 @@ export function createPage(React, { window, rpc, components, styleState }) {
     const [managementAttempt, setManagementAttempt] = useState(0)
     const [dailyProgress, setDailyProgress] = useState(null)
     const localBankFileRef = useRef(null)
+    const [progressUnavailable, setProgressUnavailable] = useState(null)
+    const [revisionFailure, setRevisionFailure] = useState(null)
+    const [threadVersion, setThreadVersion] = useState(0)
+    const threadTrigger = useRef(null)
+    const tabsId = React.useId()
     const managementSection = MANAGEMENT_SECTIONS.has(modal?.kind) ? modal.kind : null
     const questionFocused = Boolean(focusedQuestionId && view === 'detail' && question?.id === focusedQuestionId
       && !modal && !studyPage)
@@ -278,17 +286,22 @@ export function createPage(React, { window, rpc, components, styleState }) {
       if (progressRequest === null) return
       let stopped = false
       let timer
+      let failures = 0
       const isCurrent = () => !stopped && progressRequest === dailyRequest.current
       const poll = async () => {
         if (!isCurrent()) return
-        try {
-          const { progress } = await rpc('dailyProgress', { subjectId })
-          if (isCurrent() && progress) {
-            if (progress.percent === 100) return
-            setDailyProgress(progress)
-          }
-        } catch { /* 出题请求负责报告失败，进度读取可重试。 */ }
-        if (isCurrent()) timer = window.setTimeout(poll, 750)
+        const response = await rpc('dailyProgress', { subjectId }).catch(() => null)
+        if (!isCurrent()) return
+        const progress = response?.progress
+        if (progress) {
+          if (failures >= 3) setProgressUnavailable(null)
+          failures = 0
+          if (progress.percent === 100) return
+          setDailyProgress(progress)
+        } else if (++failures === 3) {
+          setProgressUnavailable(progressRequest)
+        }
+        timer = window.setTimeout(poll, 750)
       }
       poll()
       return () => {
@@ -365,11 +378,27 @@ export function createPage(React, { window, rpc, components, styleState }) {
       return () => { cancelled = true }
     }, [boot?.today, loadToday, refreshBoot, notify])
 
+    const openQuestionId = question?.id
+    const openAttemptId = question?.lastAttempt?.id
+    const openJudgeDate = question?.lastAttempt?.autoJudgeDate
+    useEffect(function refreshExpiredJudgment() {
+      if (kind === 'today' || view !== 'detail' || !boot?.today || !openJudgeDate || openJudgeDate > boot.today) return undefined
+      const request = dailyRequest.current
+      let cancelled = false
+      rpc('getQuestion', { qid: openQuestionId, attemptId: openAttemptId }).then(({ question: fresh }) => {
+        if (cancelled || request !== dailyRequest.current) return
+        setQuestion((current) => current?.lastAttempt?.id === openAttemptId && current.lastAttempt.result === 'pending' ? fresh : current)
+      }).catch((issue) => {
+        if (!cancelled && request === dailyRequest.current) notify(issue.message, 'warn')
+      })
+      return () => { cancelled = true }
+    }, [boot?.today, kind, view, openQuestionId, openAttemptId, openJudgeDate, notify])
+
     const loadQuestion = useCallback(async (qid, entryKind, request) => {
       const result = await rpc('getQuestion', { qid })
       if (request !== dailyRequest.current) return
-      const canResume = entryKind !== 'review' && result.isToday && result.question.answerState === 'revealed'
-        && result.question.attemptCount > 0 && !redoQuestions.current.has(qid)
+      const canResume = result.question.answerState === 'revealed' && !redoQuestions.current.has(qid)
+        && (result.question.lastAttempt?.result === 'pending' || (entryKind !== 'review' && result.isToday))
       if (!canResume) redoQuestions.current.add(qid)
       setQuestion(result.question)
       setThread(result.thread || null)
@@ -553,6 +582,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
           choice: mode === 'submit' ? choice : '',
           attemptId,
           fromReview: kind === 'review',
+          fromToday: kind === 'today',
         })
         if (request === dailyRequest.current) showSaved(result.question)
         showReviewRemoval(question.id, result.reviewRemovalId)
@@ -617,10 +647,22 @@ export function createPage(React, { window, rpc, components, styleState }) {
       const request = dailyRequest.current
       const threadVersion = ++threadRequest.current
       const isCurrent = () => request === dailyRequest.current && threadVersion === threadRequest.current
-      const result = await rpc('followup', { qid: question.id, message: text, clientMessageId: messageId, attemptId: question.lastAttempt?.id }, (delta) => {
-        if (isCurrent()) onDelta?.(delta)
-      })
-      if (isCurrent()) setThread(result.thread)
+      const target = { qid: question.id, attemptId: question.lastAttempt?.id }
+      try {
+        const result = await rpc('followup', { ...target, message: text, clientMessageId: messageId }, (delta) => {
+          if (isCurrent()) onDelta?.(delta)
+        })
+        if (isCurrent()) setThread(result.thread)
+      } catch (issue) {
+        if (isCurrent()) {
+          const saved = await rpc('getQuestion', target).catch(() => null)
+          if (isCurrent() && saved?.thread) {
+            setThread(saved.thread)
+            if (saved.thread.messages.some((message) => message.id === messageId && message.status === 'sent')) return
+          }
+        }
+        throw issue
+      }
     }, [question])
 
     const clearThread = useCallback(async () => {
@@ -639,6 +681,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
             const result = await rpc('clearThread', { qid: question.id })
             if (request === dailyRequest.current && threadVersion === threadRequest.current) {
               setThread(result.thread)
+              setThreadVersion((version) => version + 1)
               notify('本题追问已清空')
             }
           } catch (issue) {
@@ -653,25 +696,28 @@ export function createPage(React, { window, rpc, components, styleState }) {
       catch (issue) { notify(issue.message,'bad') }
     }
 
-    const revise = useCallback(async () => {
+    const revise = useCallback(async (event) => {
       if (!question) return
       const request = dailyRequest.current
+      const returnFocus = event?.currentTarget
+      setRevisionFailure(null)
       setBusy('revise')
       try {
         const result = await rpc('revise', { qid: question.id })
         if (request !== dailyRequest.current) return
         setQuestion(result.question)
-        setModal({ kind: 'revision' })
+        setModal({ kind: 'revision', returnFocus })
       } catch (issue) {
-        if (request === dailyRequest.current) notify(issue.message, 'bad')
+        if (request === dailyRequest.current) setRevisionFailure({ request, message: issue.message })
       } finally {
         if (request === dailyRequest.current) setBusy('')
       }
-    }, [question, notify])
+    }, [question])
 
     const confirmRevision = useCallback(async () => {
       if (!question?.pendingRevision) return
       const request = dailyRequest.current
+      setModal((current) => current?.kind === 'revision' ? { ...current, error: undefined } : current)
       setBusy('revise')
       try {
         const result = await rpc('confirmRevision', {
@@ -683,7 +729,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
         setModal(null)
         notify('已替换为通过校验的新版本，旧版本已保留')
       } catch (issue) {
-        if (request === dailyRequest.current) notify(issue.message, 'bad')
+        if (request === dailyRequest.current) setModal((current) =>
+          current?.kind === 'revision' ? { ...current, error: issue.message } : current)
       } finally {
         if (request === dailyRequest.current) setBusy('')
       }
@@ -945,6 +992,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
             !completed && (elapsed || modelState) ? h('div', { className: 'kd-generation-details kd-meta' },
               modelState ? h('span', { role: 'status' }, modelState === 'receiving' ? '正在接收模型输出' : '等待模型返回') : null,
               elapsed ? h('span', { className: 'kd-generation-elapsed' }, `本阶段已用 ${elapsed}`) : null) : null),
+          progressRequest !== null && progressUnavailable === progressRequest ? h('div', { className: 'kd-meta', role: 'status' },
+            '暂时无法读取出题进度，正在重试。') : null,
           completed ? null : h(Btn, { variant: 'ghost', onClick: () => cancelWork('daily') }, '取消生成'))
       }
       if (kind === 'today' && !question && dailyPlan?.todaySkipped) {
@@ -1060,7 +1109,11 @@ export function createPage(React, { window, rpc, components, styleState }) {
           onRevise: revise,
           onCancel: () => cancelWork('revise',question.id),
           revising: busy === 'revise',
-          onToggleThread: () => setThreadOpen((value) => !value),
+          revisionError: revisionFailure?.request === dailyRequest.current ? revisionFailure.message : undefined,
+          onToggleThread: (event) => {
+            if (event?.currentTarget) threadTrigger.current = event.currentTarget
+            setThreadOpen((value) => !value)
+          },
           onRemoveWrong: async () => {
             if (!question) return
             const request = dailyRequest.current
@@ -1093,8 +1146,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
       }
       else loadList(subjectId, value)
     }
-    const showThread = !questionFocused && subjectVisible && view === 'detail' && question && threadOpen && !localRedo
-      && question.answerState === 'revealed' && question.attemptCount > 0
+    const hasThread = subjectVisible && view === 'detail' && question && !localRedo
+      && question.answerState === 'revealed'
     const finishSettingsNavigation = (destination) => {
       subjectsDirty.current = false
       setModal(destination === 'close' ? null : { kind: destination })
@@ -1159,6 +1212,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
           return boot && h(components.Modal, { title: '考研日期', embedded: true },
             h(ExamDateSettings, { boot, busy: busy === 'exam', changingYear: busy === 'year',
               onRefresh: refreshExam, onYearChange: changeYear }))
+        case 'question-export':
+          return h(QuestionExportPanel, embedded)
         case 'backup':
           return h(BackupModal, { ...embedded, onNotify: notify, onRestored: (warning) => {
             if (warning) window.alert(warning)
@@ -1186,7 +1241,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
     return h('div', { ref: pageRef, className: questionFocused ? 'kd-page is-question-focus' : 'kd-page',
       'data-code-platform': codePlatform },
       styleState.injected ? null : h('style', null, CSS),
-      h('div', { className: 'kd-practice-screen', inert: Boolean(studyPage) || settingsOpen || undefined },
+      h('div', { className: 'kd-practice-screen', inert: studyPage || modal ? inert : undefined },
       h('div', { className: 'kd-header' },
         h('div', { className: 'kd-header-top' },
           h('div', { className: 'kd-header-left' },
@@ -1216,6 +1271,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
           boot?.settings.subjects.length ? h('div', { className: 'kd-main-toolbar' },
             h(TabBar, {
               kind,
+              tabsId,
               counts,
               onPick: pickTab,
               todayDisabled: !boot.settings.subjects.includes(subjectId),
@@ -1227,12 +1283,14 @@ export function createPage(React, { window, rpc, components, styleState }) {
               h(Btn, { disabled: scheduleBusy,
                 onClick: () => changeDailySkip(dailyPlan.tomorrow, !dailyPlan.tomorrowSkipped) },
               dailyPlan.tomorrowSkipped ? '取消跳过明天' : '跳过明天')) : null) : null,
-          h('div', { className: 'kd-main-scroll' + (!error && !loading && noSubjects ? ' is-no-subjects' : ''), ref: mainScroll },
+          h('div', { className: 'kd-main-scroll' + (!error && !loading && noSubjects ? ' is-no-subjects' : ''), ref: mainScroll,
+            ...(boot?.settings.subjects.length ? { role: 'tabpanel', id: `${tabsId}-panel`, 'aria-labelledby': `${tabsId}-${kind}` } : {}) },
             h('div', { className: 'kd-main-inner' },
               h('div', { className: 'kd-view', key: `${subjectId}|${kind}|${view}|${question?.id || ''}` }, mainContent)))),
-        h(Presence, null, showThread
+        hasThread
           ? h(ThreadPane, {
-            key: question.id,
+            key: `${question.id}|${threadVersion}`,
+            active: threadOpen && !questionFocused,
             thread,
             openingSuggestions: question.openingSuggestions,
             narrow,
@@ -1241,7 +1299,10 @@ export function createPage(React, { window, rpc, components, styleState }) {
             onSend: sendFollowup,
             onClear: clearThread,
             onCancel: (messageId) => cancelWork('followup',question.id,messageId),
-            onClose: () => setThreadOpen(false),
+            onClose: () => {
+              setThreadOpen(false)
+              threadTrigger.current?.focus({ preventScroll: true })
+            },
           })
           : null)),
       h('input', {
@@ -1277,6 +1338,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
       modal?.kind === 'attempt' ? h(AttemptModal, { record: modal.record, onClose: () => setModal(null) }) : null,
       modal?.kind === 'revision' ? h(RevisionModal, {
         question,
+        returnFocus: modal.returnFocus,
+        error: modal.error,
         busy: busy === 'revise',
         onClose: () => setModal(null),
         onConfirm: confirmRevision,
@@ -1296,12 +1359,12 @@ export function createPage(React, { window, rpc, components, styleState }) {
       studyPage === 'memory' ? h(StudyMemoryPage, { subjects: boot?.subjects || [],
         onClose: closeStudyPage, onRelated: openRelated }) : null,
       ),
-      toasts.length ? h('div', { className: 'kd-notification-stack' }, toasts.map((toast) =>
+      toasts.length ? h('div', { className: 'kd-notification-stack', inert: modal ? inert : undefined }, toasts.map((toast) =>
         h(NotificationBanner, { key: toast.id, ...toast, onDismiss: dismissToast }))) : null,
       busy === 'import' || busy === 'commit'
         ? h('div', { className: 'kd-loading', style: { position: 'absolute', inset: 'auto 0 60px 0', zIndex: 45, pointerEvents: 'none' } },
           h('span', { className: 'kd-spinner' }), busy === 'import' ? '正在识别题库…' : '正在入库…')
-        : null))
+        : null)
   }
 
   function useMediaQuery(query) {
