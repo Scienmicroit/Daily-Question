@@ -106,3 +106,14 @@ export function inertAttribute(React) {
   // React 18 only forwards the attribute as a string.
   return React.version?.startsWith('18.') ? '' : true
 }
+
+export function settingSwitch(h, label, checked, onChange) {
+  return h('label', { className: 'kd-switch' },
+    h('span', null, label),
+    h('input', { type: 'checkbox', role: 'switch', checked, onChange: event => onChange(event.target.checked) }),
+    h('span', { className: 'kd-switch-thumb', 'aria-hidden': true },
+      h('svg', { width: 15, height: 15, viewBox: '0 0 18 18', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' },
+        h('path', { className: 'kd-switch-off', d: 'M5.5 5.5l7 7m0-7l-7 7' }),
+        h('path', { className: 'kd-switch-on', d: 'M4.5 9l3 3 6-6' }))))
+}

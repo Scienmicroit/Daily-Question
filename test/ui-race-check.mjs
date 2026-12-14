@@ -3,6 +3,9 @@ import { createClient } from '../ui/app.js'
 import { BANK_PDF_BYTES, BANK_TEXT_LIMIT } from '../lib/import-limits.js'
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
 const tick=()=>new Promise(r=>setImmediate(r))
+function renderedText(node) {
+  return typeof node === 'string' ? node : (node?.children || []).map(renderedText).join('')
+}
 function fixture(responder,detail=false,initialBoot,window={}) {
   let index,refIndex,effects
   const boot=initialBoot||{settings:{subjects:['math1']},subjects:[],counts:{math1:{all:2}}}
@@ -113,9 +116,9 @@ function fixture(responder,detail=false,initialBoot,window={}) {
   const stopFirstPoll = ui.effect('pollDailyProgress')
   await tick()
   assert.equal(ui.props('progress').value, 45)
-  assert(ui.node((node) => node?.children?.includes('45%')))
+  assert(ui.node((node) => renderedText(node) === '45%'))
   assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('正在独立解题')))
-  assert(ui.node((node) => node?.children?.includes('本阶段已用 2 秒')))
+  assert(ui.node((node) => renderedText(node) === '本阶段已用 2 秒'))
   assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('等待模型返回')))
   const retryWarning = () => ui.node((node) => node?.children?.includes('暂时无法读取出题进度，正在重试。'))
   readProgress = () => { throw new Error('断线') }
@@ -129,11 +132,11 @@ function fixture(responder,detail=false,initialBoot,window={}) {
   await runNextTimer()
   assert.throws(retryWarning, /缺少/)
   assert.equal(ui.props('progress').value, 45)
-  assert(ui.node((node) => node?.children?.includes('本阶段已用 1 分 3 秒')))
+  assert(ui.node((node) => renderedText(node) === '本阶段已用 1 分 3 秒'))
   readProgress = () => ({ progress: { percent: 45.7, label: '正在独立解题', elapsedSeconds: 64, modelState: 'receiving' } })
   await runNextTimer()
   assert.equal(ui.props('progress').value, 45.7)
-  assert(ui.node((node) => node?.children?.includes('45.7%')))
+  assert(ui.node((node) => renderedText(node) === '45.7%'))
   assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('正在接收模型输出')))
 
   const staleStatus = deferred()
@@ -160,7 +163,7 @@ function fixture(responder,detail=false,initialBoot,window={}) {
   await tick()
   stopSecondPoll()
   assert.equal(ui.props('progress').value, 100)
-  assert(ui.node((node) => node?.children?.includes('100%')))
+  assert(ui.node((node) => renderedText(node) === '100%'))
   assert(ui.node((node) => node?.props?.role === 'status' && node.children.includes('出题完成')))
   assert.throws(() => ui.props('QuestionPane'), /缺少QuestionPane/)
   const stopCompletion = ui.effect('openCompletedDaily')
@@ -260,6 +263,7 @@ function fixture(responder,detail=false,initialBoot,window={}) {
   assert.equal(search.props('QuestionPane').focused, true)
   search.props('QuestionPane').onToggleFocus()
   assert.equal(search.props('QuestionPane').focused, false)
+  assert.equal(search.props('QuestionPane').onNextReview, undefined, '单题复习作答后不显示下一道复习')
   await search.props('QuestionPane').onInspectAttempt('prior')
   assert.equal(search.props('AttemptModal').record.lastAttempt.id, 'prior')
 }
@@ -298,9 +302,29 @@ for (const items of [[], [{ id: 'A' }, { id: 'B' }]]) {
   if (items.length) {
     await review.props('ListPane').onOpen('B')
     assert.equal(review.props('QuestionPane').q.id, 'B', '多道待复习题仍可自行选择')
+    assert.equal(review.props('QuestionPane').onNextReview, undefined, '直接打开列表末题不显示下一道复习')
     await review.props('TabBar').onBack()
     assert.deepEqual(review.props('ListPane').list.items, items)
   }
+}
+
+{
+  const review = fixture((op, args) => {
+    if (op === 'getQuestion') return { question: { id: args.qid, type: 'single' } }
+    const ids = args.page === 1 ? ['A', 'B'] : ['C', 'D']
+    return { items: ids.map(id => ({ id })), total: 4, page: args.page, totalPages: 2 }
+  })
+  review.props('TabBar').onPick('review')
+  await tick()
+  await review.props('ListPane').onOpen('B')
+  assert.equal(typeof review.props('QuestionPane').onNextReview, 'function', '还有下一页时，页末题保留下一道复习')
+  await review.props('TabBar').onBack()
+  await review.props('ListPane').onPage(2)
+  await review.props('ListPane').onOpen('C')
+  assert.equal(typeof review.props('QuestionPane').onNextReview, 'function', '末页非最后一道仍可继续复习')
+  await review.props('TabBar').onBack()
+  await review.props('ListPane').onOpen('D')
+  assert.equal(review.props('QuestionPane').onNextReview, undefined, '末页最后一道隐藏下一道复习')
 }
 
 for (const kind of ['all', 'favorite', 'wrong']) {
@@ -422,16 +446,18 @@ assert.equal(f.state.get(4),'favorite');assert.equal(f.state.get(8).kind,'favori
   settings.props('SettingsModal').onPick('banks')
   settings.props('BanksModal').onDelete({ id: 'test-bank', name: '示例题库' })
   assert.equal(settings.props('SettingsModal').active, 'banks')
-  assert(settings.props('ConfirmModal').embedded)
-  settings.props('ConfirmModal').onClose()
+  assert(!settings.props('BanksModal').deletion.props.embedded)
+  settings.props('BanksModal').deletion.props.onClose()
   assert(settings.props('BanksModal'))
   assert.equal(requests.length, 0)
   settings.props('BanksModal').onDelete({ id: 'test-bank', name: '示例题库' })
-  const deletion = settings.props('ConfirmModal').onConfirm()
+  const deletion = settings.props('BanksModal').deletion.props.onConfirm()
   assert.equal(settings.props('SettingsModal').locked, true)
   assert.deepEqual(requests[0], { op: 'deleteBank', args: { bankId: 'test-bank' } })
   pending.resolve({ message: '已删除示例题库' })
   await deletion
+  assert(!settings.props('BanksModal').deletion)
+  settings.props('BanksModal').onDialogExit()
   assert(settings.props('BanksModal'))
   assert.equal(settings.props('SettingsModal').locked, false)
 }
@@ -583,6 +609,8 @@ discard = settingsNav.props('SettingsModal').dialog.props
 assert.match(discard.message,/切换设置项/)
 assert.equal(discard.explicitClose,true)
 discard.onConfirm()
+assert.equal(settingsNav.state.get(14).kind, 'subjects', '确认框先回位')
+settingsNav.props('SettingsModal').onDialogExit()
 assert.deepEqual(settingsNav.state.get(14),{kind:'about'},'确认放弃后切到目标设置项')
 settingsNav.props('SettingsModal').onPick('subjects')
 settingsNav.props('SubjectsModal').onDirtyChange(true)

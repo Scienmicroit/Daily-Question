@@ -1,3 +1,4 @@
+import { numeric } from './numeric.js'
 import { formatDate } from './common.js'
 import { fullscreen } from './fullscreen.js'
 
@@ -8,7 +9,7 @@ function accuracy({ correct, wrong }) {
   return graded ? `${Math.round(correct / graded * 100)}%` : '—'
 }
 
-export function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
+export function createStudyStatsPage(React, { window, rpc, Btn, Icon, useDialogFocus }) {
   const { createElement: h, useState, useEffect } = React
 
   function PracticeChart({ data }) {
@@ -37,7 +38,7 @@ export function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
           const label = `${periodLabel}，作答 ${day.attempts} 次，正确 ${day.correct} 次，错误 ${day.wrong} 次，待判定 ${day.pending} 次`
           return h('li', { key: day.date, 'aria-label': label, title: label },
             h('div', { className: 'kd-stats-bar-area', 'aria-hidden': true },
-              h('span', { className: 'kd-stats-bar-value' }, day.attempts),
+              h('span', { className: 'kd-stats-bar-value' }, numeric(h, day.attempts)),
               h('div', { className: 'kd-stats-bar', style: { '--kd-bar-share': day.attempts / (max || 1) } },
                 ...['correct', 'wrong'].filter((status) => day[status]).map((status) =>
                   h('span', { key: status, className: `is-${status}`, style: { flex: day[status] } })))),
@@ -56,12 +57,12 @@ export function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
           h('tbody', null, subjects.map((subject) =>
             h('tr', { key: subject.id },
               h('th', { scope: 'row' }, subject.name, subject.enabled ? null : h('small', null, '已停用')),
-              h('td', null, subject.attempted, ' / ', subject.all),
-              h('td', null, subject.attempts),
-              h('td', null, accuracy(subject)),
-              h('td', null, subject.favorite),
-              h('td', null, subject.wrongBook),
-              h('td', null, subject.review))))))
+              h('td', null, numeric(h, subject.attempted), ' / ', numeric(h, subject.all)),
+              h('td', null, numeric(h, subject.attempts)),
+              h('td', null, numeric(h, accuracy(subject))),
+              h('td', null, numeric(h, subject.favorite)),
+              h('td', null, numeric(h, subject.wrongBook)),
+              h('td', null, numeric(h, subject.review)))))))
         : h('p', { className: 'kd-meta' }, '启用科目后，这里会显示各科的学习记录。'))
   }
 
@@ -76,11 +77,7 @@ export function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
         .catch((issue) => { if (active) setError(issue.message) })
       return () => { active = false }
     }, [today, retry])
-    useEffect(() => {
-      const keydown = (event) => { if (event.key === 'Escape') onClose() }
-      window.addEventListener('keydown', keydown)
-      return () => window.removeEventListener('keydown', keydown)
-    }, [onClose])
+    const focus = useDialogFocus?.(onClose)
 
     const totals = data?.totals
     const metrics = totals ? [
@@ -90,8 +87,8 @@ export function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
       ['历史最高连续练习天数', data.longestStreak, '按全部历史作答计算'],
       ['待复习题数', totals.review, `错题本 ${totals.wrongBook} 道 · 收藏 ${totals.favorite} 道`],
     ] : []
-    return fullscreen(h, Icon, { title: '学习统计', onClose,
-      detail: (data?.today || today) ? h('span', { className: 'kd-meta' }, formatDate(data?.today || today)) : null },
+    return fullscreen(h, Icon, { focus, title: '学习统计', onClose,
+      detail: (data?.today || today) ? h('span', { className: 'kd-meta' }, numeric(h, formatDate(data?.today || today), 0, true)) : null },
       h('div', { className: 'kd-stats-scroll' },
         h('div', { className: 'kd-stats-content' },
           error ? h('div', { className: 'kd-stats-card', role: 'alert' },
@@ -101,7 +98,7 @@ export function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
               : [
                 h('section', { key: 'overview', className: 'kd-stats-metrics', 'aria-label': '学习概览' },
                   metrics.map(([label, value, hint]) => h('div', { key: label, className: 'kd-stats-card kd-stats-metric' },
-                    h('h2', null, label), h('strong', null, value), h('p', { className: 'kd-meta' }, hint)))),
+                    h('h2', null, label), h('strong', null, numeric(h, value)), h('p', { className: 'kd-meta' }, numeric(h, hint))))),
                 h(PracticeChart, { key: 'chart', data }),
                 h(SubjectTable, { key: 'subjects', subjects: data.subjects }),
               ])))

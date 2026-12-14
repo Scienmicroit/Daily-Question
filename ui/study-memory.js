@@ -1,4 +1,6 @@
-import { formatDateTime } from './common.js'
+import { numeric } from './numeric.js'
+import { createDropdown } from './dropdown.js'
+import { formatDateTime, settingSwitch } from './common.js'
 import { fullscreen } from './fullscreen.js'
 
 const labels = { weak: '建议巩固', insufficient: '样本不足', observed: '继续观察' }
@@ -10,7 +12,8 @@ function evidence(row) {
   return `近 30 天练过 ${row.recent} 道不同题，${row.wrong} 道最近一次作答错误 · ${row.reviewed} 道最近一次在今日复习中答对 · ${row.due} 道待复习`
 }
 
-export function createStudyMemoryPage(React, { window, rpc, Btn, Icon }) {
+export function createStudyMemoryPage(React, { window, rpc, Btn, Icon, useDialogFocus }) {
+  const Dropdown = createDropdown(React, window)
   const { createElement: h, useState, useEffect } = React
 
   function SubjectMemory({ subject, onRelated }) {
@@ -147,13 +150,13 @@ export function createStudyMemoryPage(React, { window, rpc, Btn, Icon }) {
         !rows.some((row) => row.status === 'weak')
           ? h('p', { className: 'kd-meta' }, '暂无证据充足的薄弱点。近 30 天同一知识点至少练过 3 道已判定的不同题，其中至少 2 道最近一次答错，才建议巩固。') : null,
         analysis ? h('div', { className: 'kd-memory-analysis' },
-          h('p', { className: 'kd-meta' }, '上次分析：', formatDateTime(analysis.at)),
+          h('p', { className: 'kd-meta' }, '上次分析：', numeric(h, formatDateTime(analysis.at), 0, true)),
           h('ul', null, analysis.topics.map((item) => h('li', { key: item.topic },
-            h('strong', null, item.topic), `（分析时 ${item.distinctQuestions} 道，${item.latestWrong} 道错）`,
+            h('strong', null, item.topic), numeric(h, `（分析时 ${item.distinctQuestions} 道，${item.latestWrong} 道错）`),
             h('p', null, item.suggestion))))) : null),
       h('details', { className: 'kd-memory-panel kd-memory-topics', 'aria-label': `${subject.name}的知识点与错因笔记` },
         h('summary', { className: 'kd-memory-topics-summary' }, '知识点与错因笔记',
-          h('span', { className: 'kd-meta' }, `${rows.length} 个知识点`)),
+          h('span', { className: 'kd-meta' }, numeric(h, `${rows.length} 个知识点`))),
         h('section', { className: 'kd-memory-merge', 'aria-label': '知识点归并' },
           h('div', { className: 'kd-stats-section-head' },
             h('h3', null, '知识点归并'),
@@ -164,7 +167,7 @@ export function createStudyMemoryPage(React, { window, rpc, Btn, Icon }) {
             : '本科至少需要两个标签才能生成归并建议。'),
           mergeProposal ? h(React.Fragment, null,
             mergeProposal.reviewed < mergeProposal.total ? h('p', { className: 'kd-meta' },
-              `本次检查第 ${mergeProposal.start + 1}–${mergeProposal.start + mergeProposal.reviewed} 个标签，共 ${mergeProposal.total} 个。`) : null,
+              numeric(h, `本次检查第 ${mergeProposal.start + 1}–${mergeProposal.start + mergeProposal.reviewed} 个标签，共 ${mergeProposal.total} 个。`)) : null,
             mergeProposal.groups.length ? h(React.Fragment, null,
               h('ul', { className: 'kd-memory-merge-options' }, mergeProposal.groups.map(({ target, sources, reason }) =>
                 h('li', { key: target }, h('label', null,
@@ -185,7 +188,7 @@ export function createStudyMemoryPage(React, { window, rpc, Btn, Icon }) {
           h('div', { className: 'kd-row kd-memory-topic-filters' },
             h('input', { type: 'search', className: 'kd-input', placeholder: '搜索知识点', 'aria-label': '搜索知识点',
               value: topicQuery, onChange: (event) => { setTopicQuery(event.target.value); setPage(1) } }),
-            chapters.some((name) => name !== '未归类') ? h('select', {
+            chapters.some((name) => name !== '未归类') ? h(Dropdown, {
               className: 'kd-select', 'aria-label': '按章节筛选知识点', value: chapter,
               onChange: (event) => { setChapter(event.target.value); setPage(1) },
             }, h('option', { value: '' }, '全部章节'),
@@ -202,7 +205,7 @@ export function createStudyMemoryPage(React, { window, rpc, Btn, Icon }) {
           h('summary', null, h('span', { className: 'kd-memory-topic-title' }, h('strong', null, row.topic),
             !chapter && row.chapter && row.chapter !== row.topic ? h('span', { className: 'kd-meta' }, row.chapter) : null,
             h('span', { className: 'kd-memory-topic-status' }, labels[row.status], row.note || row.sourceNotes?.length ? ' · 有笔记' : ''))),
-          h('p', { className: 'kd-meta' }, evidence(row)),
+          h('p', { className: 'kd-meta' }, numeric(h, evidence(row))),
           row.aliases?.length ? h('p', { className: 'kd-meta' }, `包含标签：${row.aliases.join('、')}`) : null,
           noteForm(row, row.topic, row.note),
           row.sourceNotes?.map(({ topic, note }) => noteForm(row, topic, note, true)))),
@@ -210,44 +213,45 @@ export function createStudyMemoryPage(React, { window, rpc, Btn, Icon }) {
           : '作答后，这里会按题目的知识点汇总学习记录。') : null,
         pages > 1 ? h('div', { className: 'kd-row kd-memory-topic-pages', 'aria-label': `${subject.name}知识点分页` },
           h(Btn, { small: true, disabled: currentPage === 1, onClick: () => setPage(currentPage - 1) }, '上一页'),
-          h('span', { className: 'kd-meta' }, `第 ${currentPage} / ${pages} 页`),
+          h('span', { className: 'kd-meta' }, numeric(h, `第 ${currentPage} / ${pages} 页`, String(pages).length)),
           h(Btn, { small: true, disabled: currentPage === pages, onClick: () => setPage(currentPage + 1) }, '下一页')) : null))
   }
 
+  // Serialize preference changes, including a reopen while a save is in flight.
+  let writes = Promise.resolve()
   return function StudyMemoryPage({ subjects, onClose, onRelated }) {
     const [preferences, setPreferences] = useState(null)
-    const [pending, setPending] = useState(false)
+    const [pending, setPending] = useState([])
     const [error, setError] = useState('')
     const [retry, setRetry] = useState(0)
     useEffect(() => {
       let active = true
-      rpc('getStudyMemory').then((result) => { if (active) setPreferences(result) })
+      writes.then(() => rpc('getStudyMemory')).then((result) => { if (active) setPreferences(result) })
         .catch((issue) => { if (active) setError(issue.message) })
       return () => { active = false }
     }, [retry])
-    useEffect(() => {
-      const keydown = (event) => { if (event.key === 'Escape') onClose() }
-      window.addEventListener('keydown', keydown)
-      return () => window.removeEventListener('keydown', keydown)
-    }, [onClose])
-    const change = async (patch) => {
-      setPending(true)
+    const focus = useDialogFocus?.(onClose)
+    // Show the latest switch positions immediately. Load subject data only
+    // after the service has confirmed that memory is enabled.
+    const shown = Object.assign({}, preferences, ...pending)
+    const change = (patch) => {
+      setPending(queue => [...queue, patch])
       setError('')
-      try { setPreferences(await rpc('saveMemoryPreferences', patch)) }
-      catch (issue) { setError(issue.message) }
-      finally { setPending(false) }
+      writes = writes.then(async () => {
+        try { setPreferences(await rpc('saveMemoryPreferences', patch)) }
+        catch (issue) { setError(issue.message) }
+        finally { setPending(queue => queue.slice(1)) }
+      })
     }
     const enabledSubjects = subjects.filter((subject) => subject.enabled)
-    return fullscreen(h, Icon, { title: '记忆与建议', onClose },
+    return fullscreen(h, Icon, { focus, title: '记忆与建议', onClose },
       h('div', { className: 'kd-stats-scroll' }, h('div', { className: 'kd-stats-content' },
         h('section', { className: 'kd-stats-card kd-memory-settings' },
           h('h2', null, '功能设置'),
-          preferences ? h('label', null, h('input', { type: 'checkbox', checked: preferences.enabled, disabled: pending,
-            onChange: (event) => change({ enabled: event.target.checked }) }), '启用记忆与建议') : null,
+          preferences ? settingSwitch(h, '启用记忆与建议', shown.enabled, enabled => change({ enabled })) : null,
           h('p', { className: 'kd-meta' }, '关闭期间不分析、不影响出题。笔记保留，重新启用时按本地作答记录计算。'),
-          preferences?.enabled ? h(React.Fragment, null,
-            h('label', null, h('input', { type: 'checkbox', checked: preferences.reinforce, disabled: pending,
-              onChange: (event) => change({ reinforce: event.target.checked }) }), '每日题目优先巩固薄弱点'),
+          preferences?.enabled && shown.enabled ? h(React.Fragment, null,
+            settingSwitch(h, '每日题目优先巩固薄弱点', shown.reinforce, reinforce => change({ reinforce })),
             h('p', { className: 'kd-meta' }, '每科 7 天内最多安排 2 道补弱题，同一知识点不连续安排；每日仍最多一道新题。在线命题会参考当前知识点和相关错因片段。')) : null,
           error ? h('p', { role: 'alert', className: 'kd-error-text' }, error) : null,
           !preferences && error ? h(Btn, { onClick: () => { setError(''); setRetry(retry + 1) } }, '重试') : null),

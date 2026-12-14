@@ -1,8 +1,11 @@
+import { numeric } from './numeric.js'
+import { panelSource, rememberTrigger, transitionPanel } from './motion.js'
 import { T, formatDate, newAttemptId, inertAttribute } from './common.js'
 import { CSS } from './styles.js'
 import { MARKDOWN_FILE_ACCEPT, STUDY_FILE_ACCEPT, readBankFile } from './import-file.js'
 import { createStudyStatsPage } from './study-stats.js'
 import { createStudyMemoryPage } from './study-memory.js'
+import { createExamClock, examStart, loadClock, saveClock } from './countdown.js'
 import { createQuestionExportPanel } from './question-export.js'
 
 const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'exam-date', 'question-export', 'backup', 'about'])
@@ -18,12 +21,13 @@ export function createPage(React, { window, rpc, components, styleState }) {
   const platform = navigator?.userAgentData?.platform || navigator?.platform || ''
   const codePlatform = /^win/i.test(platform) ? 'windows' : /^mac/i.test(platform) ? 'macos' : undefined
   const {
-    Icon, Btn, EmptyState, Presence, NotificationBanner, CountdownLines, ExamDateSettings, SubjectNav, TabBar, MobileBar, QuestionPane,
+    Icon, Btn, Dropdown, EmptyState, Presence, NotificationBanner, CountdownLines, ExamDateSettings, SubjectNav, TabBar, MobileBar, QuestionPane,
     ListPane, ThreadPane, SettingsModal, AboutPanel, SubjectsModal, BanksModal, SyllabusesModal, PastPapersModal, BackupModal,
     AttemptModal, RevisionModal, ConfirmModal, PluginLogo, Modal, QuestionPreview,
   } = components
-  const StudyStatsPage = createStudyStatsPage(React, { window, rpc, Btn, Icon })
-  const StudyMemoryPage = createStudyMemoryPage(React, { window, rpc, Btn, Icon })
+  const StudyStatsPage = createStudyStatsPage(React, { window, rpc, Btn, Icon, useDialogFocus: components.useDialogFocus })
+  const StudyMemoryPage = createStudyMemoryPage(React, { window, rpc, Btn, Icon, useDialogFocus: components.useDialogFocus })
+  const ExamClock = createExamClock(React, window, useMediaQuery)
   const QuestionExportPanel = createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview })
 
   function watchDayChange(snapshot, onSnapshot, load = () => rpc('bootstrap', { practiceOnly: true })) {
@@ -112,6 +116,13 @@ export function createPage(React, { window, rpc, components, styleState }) {
     const [progressUnavailable, setProgressUnavailable] = useState(null)
     const [revisionFailure, setRevisionFailure] = useState(null)
     const [threadVersion, setThreadVersion] = useState(0)
+    const [clock, setClock] = useState(() => loadClock(window))
+    const changeClock = patch => {
+      const next = { ...clock, ...patch }
+      setClock(next)
+      saveClock(window, next)
+    }
+    const navigation = useRef(null)
     const threadTrigger = useRef(null)
     const tabsId = React.useId()
     const managementSection = MANAGEMENT_SECTIONS.has(modal?.kind) ? modal.kind : null
@@ -123,6 +134,9 @@ export function createPage(React, { window, rpc, components, styleState }) {
     useScrollEffect(function restorePracticeScroll() {
       const scroll = mainScroll.current
       if (!scroll) return undefined
+      // The panel supplies its own entrance, so the default vertical shift
+      // must not affect the restored row offset.
+      if (navigation.current) scroll.querySelector('.kd-view')?.style.setProperty('animation', 'none')
       if (view === 'detail') { scroll.scrollTop = 0; return undefined }
       if (view !== 'list' || !list || listError) return undefined
       const position = listReturn.current
@@ -132,28 +146,74 @@ export function createPage(React, { window, rpc, components, styleState }) {
       if (rowIndex < 0) { scroll.scrollTop = listScroll.current; return undefined }
 
       const row = rows[rowIndex]
+      const inner = scroll.firstElementChild
+      // Reserve the card's previous height while its math preview is still pending.
+      if (position.width && Math.abs(row.getBoundingClientRect().width - position.width) < 1) {
+        row.style.minHeight = position.height + 'px'
+      }
+      // Anchor by question ID, even if pagination or delayed math changed
+      // the rows above it. Do not compete with the browser's choice of anchor.
+      let leading = 0
+      if (scroll.style) scroll.style.overflowAnchor = 'none'
       const place = () => {
         const offset = row.getBoundingClientRect().top - scroll.getBoundingClientRect().top
-        if (Math.abs(offset - position.offset) > 0.5) scroll.scrollTop += offset - position.offset
+        const wanted = position.offset >= scroll.clientHeight ? Math.max(0, scroll.clientHeight - 32) : position.offset
+        const natural = scroll.scrollTop + offset - leading - wanted
+        const top = Math.max(0, natural)
+        if (inner?.style) {
+          // When the refreshed row becomes the first or last item, the native
+          // scroll range alone may no longer reach its original screen position.
+          leading = Math.max(0, -natural)
+          inner.style.paddingTop = leading ? leading + 'px' : ''
+          inner.style.minHeight = top ? 'calc(100% + ' + Math.ceil(top) + 'px)' : ''
+        }
+        if (Math.abs(scroll.scrollTop - top) > .5) scroll.scrollTop = top
       }
       place()
-      // 公式和预览陆续渲染时，上方卡片的高度仍可能改变。
       const observer = window.ResizeObserver ? new window.ResizeObserver(place) : null
       if (observer) {
-        if (scroll.firstElementChild) observer.observe(scroll.firstElementChild)
+        observer.observe(scroll)
+        if (inner) observer.observe(inner.firstElementChild || inner)
         for (const preceding of rows.slice(0, rowIndex + 1)) observer.observe(preceding)
       }
-      const animatedView = row.closest('.kd-view')
-      animatedView?.addEventListener('animationend', place, { once: true })
       const userEvents = ['wheel', 'pointerdown', 'touchstart', 'keydown', 'focusin']
-      const stop = () => {
+      const stop = event => {
+        // The end of the return animation focuses the row without scrolling.
+        // Its own focus event must not stop later formula corrections.
+        if (event?.type === 'focusin' && row.contains(event.target)) return
         observer?.disconnect()
-        animatedView?.removeEventListener('animationend', place)
-        for (const event of userEvents) scroll.removeEventListener(event, stop)
+        if (scroll.style) scroll.style.overflowAnchor = ''
+        for (const type of userEvents) scroll.removeEventListener(type, stop)
       }
       for (const event of userEvents) scroll.addEventListener(event, stop, { passive: true })
-      return stop
+      return () => {
+        stop()
+        if (row.style) row.style.minHeight = ''
+        if (inner?.style) {
+          inner.style.paddingTop = ''
+          inner.style.minHeight = ''
+        }
+      }
     }, [view, list, listError])
+
+    // Restore the list before taking the return measurement. Never match by
+    // row index: a review or a changed filter may have removed the old card.
+    useScrollEffect(() => {
+      const pending = navigation.current
+      navigation.current = null
+      const area = mainScroll.current
+      if (!pending || !area || pending.request !== dailyRequest.current) return
+      const opening = view === 'detail'
+      const target = opening ? area.querySelector('.kd-question-card')
+        : [...area.querySelectorAll(LIST_ROW_SELECTOR)].find(row => row.dataset.questionId === pending.qid)
+      const focus = area.ownerDocument.activeElement
+      return transitionPanel(area, pending.origin, target, opening, () => {
+        if (opening || focus !== area.ownerDocument.activeElement || area.closest('[inert]')) return
+        if (focus !== area.ownerDocument.body && !focus.matches('.kd-tab.is-active')) return
+        const control = target?.querySelector('.kd-list-open') || area.parentElement.querySelector('.kd-tab.is-active')
+        control?.focus({ preventScroll: true })
+      })
+    }, [view, kind, subjectId, question?.id])
 
     const closeQuestionFocus = useCallback(() => {
       fullScreenRequest.current = null
@@ -173,7 +233,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
         if (wasFullScreen && !isFullScreen) closeQuestionFocus()
         wasFullScreen = isFullScreen
       }
-      const onKeyDown = (event) => { if (event.key === 'Escape') closeQuestionFocus() }
+      const onKeyDown = (event) => { if (event.key === 'Escape' && !event.repeat && !event.defaultPrevented) closeQuestionFocus() }
       document.addEventListener('fullscreenchange', onFullscreenChange)
       window.addEventListener('keydown', onKeyDown)
       return () => {
@@ -394,12 +454,18 @@ export function createPage(React, { window, rpc, components, styleState }) {
       return () => { cancelled = true }
     }, [boot?.today, kind, view, openQuestionId, openAttemptId, openJudgeDate, notify])
 
-    const loadQuestion = useCallback(async (qid, entryKind, request) => {
+    const loadQuestion = useCallback(async (qid, entryKind, request, entry) => {
       const result = await rpc('getQuestion', { qid })
       if (request !== dailyRequest.current) return
       const canResume = result.question.answerState === 'revealed' && !redoQuestions.current.has(qid)
         && (result.question.lastAttempt?.result === 'pending' || (entryKind !== 'review' && result.isToday))
       if (!canResume) redoQuestions.current.add(qid)
+      if (entry) {
+        listScroll.current = entry.scrollTop
+        listEntry.current = entry.position
+        const origin = panelSource(mainScroll.current, entry.row)
+        if (origin) navigation.current = { origin, request, qid }
+      }
       setQuestion(result.question)
       setThread(result.thread || null)
       setView('detail')
@@ -454,15 +520,19 @@ export function createPage(React, { window, rpc, components, styleState }) {
 
     const openQuestion = useCallback(async (qid) => {
       const request = ++dailyRequest.current
+      // Save the clicked position before waiting for getQuestion.
+      let entry
       if (currentView.current.view === 'list') {
-        const scroll = mainScroll.current
-        const row = scroll && [...scroll.querySelectorAll(LIST_ROW_SELECTOR)].find((item) => item.dataset.questionId === qid)
-        listScroll.current = scroll?.scrollTop || 0
-        listEntry.current = { qid, offset: row ? row.getBoundingClientRect().top - scroll.getBoundingClientRect().top : 0 }
+        const area = mainScroll.current
+        const row = area && [...area.querySelectorAll(LIST_ROW_SELECTOR)].find(item => item.dataset.questionId === qid)
+        const box = row?.getBoundingClientRect()
+        const position = { qid, width: box?.width, height: box?.height,
+          offset: box ? box.top - area.getBoundingClientRect().top : 0 }
+        entry = { row, scrollTop: area?.scrollTop || 0, position }
       }
       setBusy('question')
       try {
-        await loadQuestion(qid, kind, request)
+        await loadQuestion(qid, kind, request, entry)
       } catch (issue) {
         if (request === dailyRequest.current) notify(issue.message, 'bad')
       } finally {
@@ -478,6 +548,9 @@ export function createPage(React, { window, rpc, components, styleState }) {
         const result = await rpc('listQuestions', { subjectId, kind, page: list?.page || 1, ...filters,
           ...(position ? { anchorId: position.qid } : {}) })
         if (request !== dailyRequest.current) return
+        const area = mainScroll.current
+        const card = position && area?.querySelector?.('.kd-question-card')
+        if (card) navigation.current = { request, qid: position.qid, origin: panelSource(area, card) }
         listEntry.current = null
         listReturn.current = position
         setListError('')
@@ -504,14 +577,14 @@ export function createPage(React, { window, rpc, components, styleState }) {
       } finally { if (request === dailyRequest.current) setBusy('') }
     }
 
-    const inspectAttempt = async (attemptId) => {
+    const inspectAttempt = async (attemptId, returnFocus) => {
       const request = dailyRequest.current
       const history = ++historyRequest.current
       try {
         const result = await rpc('getQuestion', { qid: question.id, attemptId })
         if (request !== dailyRequest.current || history !== historyRequest.current) return
         if (result.question.lastAttempt?.id !== attemptId) throw new Error('本次作答记录已不可用')
-        setModal({ kind: 'attempt', record: result.question })
+        setModal({ kind: 'attempt', returnFocus, record: result.question })
       } catch (issue) {
         if (request === dailyRequest.current && history === historyRequest.current) notify(issue.message, 'bad')
       }
@@ -854,9 +927,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
       setBusy('delete-bank')
       try {
         const result = await rpc('deleteBank', { bankId: bank.id })
-        if (result.banks) setManagement({ section: 'banks', data: { banks: result.banks } })
-        setModal({ kind: 'banks' })
-        notify(result.message)
+        // Keep the source row in the DOM until its return animation finishes.
+        setModal({ kind: 'banks', removed: { bank, result } })
       } catch (issue) {
         notify(issue.message, 'bad')
       } finally {
@@ -987,11 +1059,11 @@ export function createPage(React, { window, rpc, components, styleState }) {
           h('div', { className: 'kd-generation-meter' },
             h('div', { className: 'kd-generation-stage' },
               completed ? null : h('span', { role: 'status' }, label),
-              h('strong', { 'aria-hidden': true }, `${value}%`)),
+              h('strong', { 'aria-hidden': true }, numeric(h, `${value}%`, 3))),
             h('progress', { value, max: 100, 'aria-label': '出题阶段进度' }),
             !completed && (elapsed || modelState) ? h('div', { className: 'kd-generation-details kd-meta' },
               modelState ? h('span', { role: 'status' }, modelState === 'receiving' ? '正在接收模型输出' : '等待模型返回') : null,
-              elapsed ? h('span', { className: 'kd-generation-elapsed' }, `本阶段已用 ${elapsed}`) : null) : null),
+              elapsed ? h('span', { className: 'kd-generation-elapsed' }, numeric(h, `本阶段已用 ${elapsed}`, 2, true)) : null) : null),
           progressRequest !== null && progressUnavailable === progressRequest ? h('div', { className: 'kd-meta', role: 'status' },
             '暂时无法读取出题进度，正在重试。') : null,
           completed ? null : h(Btn, { variant: 'ghost', onClick: () => cancelWork('daily') }, '取消生成'))
@@ -1045,10 +1117,10 @@ export function createPage(React, { window, rpc, components, styleState }) {
           h('input', { className: 'kd-input', type: 'search', 'aria-label': '搜索题目', placeholder: '搜索题干或知识点',
             value: queryDraft, maxLength: 120, onChange: (event) => setQueryDraft(event.target.value) }),
           h(Btn, { type: 'submit', disabled: bulkLock.current }, '搜索'),
-          h('select', { className: 'kd-select', 'aria-label': '筛选题型', value: filters.type || '',
+          h(Dropdown, { className: 'kd-select', 'aria-label': '筛选题型', value: filters.type || '',
             disabled: bulkLock.current, onChange: (event) => applyFilters({ type: event.target.value }) },
           h('option', { value: '' }, '全部题型'), ...[...types].map(([value, label]) => h('option', { key: value, value }, label))),
-          kind === 'wrong' ? h('select', { className: 'kd-select', 'aria-label': '筛选掌握状态', value: filters.mastery || '',
+          kind === 'wrong' ? h(Dropdown, { className: 'kd-select', 'aria-label': '筛选掌握状态', value: filters.mastery || '',
             disabled: bulkLock.current, onChange: (event) => applyFilters({ mastery: event.target.value }) },
           h('option', { value: '' }, '全部状态'), h('option', { value: 'due' }, '今日待复习'), h('option', { value: 'unmastered' }, '未掌握'),
           h('option', { value: 'mastered' }, '已掌握')) : null,
@@ -1073,6 +1145,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
         }))
       }
       if (view === 'detail' && question) {
+        const reviewIndex = kind === 'review' && list ? list.items.findIndex(item => item.id === question.id) : -1
+        const hasNextReview = reviewIndex >= 0 && (reviewIndex + 1 < list.items.length || list.page < list.totalPages)
         return h(QuestionPane, {
           q: question,
           focused: questionFocused,
@@ -1094,7 +1168,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
           onSkip: () => kind === 'today' ? loadList(subjectId, 'all') : backToList(),
           onJudge: judge,
           onInspectAttempt: inspectAttempt,
-          onNextReview: kind === 'review' ? nextReview : undefined,
+          onNextReview: hasNextReview ? nextReview : undefined,
           onFavorite: favorite,
           favoritePending: favoritePending === question.id,
           onRedo: () => {
@@ -1141,6 +1215,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
     const pickTab = (value) => {
       if (!subjectVisible) return
       if (value === kind && (value === 'today' || view === 'list' || singleReview)) return
+      if (value === kind && view === 'detail' && listEntry.current) return backToList()
       if (value === 'today') {
         if (boot?.settings.subjects.includes(subjectId)) loadToday(subjectId)
       }
@@ -1185,19 +1260,29 @@ export function createPage(React, { window, rpc, components, styleState }) {
           return panelBoot && h(SubjectsModal, { ...embedded, boot: panelBoot, key: modal.edit || 0,
             onClose: resetSubjectsEditor, onDone: saveSubjects, onDirtyChange: reportSubjectsDirty, onNotify: notify })
         case 'banks':
-          if (modal.deleting) {
-            const bank = modal.deleting
-            return h(ConfirmModal, {
-              embedded: true, danger: true, busy: busy === 'delete-bank',
-              title: `${T.deleteBank}：${bank.name}`,
-              message: `确认删除题库《${bank.name}》吗？已出题目、作答、收藏和追问会保留。删除后该题库将无法再用于抽题。`,
-              confirmLabel: T.deleteBank,
-              onConfirm: () => deleteBank(bank),
-              onClose: () => setModal({ kind: 'banks' }),
-            })
-          }
           return panelBoot && h(BanksModal, {
-            ...embedded, boot: panelBoot, key: modal.importResult?.importId || 'banks', importResult: modal.importResult,
+            ...embedded, boot: panelBoot, importResult: modal.importResult,
+            deletion: modal.deleting && h(ConfirmModal, {
+              danger: true, busy: busy === 'delete-bank',
+              title: `${T.deleteBank}：${modal.deleting.name}`,
+              message: `确认删除题库《${modal.deleting.name}》吗？已出题目、作答、收藏和追问会保留。删除后该题库将无法再用于抽题。`,
+              confirmLabel: T.deleteBank,
+              onConfirm: () => deleteBank(modal.deleting),
+              onClose: () => setModal({ kind: 'banks' }),
+            }),
+            onDialogExit: button => {
+              if (!modal.removed) return
+              const { bank, result } = modal.removed
+              const banks = result.banks || (panelBoot.banks || []).filter(item => item.id !== bank.id)
+              const row = button?.closest('.kd-manage-file')
+              const next = row?.nextElementSibling?.querySelector('button') || row?.previousElementSibling?.querySelector('button')
+                || row?.closest('.kd-settings-section')?.querySelector('.kd-modal-head button')
+              next?.focus({ preventScroll: true })
+              if (boot.practiceOnly) setManagement({ section: 'banks', data: { banks } })
+              else setBoot(current => ({ ...current, banks }))
+              setModal({ kind: 'banks' })
+              notify(result.message)
+            },
             importing: busy === 'import', committing: busy === 'commit', onPickFile: pickFile, onCommit: commitBank,
             onDelete: (bank) => setModal({ kind: 'banks', deleting: bank }),
             onCancelImport: () => setModal({ kind: 'banks' }),
@@ -1210,7 +1295,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
             onSaved: (pastPapers) => setManagement({ section: 'past-papers', data: { pastPapers } }) })
         case 'exam-date':
           return boot && h(components.Modal, { title: '考研日期', embedded: true },
-            h(ExamDateSettings, { boot, busy: busy === 'exam', changingYear: busy === 'year',
+            h(ExamDateSettings, { boot, clock, onClockChange: changeClock, busy: busy === 'exam', changingYear: busy === 'year',
               onRefresh: refreshExam, onYearChange: changeYear }))
         case 'question-export':
           return h(QuestionExportPanel, embedded)
@@ -1230,7 +1315,6 @@ export function createPage(React, { window, rpc, components, styleState }) {
     }
     const closeStudyPage = () => {
       setStudyPage('')
-      window.requestAnimationFrame?.(() => statsTrigger.current?.focus({ preventScroll: true }))
     }
     const openRelated = (sid, tab, topic) => {
       closeStudyPage()
@@ -1238,8 +1322,20 @@ export function createPage(React, { window, rpc, components, styleState }) {
       if (sid !== subjectId) rpc('saveSettings', { activeSubject: sid }).catch(() => {})
       loadList(sid, tab, 1, { topic })
     }
+    const target = useMemo(() => clock.enabled ? examStart(boot?.countdown) : null, [clock.enabled, boot?.countdown])
     return h('div', { ref: pageRef, className: questionFocused ? 'kd-page is-question-focus' : 'kd-page',
-      'data-code-platform': codePlatform },
+      'data-code-platform': codePlatform, onClickCapture: rememberTrigger,
+      onKeyDown: event => {
+        if (event.key !== 'Escape' || event.repeat || event.nativeEvent?.isComposing || modal || studyPage || questionFocused) return
+        if (managing && !busy) {
+          event.stopPropagation()
+          setManaging(false)
+          setSelected([])
+        } else if (threadOpen) {
+          event.stopPropagation()
+          setThreadOpen(false)
+        }
+      } },
       styleState.injected ? null : h('style', null, CSS),
       h('div', { className: 'kd-practice-screen', inert: studyPage || modal ? inert : undefined },
       h('div', { className: 'kd-header' },
@@ -1248,7 +1344,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
             h(PluginLogo, { size: 40, className: 'kd-brand' }),
             h('div', { style: { minWidth: 0 } },
               h('h1', { className: 'kd-title' }, T.title),
-              boot?.today ? h('div', { className: 'kd-sub' }, formatDate(boot.today)) : null)),
+              boot?.today ? h('div', { className: 'kd-sub' }, numeric(h, formatDate(boot.today), 0, true)) : null)),
+          target ? h(ExamClock, { target, preferences: clock }) : null,
           boot ? h(CountdownLines, { countdown: boot.countdown }) : null)),
       boot ? h(MobileBar, {
         boot,
@@ -1290,7 +1387,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
         hasThread
           ? h(ThreadPane, {
             key: `${question.id}|${threadVersion}`,
-            active: threadOpen && !questionFocused,
+            trigger: threadTrigger, active: threadOpen && !questionFocused,
             thread,
             openingSuggestions: question.openingSuggestions,
             narrow,
@@ -1301,7 +1398,6 @@ export function createPage(React, { window, rpc, components, styleState }) {
             onCancel: (messageId) => cancelWork('followup',question.id,messageId),
             onClose: () => {
               setThreadOpen(false)
-              threadTrigger.current?.focus({ preventScroll: true })
             },
           })
           : null)),
@@ -1319,11 +1415,13 @@ export function createPage(React, { window, rpc, components, styleState }) {
         style: { display: 'none' },
         onChange: (event) => onFile(event, 'local'),
       }),
-      h(Presence, null,
+      h(Presence, { trigger: studyPage ? statsTrigger.current : modal?.returnFocus },
       settingsOpen ? h(SettingsModal, {
         active: modal.kind, ready: Boolean(boot),
         locked: settingsBusy || ['import', 'commit', 'delete-bank'].includes(busy),
         onPick: requestSettingsNavigation, onClose: closeSettings,
+        leaveTo: modal.leaveTo,
+        onDialogExit: () => { if (modal.afterDiscard) finishSettingsNavigation(modal.afterDiscard) },
         dialog: modal.leaveTo ? h(ConfirmModal, {
           title: '放弃本次更改',
           message: modal.leaveTo === 'close'
@@ -1332,7 +1430,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
           explicitClose: true,
           confirmLabel: '放弃更改',
           onClose: () => setModal({ ...modal, leaveTo: undefined }),
-          onConfirm: () => finishSettingsNavigation(modal.leaveTo),
+          onConfirm: () => modal.leaveTo === 'close' ? finishSettingsNavigation('close')
+            : setModal({ ...modal, afterDiscard: modal.leaveTo, leaveTo: undefined }),
         }) : null,
       }, settingsPanel()) : null,
       modal?.kind === 'attempt' ? h(AttemptModal, { record: modal.record, onClose: () => setModal(null) }) : null,
@@ -1346,7 +1445,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
         onDiscard: discardRevision,
       }) : null,
       modal?.kind === 'confirm' ? h(ConfirmModal, {
-        key: modal.title,
+        // Protected questions have a second prompt in the original shell.
         title: modal.title,
         message: modal.message,
         confirmLabel: modal.confirmLabel,

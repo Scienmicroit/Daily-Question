@@ -3,6 +3,7 @@ export const checks = [
   'backup-concurrency-check.mjs',
   'check.mjs',
   'client-entry-check.mjs',
+  'countdown-check.mjs',
   'daily-attempt-check.mjs',
   'daily-schedule-check.mjs',
   'followup-check.mjs',

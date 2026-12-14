@@ -1,4 +1,4 @@
-export function fullscreen(h, Icon, { title, onClose, detail, settings = false, locked, dialog, focus, inert }, content) {
+export function fullscreen(h, Icon, { title, onClose, detail, settings = false, locked, dialog, focus, inert, nested }, content) {
   return h('section', {
     ...focus,
     className: settings ? 'kd-fullscreen kd-settings-screen' : 'kd-fullscreen',
@@ -11,5 +11,5 @@ export function fullscreen(h, Icon, { title, onClose, detail, settings = false, 
         h(Icon, { name: 'chevron-left', size: 20 })),
       h('h1', null, title)),
     detail),
-  content, dialog)
+  content, nested)
 }

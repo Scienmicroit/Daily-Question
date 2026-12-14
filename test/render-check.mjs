@@ -350,7 +350,7 @@ const [countdownTitle, countdownDays, countdownDuration, countdownTarget] = esti
 check('倒计时标题与天数分行，只有天数使用加粗节点',
   textOf(countdownTitle) === '距离 2028 考研还剩'
   && textOf(countdownDays) === '约 407 天'
-  && countdownDays.children.find((node) => node?.type === 'strong')?.children[0] === '407')
+  && textOf(countdownDays.children.find((node) => node?.type === 'strong')) === '407')
 check('倒计时时长与目标日期的数字、汉字之间加空格',
   textOf(countdownDuration) === '约 1 年 1 个月 12 天'
   && textOf(countdownTarget) === '目标日：约 2027 年 12 月 19 日')
@@ -670,14 +670,18 @@ for (const component of [components.SubjectNav, components.MobileBar]) {
   }, { window, rpc: () => { throw new Error('渲染时不应发起请求') }, Btn: components.Btn, Icon: components.Icon })
   const inspect = (enabled, subjects) => {
     const panels = []
+    const switches = []
     let selector = false
     walk(panel(enabled)({ subjects }), (node) => {
       if (node.type === 'article') panels.push(node.props['aria-label'])
       if (node.type === 'select') selector = true
+      if (node.props?.role === 'switch') switches.push(node.props.checked)
     })
-    return { panels, selector }
+    return { panels, selector, switches }
   }
   const enabled = inspect(true, subjects)
+  check('记忆与建议使用原生开关，关闭主开关后隐藏补弱开关',
+    enabled.switches.join() === 'true,false' && inspect(false, subjects).switches.join() === 'false')
   check('记忆页直接列出全部已启用科目且没有科目下拉菜单',
     enabled.panels.join() === '数学一,自定义科目' && !enabled.selector)
   check('关闭记忆或没有启用科目时不渲染学情面板',
@@ -803,7 +807,7 @@ effectHook = (fn) => { settingsKeys = fn }
 const settingsNav = resolve(components.SettingsModal({ active: 'subjects', ready: true,
   onPick: (id) => { selectedSection = id }, onClose: () => { closeRequested = true } }))
 effectHook = () => {}
-check('设置作为独立全屏页面，不响应遮罩点击和 Escape',
+check('设置作为独立全屏页面，不响应遮罩点击',
   settingsNav.props.className === 'kd-fullscreen kd-settings-screen' && !settingsNav.props.onMouseDown && settingsKeys?.() === undefined)
 const settingsHeaderButtons = []
 walk(settingsNav.children[0], (node) => { if (node.type === 'button') settingsHeaderButtons.push(node) })
@@ -1152,6 +1156,9 @@ check('取消第二次提醒仍保留科目和原草稿',Boolean(deleteMath())&&
 deleteMath().props.onClick()
 subjectButton('继续删除').props.onClick()
 subjectButton('确认永久删除').props.onClick()
+check('回位完成前保留被删除科目的原按钮', Boolean(deleteMath()) && subjectSaves.length === beforeDelete)
+subjectIndex = 0
+components.SubjectsModal(subjectProps).props.onDialogExit()
 check('两次确认仅加入待删除草稿',!deleteMath()&&subjectSaves.length===beforeDelete)
 await subjectButton('保存').props.onClick()
 check('完成才提交科目删除',subjectSaves.at(-1).deleteSubjectIds.join()==='math1'&&!subjectSaves.at(-1).subjects.includes('math1'))
@@ -1481,13 +1488,21 @@ check('关闭页面清理更新检查定时器与事件',cleared&&focusListener=
 
 let notificationClock = 0
 mockWindow.performance = { now: () => notificationClock }
+// The render harness has no DOM. Model the reduced-motion layout commit.
+const noticeNode = { ownerDocument: { defaultView: { matchMedia: () => ({ matches: true }) } } }
+let commitNotice
+function captureNotice(fn, deps, timer) {
+  if (deps.length === 1) commitNotice = fn
+  if (deps.length === 3) timer(fn)
+}
 const notificationBody = (node) => node?.children[0]?.children[0]
-for (const action of ['auto', 'close', 'undo']) {
+for (const action of ['auto', 'warn', 'close', 'undo']) {
   let phase, bannerEffect, dismissed, undone = false
   stateHook = (initial) => initial === 'visible' ? [phase ?? initial, (value) => { phase = value }] : useState(initial)
-  effectHook = (fn) => { bannerEffect = fn }
+  effectHook = (fn, deps) => captureNotice(fn, deps, timer => { bannerEffect = timer })
+  refHook = value => ({ current: value ?? noticeNode })
   const banner = () => resolve(components.NotificationBanner({ id: action, message: '测试通知',
-    tone: action === 'close' ? 'bad' : 'ok', onUndo: action === 'undo' ? () => { undone = true } : undefined,
+    tone: action === 'close' ? 'bad' : action === 'warn' ? 'warn' : 'ok', onUndo: action === 'undo' ? () => { undone = true } : undefined,
     onDismiss: (id) => { dismissed = id } }))
   const nodes = []
   walk(banner(), (node) => nodes.push(node))
@@ -1495,7 +1510,7 @@ for (const action of ['auto', 'close', 'undo']) {
   const stopDisplay = bannerEffect()
   const [[showTimer, show]] = timers
   const undoButton = nodes.find((node) => node.type === 'button' && textOf(node) === '撤销')
-  check('重要通知延长到八秒，撤销按钮与关闭按钮互斥', show.delay === (action === 'auto' ? 5000 : 8000)
+  check('所有通知统一显示两秒，撤销按钮与关闭按钮互斥', show.delay === 2000
     && (action === 'undo' ? undoButton && !closeButton : closeButton && !undoButton))
   if (action === 'undo') {
     undoButton.props.onClick()
@@ -1504,11 +1519,8 @@ for (const action of ['auto', 'close', 'undo']) {
   else show.fn()
   stopDisplay()
   check('手动或自动关闭都会进入收回动画', notificationBody(banner()).props.className.includes('is-leaving') && !timers.has(showTimer))
-  const stopExit = bannerEffect()
-  const [exit] = timers.values()
-  exit.fn()
-  stopExit()
-  check('收回动画结束后移除横幅', exit.delay === 180 && dismissed === action && banner() === null && timers.size === 0)
+  commitNotice()
+  check('减少动效时同步移除横幅', dismissed === action && banner() === null && timers.size === 0)
 }
 
 {
@@ -1519,8 +1531,8 @@ for (const action of ['auto', 'close', 'undo']) {
     [hovering, (value) => { hovering = value }],
     [focused, (value) => { focused = value }],
   ][stateIndex++]
-  refHook = () => remaining
-  effectHook = (fn) => { bannerEffect = fn }
+  refHook = value => value === null ? { current: noticeNode } : remaining
+  effectHook = (fn, deps) => captureNotice(fn, deps, timer => { bannerEffect = timer })
   const refresh = () => {
     cleanup?.()
     stateIndex = 0
@@ -1539,6 +1551,11 @@ for (const action of ['auto', 'close', 'undo']) {
   check('移出后仅等待第一次悬停前的剩余时间', [...timers.values()][0].delay === 1100)
   controls.onFocus()
   controls = refresh()
+  controls.onMouseEnter()
+  controls = refresh()
+  controls.onMouseLeave()
+  controls = refresh()
+  check('鼠标移出时键盘仍在通知内则继续暂停', timers.size === 0)
   notificationClock += 8000
   check('键盘聚焦通知时暂停收回', timers.size === 0)
   controls.onBlur({ currentTarget: { contains: () => false }, relatedTarget: null })
@@ -1555,7 +1572,7 @@ for (const action of ['auto', 'close', 'undo']) {
   expiry.fn()
   controls = refresh()
   check('累计两秒后开始收回，退出动画不会再暂停', controls.className.includes('is-leaving') && !controls.onMouseEnter
-    && [...timers.values()][0].delay === 180)
+    && timers.size === 0)
   cleanup?.()
 }
 
@@ -1566,8 +1583,8 @@ for (const action of ['auto', 'close', 'undo']) {
     const update = () => {
       cleanup?.()
       stateHook = (initial) => initial === 'visible' ? [phase, (value) => { phase = value }] : [hovering, (value) => { hovering = value }]
-      refHook = () => remaining
-      effectHook = (fn) => { effect = fn }
+      refHook = value => value === null ? { current: noticeNode } : remaining
+      effectHook = (fn, deps) => captureNotice(fn, deps, timer => { effect = timer })
       const body = notificationBody(resolve(components.NotificationBanner({ id, message: id })))
       cleanup = effect()
       return body?.props
@@ -1586,9 +1603,7 @@ for (const action of ['auto', 'close', 'undo']) {
   const [latestExpiry] = timers.values()
   latestExpiry.fn()
   second.update()
-  const [exit] = timers.values()
-  notificationClock += 180
-  exit.fn()
+  commitNotice()
   second.update()
   check('悬停旧通知时，新通知独立超时并移除', first.phase === 'visible' && second.phase === 'hidden' && timers.size === 0)
   firstControls.onMouseLeave()

@@ -135,6 +135,34 @@ var DailyQuestionClient = (() => {
     return React.version?.startsWith("18.") ? "" : true;
   }
   __name(inertAttribute, "inertAttribute");
+  function settingSwitch(h2, label, checked, onChange) {
+    return h2(
+      "label",
+      { className: "kd-switch" },
+      h2("span", null, label),
+      h2("input", { type: "checkbox", role: "switch", checked, onChange: /* @__PURE__ */ __name((event) => onChange(event.target.checked), "onChange") }),
+      h2(
+        "span",
+        { className: "kd-switch-thumb", "aria-hidden": true },
+        h2(
+          "svg",
+          {
+            width: 15,
+            height: 15,
+            viewBox: "0 0 18 18",
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: 2,
+            strokeLinecap: "round",
+            strokeLinejoin: "round"
+          },
+          h2("path", { className: "kd-switch-off", d: "M5.5 5.5l7 7m0-7l-7 7" }),
+          h2("path", { className: "kd-switch-on", d: "M4.5 9l3 3 6-6" })
+        )
+      )
+    );
+  }
+  __name(settingSwitch, "settingSwitch");
 
   // ui/styles.js
   var CSS = `
@@ -157,14 +185,15 @@ var DailyQuestionClient = (() => {
   --kd-state-error-primary:#db3144;
   --kd-state-warn-primary:#95702b;
   --kd-state-idle-primary:#85918b;
+  --kd-sans-font:"DQ HarmonyOS Sans SC", "HarmonyOS Sans SC", system-ui, sans-serif;
+  --kd-display-font:Baskerville, Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC", STZhongsong, SimSun, serif;
   --kd-question-font:"Times New Roman", SimSun, "宋体", "Songti SC", "Noto Serif CJK SC", serif;
   --kd-code-font:ui-monospace,monospace;
   --kd-motion-out:cubic-bezier(.2,.75,.25,1);
-  --kd-motion-in:cubic-bezier(.45,0,.8,.45);
   --kd-glass:color-mix(in srgb,var(--kd-surface) 88%,transparent);
   --kd-glass-edge:color-mix(in srgb,var(--kd-surface) 64%,transparent);
   --kd-ink:var(--kd-label-primary); --kd-surface:var(--kd-bg-base);
-  font-family:"DQ HarmonyOS Sans SC", "HarmonyOS Sans SC", system-ui, sans-serif;
+  font-family:var(--kd-sans-font);
   isolation:isolate; height:100%; min-height:0; display:flex; flex-direction:column; position:relative;
   background:color-mix(in srgb, var(--kd-brand-primary) 2%, var(--kd-surface)); color: var(--kd-label-primary);
   font-size:14px; line-height:1.65; -webkit-font-smoothing:antialiased; box-sizing:border-box; }
@@ -173,14 +202,18 @@ var DailyQuestionClient = (() => {
 .kd-page *, .kd-page *::before, .kd-page *::after { box-sizing:border-box; }
 .kd-page :where(button,input,select,textarea) { font-family:inherit; }
 .kd-page :focus-visible { outline:2px solid var(--kd-brand-primary); outline-offset:2px; }
+.kd-title, .kd-stats-heading h1, .kd-modal-title, .kd-memory-subject-card > h2, .kd-about-brand h3 {
+  font-family:var(--kd-display-font); font-weight:700; letter-spacing:.035em; }
+.kd-cd-primary, .kd-cd-days, .kd-stats-metric strong {
+  font-family:var(--kd-display-font); font-variant-numeric:lining-nums tabular-nums; }
 .kd-practice-screen { display:flex; flex:1; min-height:0; flex-direction:column; }
 .kd-fullscreen { position:absolute; inset:0; z-index:65; display:flex; flex-direction:column;
-  background:color-mix(in srgb, var(--kd-brand-primary) 3%, var(--kd-surface)); animation:kd-enter .2s ease-out; }
+  background:color-mix(in srgb, var(--kd-brand-primary) 3%, var(--kd-surface)); }
 .kd-settings-screen { z-index:40; }
 .kd-stats-header { flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px;
   padding:18px clamp(14px,4vw,42px); background:var(--kd-surface); border-bottom:1px solid var(--kd-border-l1); }
 .kd-stats-heading { display:flex; align-items:center; gap:12px; }
-.kd-stats-heading h1 { margin:0; font-size:20px; }
+.kd-stats-heading h1 { margin:0; font-size:22px; }
 .kd-stats-heading .kd-iconbtn { width:34px; height:34px; border:1px solid var(--kd-border-l2); }
 .kd-stats-scroll { flex:1; min-height:0; overflow:auto; }
 .kd-stats-content, .kd-settings-layout { display:grid; gap:16px; width:100%; max-width:1200px;
@@ -190,8 +223,8 @@ var DailyQuestionClient = (() => {
 .kd-stats-card h2 { margin:0; font-size:15px; }
 .kd-stats-metric h2 { color:var(--kd-label-secondary); font-size:13px; }
 .kd-stats-metric strong { display:block; margin-top:6px; color:var(--kd-brand-primary);
-  font-size:clamp(23px,3vw,32px); line-height:1.25; font-variant-numeric:tabular-nums; }
-.kd-stats-metric p { margin:6px 0 0; }
+  font-size:clamp(25px,3vw,34px); line-height:1.25; }
+.kd-stats-metric p { margin:6px 0 0; text-wrap:balance; }
 .kd-stats-section-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 18px; }
 .kd-stats-periods { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
 .kd-stats-periods .kd-tab { font-size:12px; padding:4px 8px; }
@@ -221,9 +254,7 @@ var DailyQuestionClient = (() => {
 .kd-stats-table tbody th { white-space:normal; min-width:100px; }
 .kd-stats-table small { margin-inline-start:8px; color:var(--kd-label-secondary); font-weight:400; }
 .kd-stats-table tbody tr:last-child > * { border-bottom:0; }
-.kd-memory-settings label { display:flex; align-items:center; gap:8px; }
-.kd-memory-settings label { margin-top:12px; }
-.kd-memory-settings input { accent-color:var(--kd-brand-primary); }
+.kd-memory-settings .kd-switch { margin-top:12px; }
 .kd-memory-subject-card > h2 { font-size:17px; overflow-wrap:anywhere; }
 .kd-memory-panel { border:1px solid var(--kd-border-l1); border-radius:12px; margin-top:16px; padding:clamp(12px,2vw,18px); }
 .kd-memory-analysis-panel { background:color-mix(in srgb,var(--kd-brand-primary) 4%,var(--kd-surface)); }
@@ -252,24 +283,83 @@ var DailyQuestionClient = (() => {
   outline:2px solid var(--kd-brand-primary); outline-offset:1px; }
 .kd-memory-analysis { overflow-wrap:anywhere; }
 .kd-memory-filter { margin-bottom:12px; }
-.kd-header { padding:20px 28px 12px; background:var(--kd-surface); border-bottom:1px solid var(--kd-border-l1);
+.kd-header { container:kd-header / inline-size; padding:20px 28px 12px; background:var(--kd-surface); border-bottom:1px solid var(--kd-border-l1);
   display:flex; flex-direction:column; gap:12px; }
 .kd-header-top { display:flex; gap:20px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
 .kd-header-left { min-width:0; flex:1 1 320px; display:flex; gap:12px; align-items:center; }
 .kd-brand { flex:0 0 40px; }
-.kd-title { margin:0; font-size:19px; font-weight:650; letter-spacing:.01em; line-height:1.4; }
+.kd-title { margin:0; font-size:22px; letter-spacing:.055em; line-height:1.35; }
 .kd-sub { margin-top:3px; font-size:12px; color:var(--kd-label-secondary); line-height:1.6; }
 .kd-select { height:30px; padding:0 10px; border-radius:8px; font-size:13px; font-family:inherit;
   border:1px solid var(--kd-border-l2); background:var(--kd-bg-layer-1);
   color:var(--kd-label-primary); transition:border-color .15s; }
 .kd-select:hover { border-color:var(--kd-brand-primary); }
 .kd-select.is-placeholder { color:var(--kd-label-secondary); }
-.kd-select.is-placeholder option:not(:disabled) { color:var(--kd-label-primary); }
+button.kd-select { display:inline-flex; align-items:center; justify-content:space-between; gap:10px;
+  min-width:0; max-width:100%; text-align:start; cursor:pointer; }
+button.kd-select:disabled { cursor:default; opacity:.6; }
+button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
+.kd-select-value { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Rotate each arm about its own midpoint so the visible arrow stays centered throughout the flip. */
+.kd-chevron { display:grid; place-items:center; width:14px; height:14px; flex:none; }
+.kd-chevron > span { grid-area:1/1; width:7px; height:1.6px; border-radius:2px; background:currentColor; }
+.kd-chevron > span:first-child { translate:-2.6px 0; rotate:35deg; }
+.kd-chevron > span:last-child { translate:2.6px 0; rotate:-35deg; }
+.kd-dropdown-layer { position:fixed; inset:0; width:100%; height:100%; margin:0; padding:0;
+  border:0; background:transparent; pointer-events:none; overflow:visible; }
+.kd-dropdown-list { position:absolute; width:max-content; overflow:clip; transform-origin:0 0; pointer-events:auto;
+  border:1px solid var(--kd-border-l2); border-radius:11px; background:var(--kd-bg-overlay);
+  color:var(--kd-label-primary); font:inherit; font-size:13px; text-align:start; white-space:normal;
+  box-shadow:0 10px 32px rgb(18 27 52 / 16%),0 2px 5px rgb(18 27 52 / 6%); }
+.kd-dropdown-content { position:relative; display:block; width:max-content; max-width:min(418px,calc(100vw - 18px));
+  padding:4px; overflow:auto; overscroll-behavior:contain; }
+.kd-dropdown-list [role=option] { display:flex; align-items:center; justify-content:space-between;
+  padding:7px 10px; min-height:34px; gap:12px; border-radius:7px; line-height:1.45;
+  cursor:pointer; overflow-wrap:anywhere; user-select:none; }
+.kd-dropdown-list [role=option]::after { content:""; width:14px; flex:none; }
+.kd-dropdown-list [aria-selected=true] { color:var(--kd-brand-primary); font-weight:600; }
+.kd-dropdown-list [aria-selected=true]::after { content:"✓"; }
+.kd-dropdown-list .is-current { background:color-mix(in srgb,var(--kd-brand-primary) 10%,var(--kd-bg-overlay)); }
+.kd-dropdown-list [aria-disabled=true] { color:var(--kd-label-secondary); cursor:default; opacity:.65; }
+@media (pointer:coarse) { .kd-dropdown-list [role=option] { min-height:44px; } }
 .kd-select-sm { height:26px; font-size:12px; padding:0 6px; }
+.kd-header-top:has(.kd-clock) .kd-header-left { flex:1 1 0; }
+.kd-header-top:has(.kd-clock) .kd-cd-lines { align-items:flex-end; text-align:right; }
+.kd-clock { position:relative; width:min(338px,100%); flex:none; container-type:inline-size; display:grid; justify-items:center; }
+.kd-clock::after { content:""; position:absolute; top:0; bottom:0; right:0; width:1px; background:var(--kd-border-l2); }
+.kd-clock-face:has(.kd-clock-approx) { padding-inline-start:.76em; }
+.kd-clock-face { display:flex; align-items:flex-start; color:var(--kd-brand-primary); font-variant-numeric:tabular-nums;
+  font-family:var(--kd-sans-font);
+  font-size:min(10.6cqi,36px); font-weight:400; line-height:1.16; }
+.kd-clock-part { display:grid; justify-items:center; gap:2px; }
+.kd-clock-digits { position:relative; display:flex; }
+.kd-clock-approx { position:absolute; right:calc(100% + .22em); top:50%; transform:translateY(-50%);
+  font:400 .61em/1 var(--kd-display-font); }
+.kd-clock-digit { display:grid; place-items:center; width:.64em; height:1.16em; }
+.kd-clock-digit > span { grid-area:1/1; display:grid; place-items:center; width:100%; height:100%; }
+.kd-number { display:inline-block; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.kd-place { display:inline-block; position:relative; width:1ch; text-align:center; vertical-align:baseline; }
+.kd-place > span:last-child { display:inline-block; width:100%; }
+.kd-ghosts { position:absolute; inset:0; pointer-events:none; }
+.kd-clock-old { position:relative; pointer-events:none; }
+.kd-clock-old:empty { opacity:0; }
+.kd-ghosts > span, .kd-clock-old > span { position:absolute; inset:0; display:grid; place-items:center; }
+.kd-ghosts > span::before, .kd-clock-old > span::before { content:attr(data-glyph); }
+.kd-place > span:last-child:empty::after { content:"\\200b"; }
+.kd-clock-digit svg { width:.54em; height:1em; display:block; }
+.kd-clock-unit { font-size:12px; color:var(--kd-label-secondary); line-height:1.3; }
+/* Center the dot pair on the font's cap height, or on the SVG row for seven-segment digits. */
+.kd-clock-colon { width:.64em; height:1.16em; opacity:.72; }
+.kd-clock-colon::before { content:""; display:inline-block; width:100%; height:.75em; height:1.04cap;
+  background:radial-gradient(circle, currentColor .05em, transparent .064em) center top / 100% 50% repeat-y; }
+/* Keep a font baseline even in a host using quirks mode. */
+.kd-clock-face:not(:has(svg)) .kd-clock-colon::after { content:"\\200b"; }
+.kd-clock-face:has(svg) .kd-clock-colon { display:grid; place-items:center; }
+.kd-cd-number, .kd-cd-days strong { font-family:var(--kd-sans-font); }
 .kd-cd-lines { min-width:0; flex:0 1 auto; display:flex; flex-direction:column; align-items:flex-end;
   gap:2px; text-align:right; }
-.kd-cd-primary, .kd-cd-days { font-size:21px; font-weight:400; color:var(--kd-brand-primary); font-variant-numeric:tabular-nums; line-height:1.25; }
-.kd-cd-days strong { font-size:36px; font-weight:700; }
+.kd-cd-primary, .kd-cd-days { font-size:21px; font-weight:400; color:var(--kd-brand-primary); line-height:1.3; }
+.kd-cd-days strong { font-size:40px; line-height:1.1; font-weight:700; }
 .kd-cd-secondary { font-size:12px; color:var(--kd-label-secondary); }
 .kd-cd-target { font-size:11px; font-weight:400; color:var(--kd-label-primary); color:light-dark(#000, var(--kd-label-primary)); }
 .kd-shell { flex:1 1 auto; min-height:0; display:flex; }
@@ -278,11 +368,12 @@ var DailyQuestionClient = (() => {
 .kd-nav.is-empty { padding-block-start:0; row-gap:0; }
 .kd-nav-empty { flex:1; display:grid; place-items:center; text-align:center; font-size:13px; color:var(--kd-label-secondary); }
 .kd-nav-group { display:flex; flex-direction:column; gap:4px; }
-.kd-preview-entry { display:flex; align-items:center; justify-content:center; gap:2px; white-space:nowrap; }
-.kd-preview-entry > .kd-btn { padding-inline-end:4px; }
-.kd-nav .kd-preview-entry { display:grid; justify-content:stretch; }
-.kd-nav .kd-preview-entry > .kd-btn { grid-area:1 / 1; padding-inline-end:48px; }
-.kd-nav .kd-preview-entry > .kd-preview-notice { grid-area:1 / 1; justify-self:end; margin-inline-end:24px; }
+.kd-nav-actions { gap:8px; }
+.kd-preview-entry { display:grid; align-items:center; white-space:nowrap; }
+.kd-preview-entry > .kd-btn { grid-area:1 / 1; padding-inline-end:48px; }
+.kd-preview-entry > .kd-preview-notice { grid-area:1 / 1; justify-self:end; margin-inline-end:14px; }
+.kd-mobilebar .kd-preview-entry > .kd-btn { padding-inline-end:42px; }
+.kd-mobilebar .kd-preview-notice { margin-inline-end:8px; }
 .kd-preview-badge { border:0; border-radius:4px; padding:0 4px; font-size:10px; line-height:1.6;
   font-weight:500; color:var(--kd-label-secondary); background:var(--kd-bg-layer-2); cursor:help; }
 .kd-preview-badge:is(:hover,:focus-visible) { color:var(--kd-brand-primary); }
@@ -308,7 +399,7 @@ var DailyQuestionClient = (() => {
 .kd-dot { width:6px; height:6px; border-radius:50%; background:var(--kd-state-success-primary); }
 .kd-dot-idle { background:var(--kd-state-idle-primary); }
 .kd-nav-spacer { flex:1 1 auto; }
-.kd-main { --kd-toolbar-control-height:36px; flex:1 1 auto; min-width:0; overflow:hidden; display:flex; flex-direction:column; }
+.kd-main { position:relative; --kd-toolbar-control-height:36px; flex:1 1 auto; min-width:0; overflow:hidden; display:flex; flex-direction:column; }
 .kd-main-toolbar { flex:none; padding:12px 28px 10px; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
 .kd-daily-schedule { margin-inline-start:auto; align-self:stretch; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .kd-daily-schedule > .kd-btn { min-height:var(--kd-toolbar-control-height); border-radius:12px; }
@@ -316,7 +407,8 @@ var DailyQuestionClient = (() => {
 .kd-main-inner { width:100%; margin:0; }
 .kd-main-scroll.is-no-subjects { display:flex; flex-direction:column; padding-block:16px; scrollbar-gutter:stable both-edges; }
 .kd-main-scroll.is-no-subjects > .kd-main-inner { margin-block:auto; }
-.kd-thread { position:relative; width:clamp(280px,calc((100% - 204px) * var(--kd-thread-ratio, .33)),55%); flex:0 0 auto; border-left:1px solid var(--kd-border-l1);
+.kd-thread { --kd-pane-width:clamp(280px,calc((100% - 204px) * var(--kd-thread-ratio, .33)),55%);
+  position:relative; width:var(--kd-pane-width); flex:0 0 auto; border-left:1px solid var(--kd-border-l1);
   display:flex; flex-direction:column; min-height:0; background:var(--kd-bg-layer-1); }
 .kd-thread-resize { position:absolute; left:-5px; top:0; bottom:0; width:10px; cursor:col-resize; touch-action:none; z-index:2; }
 .kd-thread-resize:hover, .kd-thread-resize:focus-visible { background:color-mix(in srgb,var(--kd-brand-primary) 20%,transparent); }
@@ -452,6 +544,19 @@ var DailyQuestionClient = (() => {
 .kd-btn-primary:hover:not(:disabled) { background:var(--kd-brand-primary); filter:brightness(1.07); }
 .kd-btn-ghost { border-color:transparent; background:transparent; color:var(--kd-label-secondary); }
 .kd-btn-ghost:hover:not(:disabled) { background:var(--kd-bg-layer-2); color:var(--kd-label-primary); }
+:is(.kd-nav-actions, .kd-mobilebar) .kd-btn { border-color:var(--kd-border-l2); }
+:is(.kd-nav-actions, .kd-mobilebar) .kd-btn:is(:hover, :focus-visible) {
+  border-color:var(--kd-brand-primary); }
+/* Preserve the source's measurable box, including the separate preview badge. */
+.kd-page [data-kd-origin], .kd-preview-entry > [data-kd-origin] + .kd-preview-notice { clip-path:inset(50%); }
+.kd-origin-frame { position:absolute; z-index:66; pointer-events:none; overflow:hidden; contain:strict;
+  border:1px solid var(--kd-brand-primary); box-shadow:0 0 0 1px color-mix(in srgb,var(--kd-brand-primary) 25%,transparent); }
+.kd-origin-frame.is-action { --kd-origin-color:var(--kd-brand-primary); border-color:var(--kd-origin-color);
+  box-shadow:0 0 0 1px var(--kd-origin-color), 0 8px 24px color-mix(in srgb,var(--kd-origin-color) 16%,transparent); }
+.kd-page [data-kd-handoff] { overflow:clip; outline:none; }
+.kd-origin-label { position:absolute; inset:0; display:grid; place-items:center; background:var(--kd-surface); }
+.kd-origin-label > span { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.kd-origin-label .kd-preview-badge { margin-inline-start:auto; }
 .kd-nav-actions .kd-btn { justify-content:flex-start; text-align:left; }
 .kd-btn-danger { color:var(--kd-state-error-primary); background:transparent;
   border-color:color-mix(in srgb, var(--kd-state-error-primary) 40%, transparent); }
@@ -517,8 +622,9 @@ var DailyQuestionClient = (() => {
 .kd-empty-title { font-size:15px; font-weight:600; color:var(--kd-label-primary); margin-bottom:6px; }
 .kd-empty-body { font-size:13px; max-width:460px; margin:0 auto; line-height:1.8; }
 .kd-empty .kd-actions { justify-content:center; }
-.kd-overlay { position:absolute; inset:0; background:rgb(18 27 52 / 24%); display:flex; align-items:center;
+.kd-overlay { position:absolute; inset:0; background:transparent; transition:none; display:flex; align-items:center;
   justify-content:center; padding:24px; z-index:40; }
+.kd-overlay.is-open { background:rgb(18 27 52 / 24%); }
 .kd-modal { position:relative; width:min(580px,100%); max-height:100%; display:flex; flex-direction:column;
   background:var(--kd-bg-overlay); color:var(--kd-label-primary);
   border:1px solid var(--kd-border-l2); border-radius:16px; overflow:hidden;
@@ -526,7 +632,7 @@ var DailyQuestionClient = (() => {
 .kd-modal-wide { width:min(880px,100%); }
 .kd-modal-head { padding:16px 20px; border-bottom:1px solid var(--kd-border-l1);
   display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.kd-modal-title { font-size:15px; font-weight:650; letter-spacing:.01em; }
+.kd-modal-title { font-size:19px; }
 .kd-modal-body { padding:18px 20px; overflow:auto; min-height:0; }
 .kd-modal-foot { padding:14px 20px; border-top:1px solid var(--kd-border-l1);
   display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
@@ -555,25 +661,20 @@ var DailyQuestionClient = (() => {
 .kd-error-text { color:var(--kd-state-error-primary); font-size:12px; line-height:1.7; }
 .kd-notification-stack { position:absolute; inset-inline:0; bottom:0; z-index:70; pointer-events:none;
   display:flex; flex-direction:column; justify-content:flex-end; max-height:100%; overflow:hidden; }
-.kd-notification-slot { flex:none; display:grid; grid-template-rows:1fr;
-  animation:kd-notification-expand .18s var(--kd-motion-out) both; }
-.kd-notification-slot.is-leaving { animation:kd-notification-collapse .18s var(--kd-motion-in) both; }
-.kd-notification-clip { min-height:0; overflow:hidden; }
+.kd-notification-slot { flex:none; display:grid; grid-template-rows:1fr; overflow:hidden; }
+.kd-notification-slot.is-leaving { grid-template-rows:0fr; }
+.kd-notification-clip { min-height:0; }
 .kd-notification { --kd-notification-color:var(--kd-state-success-primary); display:flex; align-items:center;
   justify-content:space-between; gap:12px; padding:6px 16px; min-height:42px; pointer-events:auto;
   color:var(--kd-notification-color); background:color-mix(in srgb, var(--kd-notification-color) 10%, var(--kd-bg-overlay));
   border-top:1px solid color-mix(in srgb, var(--kd-notification-color) 32%, var(--kd-bg-overlay));
-  font-size:13px; animation:kd-notification-slide .18s var(--kd-motion-out) both; }
+  font-size:13px; }
 .kd-notification-bad { --kd-notification-color:var(--kd-state-error-primary); }
 .kd-notification-warn { --kd-notification-color:var(--kd-state-warn-primary); }
 .kd-notification > span { min-width:0; overflow-wrap:anywhere; }
 .kd-notification > .kd-iconbtn { flex:none; color:inherit; margin-bottom:2px; }
 .kd-notification > .kd-btn { flex:none; color:inherit; }
-.kd-notification.is-leaving { pointer-events:none; animation:kd-notification-slide-out .18s var(--kd-motion-in) both; }
-@keyframes kd-notification-slide { from { transform:translateY(100%); } to { transform:translateY(0); } }
-@keyframes kd-notification-slide-out { from { transform:translateY(0); } to { transform:translateY(100%); } }
-@keyframes kd-notification-expand { from { grid-template-rows:0fr; } to { grid-template-rows:1fr; } }
-@keyframes kd-notification-collapse { from { grid-template-rows:1fr; } to { grid-template-rows:0fr; } }
+.kd-notification.is-leaving { pointer-events:none; }
 .kd-loading { padding:48px 0; text-align:center; color:var(--kd-label-secondary); font-size:13px; }
 .kd-generation { max-width:360px; margin:0 auto; padding-inline:16px; }
 .kd-generation-title { font-size:16px; font-weight:600; color:var(--kd-label-primary); }
@@ -657,28 +758,32 @@ var DailyQuestionClient = (() => {
   .kd-list-row:hover, .kd-option:hover:not(:disabled) { box-shadow:0 3px 12px rgb(20 33 70 / 6%); }
 }
 .kd-view { animation:kd-content-in .18s var(--kd-motion-out) both; }
+.kd-panel-layer { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:clip; }
+.kd-panel-layer.is-settings { z-index:3; }
+.kd-panel-label, .kd-return-label { display:flex; align-items:center; white-space:nowrap; color:var(--kd-brand-primary); }
+.kd-panel-frame, .kd-panel-return { position:absolute; border:1px solid; overflow:clip; }
+.kd-panel-copy { position:absolute; border:1px solid transparent; }
 .kd-presence { display:contents; }
-.kd-overlay { animation:kd-fade .16s var(--kd-motion-out); }
-.kd-modal { animation:kd-enter .22s var(--kd-motion-out); border-radius:20px;
+.kd-modal, .kd-fullscreen, .kd-thread, .kd-bulkbar, .kd-preview-tooltip { transform-origin:0 0; }
+.kd-modal, .kd-fullscreen, .kd-modal-body, .kd-stats-content, .kd-settings-nav { overscroll-behavior:contain; }
+.kd-page [data-returning], .kd-page [data-returning] * { pointer-events:none !important; }
+.kd-page:has(.kd-fullscreen) .kd-practice-screen, .kd-page [inert] { overscroll-behavior:none; }
+.kd-modal { border-radius:20px;
   box-shadow:inset 0 1px var(--kd-glass-edge), 0 22px 65px rgb(12 25 60 / 20%), 0 4px 14px rgb(12 25 60 / 7%); }
-.kd-presence.is-leaving .kd-overlay { animation:kd-fade-out .16s var(--kd-motion-in) both; pointer-events:none; }
-.kd-presence.is-leaving .kd-modal { animation:kd-modal-out .16s var(--kd-motion-in) both; }
-.kd-presence.is-leaving .kd-fullscreen { animation:kd-fullscreen-out .16s ease-in both; pointer-events:none; }
-.kd-thread { animation:kd-drawer .22s var(--kd-motion-out); }
-.kd-presence.is-leaving .kd-thread { animation:kd-drawer-out .16s var(--kd-motion-in) both; pointer-events:none; }
 .kd-modal-head { padding:22px 24px; }
-.kd-modal-title { font-size:18px; }
 .kd-modal-body { padding:20px 24px; background:color-mix(in srgb, var(--kd-brand-primary) 2%, var(--kd-surface)); }
 .kd-modal-foot { padding:16px 24px; }
 .kd-settings-layout { flex:1; min-width:0; min-height:0; grid-template-columns:164px minmax(0,1fr); }
-.kd-settings-nav { display:flex; flex-direction:column; gap:4px; min-height:0; overflow:auto;
+.kd-settings-nav { position:relative; z-index:2; display:flex; flex-direction:column; gap:4px; min-height:0; overflow:auto;
   padding:14px 10px; border:1px solid var(--kd-border-l1); border-radius:14px; background:var(--kd-surface); }
 .kd-settings-option { flex:none; display:flex; align-items:center; justify-content:flex-start; gap:9px; width:100%; min-height:38px;
-  border:0; border-radius:8px; padding:7px 10px; background:transparent; color:var(--kd-label-secondary);
+  border:1px solid var(--kd-border-l2); border-radius:8px; padding:6px 9px; background:transparent; color:var(--kd-label-secondary);
   font:inherit; text-align:left; white-space:nowrap; cursor:pointer; }
 .kd-settings-option svg { flex:none; }
-.kd-settings-option:hover:not(:disabled) { background:var(--kd-bg-layer-2); color:var(--kd-label-primary); }
+.kd-settings-option:hover:not(:disabled):not([aria-current]) {
+  border-color:var(--kd-brand-primary); background:var(--kd-bg-layer-2); color:var(--kd-label-primary); }
 .kd-settings-option[aria-current="page"] {
+  border-color:var(--kd-brand-primary);
   background:color-mix(in srgb, var(--kd-brand-primary) 10%, var(--kd-surface));
   color:var(--kd-brand-primary); font-weight:650; }
 .kd-settings-option:focus-visible { outline:2px solid var(--kd-brand-primary); outline-offset:-2px; }
@@ -686,12 +791,9 @@ var DailyQuestionClient = (() => {
 .kd-settings-content, .kd-settings-section { min-width:0; min-height:0; display:flex; flex-direction:column; }
 .kd-settings-content { border:1px solid var(--kd-border-l1); border-radius:14px; background:var(--kd-surface); }
 .kd-settings-section { flex:1; }
-.kd-settings-section > .kd-modal-head, .kd-settings-section > .kd-modal-body {
-  animation:kd-content-in .18s var(--kd-motion-out) both;
-}
 .kd-settings-section > .kd-modal-head, .kd-settings-section > .kd-modal-foot { flex:none; }
 .kd-settings-section > .kd-modal-head { padding-block:14px; flex-wrap:wrap; }
-.kd-settings-section > .kd-modal-head .kd-modal-title { margin:0; font-size:16px; overflow-wrap:anywhere; }
+.kd-settings-section > .kd-modal-head .kd-modal-title { margin:0; font-size:18px; overflow-wrap:anywhere; }
 .kd-settings-header-actions { margin-inline-start:auto; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .kd-settings-header-actions .kd-btn:disabled { background:var(--kd-bg-layer-2); color:var(--kd-label-secondary); border-color:var(--kd-border-l2); }
 .kd-settings-section > .kd-modal-body { flex:1; background:transparent; }
@@ -802,11 +904,36 @@ var DailyQuestionClient = (() => {
 .kd-exam-card h3, .kd-exam-year > span { margin:0; font-size:14px; font-weight:650; }
 .kd-exam-year { display:grid; justify-items:start; gap:8px; }
 .kd-exam-year .kd-select { min-height:36px; min-width:min(152px,100%); max-width:100%; }
+.kd-clock-controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
+.kd-clock-scroll { width:108px; height:34px; }
+.kd-clock-modes { display:flex; flex-wrap:wrap; max-width:100%; gap:2px; padding:3px; background:var(--kd-bg-layer-2); border-radius:9px; }
+.kd-clock-modes button { flex:1 0 auto; background:transparent; border:0; border-radius:6px; padding:6px 8px;
+  color:var(--kd-label-secondary); font-size:13px; line-height:16px; cursor:pointer; }
+.kd-clock-modes button:hover { color:var(--kd-brand-primary); }
+.kd-clock-modes button[aria-pressed=true] { color:var(--kd-brand-primary); background:var(--kd-surface);
+  box-shadow:0 1px 3px #0001; }
+/* Anchorback MOT-004: the track and thumb share a grid cell. */
+.kd-switch { display:grid; grid-template-columns:1fr 36px; align-items:center; gap:8px; font-weight:600; cursor:pointer; }
+.kd-switch input[type=checkbox] { grid-area:1 / 2; appearance:none; cursor:pointer; margin:0; width:100%; height:21px;
+  padding:0; border:1px solid transparent; border-radius:20px; background:var(--kd-label-secondary);
+  transition:background-color 200ms ease-out; }
+.kd-switch input:checked { background:var(--kd-brand-primary); }
+.kd-switch-thumb { grid-area:1 / 2; justify-self:start; position:relative; left:0; display:grid; margin-left:3px;
+  pointer-events:none; color:#52656b;
+  border-radius:50%; background:white; box-shadow:0 1px 3px #152d3940;
+  transition:left 200ms ease-out, color 200ms ease-out; }
+.kd-switch input:checked + .kd-switch-thumb { left:15px; color:var(--kd-brand-primary); }
+.kd-switch-thumb path { stroke-opacity:0; transition:stroke-opacity 100ms ease-out; }
+.kd-switch input:not(:checked) + .kd-switch-thumb .kd-switch-off,
+.kd-switch input:checked + .kd-switch-thumb .kd-switch-on { stroke-opacity:1; transition-delay:100ms; }
+@media (forced-colors: active) {
+  .kd-switch-thumb { outline:1px solid CanvasText; }
+}
 .kd-exam-card p { margin:8px 0 0; }
 .kd-exam-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; margin-top:8px;
   font-size:16px; font-weight:650; color:var(--kd-label-primary); font-variant-numeric:tabular-nums; }
 .kd-exam-date time { white-space:nowrap; }
-.kd-exam-verification { grid-column:1 / -1; }
+.kd-clock-settings, .kd-exam-verification { grid-column:1 / -1; }
 .kd-exam-evidence { margin-top:10px; gap:4px 16px; overflow-wrap:anywhere; }
 .kd-manage-file { display:flex; align-items:center; flex-wrap:wrap; gap:10px 12px; }
 .kd-manage-file-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:9px;
@@ -842,17 +969,10 @@ var DailyQuestionClient = (() => {
 .kd-reference-name { flex:1 1 15rem; min-width:0; }
 .kd-bulkbar { position:sticky; top:0; z-index:5; display:flex; flex-direction:column; gap:10px; padding:14px;
   margin-bottom:14px; border-radius:14px; border:1px solid color-mix(in srgb, var(--kd-brand-primary) 25%, var(--kd-surface));
-  background:var(--kd-bg-base); box-shadow:0 5px 20px rgb(20 35 70 / 5%); animation:kd-enter .18s ease-out; }
+  background:var(--kd-bg-base); box-shadow:0 5px 20px rgb(20 35 70 / 5%); }
 .kd-list-row.is-selected { border-color:var(--kd-brand-primary); background:color-mix(in srgb, var(--kd-brand-primary) 5%, var(--kd-surface)); }
 .kd-list-row input { margin-top:5px; }
-@keyframes kd-fade { from { opacity:0; } to { opacity:1; } }
-@keyframes kd-fade-out { to { opacity:0; } }
-@keyframes kd-enter { from { opacity:0; transform:translateY(8px) scale(.99); } to { opacity:1; transform:none; } }
-@keyframes kd-fullscreen-out { from { opacity:1; transform:none; } to { opacity:0; transform:translateY(8px) scale(.99); } }
 @keyframes kd-content-in { from { opacity:.55; transform:translateY(4px); } to { opacity:1; transform:none; } }
-@keyframes kd-modal-out { to { opacity:0; transform:translateY(6px) scale(.99); } }
-@keyframes kd-drawer { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
-@keyframes kd-drawer-out { to { opacity:0; transform:translateX(16px); } }
 @supports (backdrop-filter:blur(1px)) {
   .kd-modal { background:var(--kd-glass); backdrop-filter:blur(20px) saturate(1.2); }
   .kd-modal-body { background:color-mix(in srgb,var(--kd-surface) 82%,transparent); }
@@ -860,6 +980,10 @@ var DailyQuestionClient = (() => {
     background:color-mix(in srgb,var(--kd-notification-color) 8%,var(--kd-glass));
     backdrop-filter:blur(14px) saturate(1.15);
   }
+}
+/* Release the desktop column before measuring the returning trigger. */
+@media (width > 1180px) {
+  .kd-thread[data-returning] { margin-left:calc(-1 * var(--kd-pane-width)); }
 }
 @media (max-width: 1180px) {
   .kd-thread { position:absolute; right:0; top:0; bottom:0; width:min(370px,92vw); flex-basis:auto; z-index:30;
@@ -877,6 +1001,8 @@ var DailyQuestionClient = (() => {
   .kd-header { padding:14px 14px 12px; gap:10px; }
   .kd-header-left { flex-basis:100%; }
   .kd-cd-lines { align-items:flex-start; text-align:left; }
+  .kd-title, .kd-stats-heading h1 { font-size:20px; }
+  .kd-stats-metric { padding-inline:12px; }
   .kd-cd-primary { font-size:19px; }
   .kd-tabs, .kd-tab-strip { flex:1; }
   .kd-tab { flex:1 0 auto; justify-content:center; padding-inline:10px; }
@@ -884,13 +1010,29 @@ var DailyQuestionClient = (() => {
   .kd-answer-panel-body { padding:14px; }
   .kd-settings-layout { grid-template-columns:112px minmax(0,1fr); gap:8px; padding-block:12px; }
   .kd-settings-nav { padding:10px 5px; }
-  .kd-settings-option { padding-inline:6px; gap:4px; font-size:12px; }
+  .kd-settings-option { padding-inline:5px; gap:4px; font-size:12px; }
   .kd-settings-section > .kd-modal-head,
   .kd-settings-section > .kd-modal-body, .kd-settings-section > .kd-modal-foot { padding:12px; }
 }
+@container kd-header (max-width: 775px) {
+  .kd-header-top:has(.kd-clock) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; }
+  .kd-clock { grid-row:2; grid-column:1 / -1; justify-self:center; padding-top:11px; }
+  .kd-clock::after { bottom:auto; width:100%; height:1px; }
+  .kd-header-top:has(.kd-clock) .kd-cd-primary { font-size:16px; }
+  .kd-header-top:has(.kd-clock) .kd-cd-days strong { font-size:28px; }
+}
+@container kd-header (max-width: 420px) {
+  .kd-header-top:has(.kd-clock) .kd-title { font-size:16px; }
+  .kd-header-top:has(.kd-clock) .kd-brand { flex-basis:30px; width:30px; height:30px; }
+  .kd-header-top:has(.kd-clock) .kd-header-left { gap:6px; }
+  .kd-header-top:has(.kd-clock) .kd-cd-primary { font-size:14px; }
+  .kd-header-top:has(.kd-clock) .kd-cd-target { font-size:10px; }
+}
+@container kd-header (max-width: 320px) {
+  .kd-header-top:has(.kd-clock) .kd-brand { display:none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .kd-page *, .kd-page *::before, .kd-page *::after { transition:none !important; animation:none !important; }
-  .kd-notification.is-leaving, .kd-presence.is-leaving .kd-fullscreen { visibility:hidden; }
 }
 
 `;
@@ -10229,6 +10371,1275 @@ ${lines[index]}`;
   }
   __name(createMarkdown, "createMarkdown");
 
+  // ui/numeric.js
+  var readings = /* @__PURE__ */ new WeakMap();
+  var tracks = /* @__PURE__ */ new WeakMap();
+  var digitOut = [
+    [0, 0, 1, 1, 0],
+    [25, 0.01, 0.985, 0.98, 4e-3],
+    [50, 0.055, 0.915, 0.865, 0.024],
+    [75, 0.123, 0.818, 0.704, 0.049],
+    [100, 0.211, 0.707, 0.5, 0.073],
+    [125, 0.291, 0.603, 0.35, 0.088],
+    [150, 0.359, 0.542, 0.247, 0.095],
+    [180, 0.425, 0.477, 0.157, 0.103],
+    [210, 0.472, 0.44, 0.098, 0.106],
+    [260, 0.49, 0.43, 0.043, 0.106],
+    [310, 0.5, 0.42, 0.014, 0.106],
+    [360, 0.5, 0.42, 0, 0.106],
+    [600, 0.5, 0.42, 0, 0.106]
+  ];
+  var digitIn = [
+    [0, -0.44, 0.4, 0, 0.11],
+    [25, -0.425, 0.42, 0.02, 0.11],
+    [50, -0.382, 0.467, 0.108, 0.106],
+    [75, -0.31, 0.537, 0.251, 0.096],
+    [100, -0.224, 0.647, 0.421, 0.082],
+    [125, -0.144, 0.748, 0.573, 0.066],
+    [150, -0.077, 0.82, 0.699, 0.05],
+    [180, -0.012, 0.882, 0.81, 0.034],
+    [210, 0.029, 0.924, 0.881, 0.022],
+    [260, 0.052, 0.966, 0.941, 0.01],
+    [310, 0.042, 0.983, 0.978, 3e-3],
+    [360, 0.022, 0.99, 1, 0],
+    [410, 5e-3, 1, 1, 0],
+    [450, -3e-3, 1, 1, 0],
+    [500, -7e-3, 1, 1, 0],
+    [600, 0, 1, 1, 0]
+  ];
+  var digitDuration = digitIn.at(-1)[0];
+  function digitFrames(curve, sign, sample) {
+    const first = curve[0], last = curve.at(-1);
+    const channel = /* @__PURE__ */ __name((value, i) => sample ? last[i] + (sample[i] - last[i]) * (value - last[i]) / (first[i] - last[i]) : value, "channel");
+    return curve.map(([ms, y, scale, opacity, blur]) => ({
+      offset: ms / digitDuration,
+      transform: "translateY(" + -sign * channel(y, 1) + "em) scale(" + channel(scale, 2) + ")",
+      opacity: channel(opacity, 3),
+      filter: "blur(" + channel(blur, 4) + "em)"
+    }));
+  }
+  __name(digitFrames, "digitFrames");
+  function finish(slot) {
+    const track = tracks.get(slot);
+    if (!track) return;
+    tracks.delete(slot);
+    track.media.removeEventListener("change", track.complete);
+    for (const effect of track.effects) effect.cancel();
+    slot.firstElementChild?.replaceChildren();
+  }
+  __name(finish, "finish");
+  function roll(slot, previous, next, sign, timing, media) {
+    const live = slot.lastElementChild;
+    const ghosts = slot.firstElementChild;
+    const view = slot.ownerDocument.defaultView;
+    const faces = /* @__PURE__ */ new Map();
+    if (tracks.has(slot)) {
+      for (const face of [...ghosts.children, live]) {
+        const digit = face === live ? previous : face.dataset.glyph;
+        const style2 = view.getComputedStyle(face);
+        const matrix = new view.DOMMatrixReadOnly(style2.transform === "none" ? void 0 : style2.transform);
+        const em = parseFloat(style2.fontSize) || 1;
+        const blur = parseFloat(style2.filter.slice(5)) || 0;
+        if (digit && (+style2.opacity > 0 || digit === next)) {
+          faces.set(digit, [0, -sign * matrix.m42 / em, matrix.a, Number(style2.opacity), blur / em]);
+        }
+      }
+      finish(slot);
+    } else if (previous) faces.set(previous, null);
+    if (next && !faces.has(next)) faces.set(next, null);
+    const effects = [];
+    for (const [digit, sample] of faces) {
+      const entering = digit === next;
+      const face = entering ? live : slot.ownerDocument.createElement("span");
+      if (!entering) {
+        face.dataset.glyph = digit;
+        ghosts.append(face);
+      }
+      const frames = digitFrames(entering ? digitIn : digitOut, sign, sample);
+      effects.push(face.animate(frames, timing));
+    }
+    if (!effects.length) return;
+    const complete = /* @__PURE__ */ __name(() => {
+      if (tracks.get(slot)?.effects === effects) finish(slot);
+    }, "complete");
+    tracks.set(slot, { effects, complete, media });
+    media.addEventListener("change", complete);
+    effects[0].onfinish = complete;
+    effects[0].oncancel = complete;
+  }
+  __name(roll, "roll");
+  function updateDigits(root, value, direction) {
+    if (!root?.animate) return;
+    const before = readings.get(root);
+    if (before?.value === value) return;
+    const media = root.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion: reduce)");
+    const changed = [];
+    const places = /* @__PURE__ */ new Map();
+    const slots = [...root.querySelectorAll("[data-place]")];
+    const reset = !before || media.matches || before.places.size !== slots.length || slots.some((slot) => !before.places.has(slot.dataset.place)) || !root.getClientRects().length;
+    for (const slot of slots) {
+      const key = slot.dataset.place;
+      const previous = before?.places.get(key) || "";
+      const next = slot.lastElementChild.textContent;
+      places.set(key, next);
+      if (reset) finish(slot);
+      else if (previous !== next) changed.push({ slot, previous, next });
+    }
+    readings.set(root, { value, places });
+    if (!changed.length) return;
+    const sign = direction ?? (Number(value) > Number(before.value) ? 1 : -1);
+    const spreadFrames = changed.length === 1 ? 0 : changed.length === 2 ? 7 : 10;
+    const spread = spreadFrames * 1e3 / 60;
+    changed.forEach(({ slot, previous, next }, i) => {
+      const delay = spread && !tracks.has(slot) ? spread * i / (changed.length - 1) : 0;
+      roll(
+        slot,
+        previous,
+        next,
+        sign,
+        { duration: digitDuration, delay, endDelay: spread - delay, easing: "linear", fill: "both" },
+        media
+      );
+    });
+  }
+  __name(updateDigits, "updateDigits");
+  function numeric(h2, value, width = 0, calendar = false) {
+    if (value == null) return value;
+    const text = String(value);
+    if (!/\d/.test(text)) return text;
+    const parts = text.split(/(\d+(?:\.\d+)?)/);
+    const digits = calendar && parts.filter((_2, i) => i % 2).map((part) => part.padStart(2, "0")).join("");
+    const content = parts.map((part, i) => {
+      if (!(i % 2)) return part;
+      const [whole, fraction] = part.split(".");
+      const field = whole.padStart(calendar ? 2 : width);
+      const places = /* @__PURE__ */ __name((chars, base) => Array.from(chars, (char, index) => {
+        const place = i + ":" + (index + base);
+        return h2(
+          "span",
+          { key: place, className: "kd-place", "data-place": place },
+          h2("span", { className: "kd-ghosts", "aria-hidden": true }),
+          h2("span", null, char.trim())
+        );
+      }), "places");
+      return h2(
+        "span",
+        {
+          key: i,
+          className: "kd-number",
+          ref: calendar ? void 0 : (node) => updateDigits(node, part)
+        },
+        places(field, -field.length),
+        fraction && ".",
+        fraction && places(fraction, 0)
+      );
+    });
+    return h2("span", { className: "kd-reading", ref: calendar ? (node) => updateDigits(node, digits) : void 0 }, content);
+  }
+  __name(numeric, "numeric");
+
+  // ui/countdown.js
+  var STORAGE = "daily-question.countdown.v1";
+  var MODES = [["segments", "七段数显"], ["plain", "普通数字"]];
+  var SCROLL = [["down", "滚动"], ["none", "跳变"]];
+  var UNITS = ["天", "时", "分", "秒"];
+  function loadClock(window) {
+    let saved;
+    try {
+      saved = JSON.parse(window.localStorage.getItem(STORAGE));
+    } catch {
+    }
+    if (saved?.mode === "roll") return {
+      enabled: saved.enabled !== false,
+      mode: "plain",
+      scroll: "down"
+    };
+    return {
+      enabled: saved?.enabled !== false,
+      mode: MODES.some(([id]) => id === saved?.mode) ? saved.mode : "segments",
+      scroll: ["up", "down"].includes(saved?.scroll) ? "down" : "none"
+    };
+  }
+  __name(loadClock, "loadClock");
+  function saveClock(window, preferences) {
+    try {
+      window.localStorage.setItem(STORAGE, JSON.stringify(preferences));
+    } catch {
+    }
+  }
+  __name(saveClock, "saveClock");
+  function examStart(countdown) {
+    if (!countdown || countdown.expired || countdown.days < 0) return null;
+    const date = countdown.targetDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    const day = Date.parse(date + "T00:00:00Z");
+    if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date) return null;
+    const starts = [];
+    for (const line of countdown.schedule || []) {
+      const match = /^(\d{1,2})月(\d{1,2})日\s*([01]?\d|2[0-3])[:：]([0-5]\d)/.exec(line);
+      if (match && +match[1] === +date.slice(5, 7) && +match[2] === +date.slice(8)) {
+        starts.push(match[3].padStart(2, "0") + ":" + match[4]);
+      }
+    }
+    const time = starts.sort()[0] || "08:30";
+    return { at: Date.parse(date + "T" + time + ":00+08:00"), time, estimated: countdown.approx || !starts.length };
+  }
+  __name(examStart, "examStart");
+  function clockParts(at, now) {
+    const total = Math.max(0, Math.ceil((at - now) / 1e3));
+    return [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60].map((value, i) => String(value).padStart(i === 0 ? 3 : 2, "0"));
+  }
+  __name(clockParts, "clockParts");
+  var SEGMENTS = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
+  var BARS = ["M3 2H17", "M18 3V17", "M18 19V33", "M17 34H3", "M2 33V19", "M2 17V3", "M3 18H17"];
+  function createClockSettings(React, Dropdown) {
+    const h2 = React.createElement;
+    return /* @__PURE__ */ __name(function ClockSettings({ preferences = {}, onChange }) {
+      const { enabled = true, mode = "segments", scroll = "none" } = preferences;
+      return h2(
+        "section",
+        { className: "kd-exam-card kd-manage-card kd-clock-settings", "aria-label": "实时倒计时" },
+        settingSwitch(h2, "显示实时倒计时", enabled, (value) => onChange({ enabled: value })),
+        enabled ? h2(
+          "div",
+          { className: "kd-clock-controls" },
+          h2(
+            "div",
+            { className: "kd-clock-modes", role: "group", "aria-label": "倒计时显示方式" },
+            MODES.map(([id, label]) => h2("button", {
+              key: id,
+              type: "button",
+              "aria-pressed": mode === id,
+              onClick: /* @__PURE__ */ __name(() => onChange({ mode: id }), "onClick")
+            }, label))
+          ),
+          mode === "plain" ? h2(Dropdown, {
+            className: "kd-select kd-clock-scroll",
+            "aria-label": "数字变化方式",
+            value: scroll,
+            onChange: /* @__PURE__ */ __name((event) => onChange({ scroll: event.target.value }), "onChange")
+          }, SCROLL.map(([id, label]) => h2("option", { key: id, value: id }, label))) : null
+        ) : null,
+        h2("p", { className: "kd-meta" }, enabled ? "首页倒计时精确到秒。未公布具体场次时，暂按北京时间 08:30 开考估算。" : "首页仍显示目标日期和剩余天数。")
+      );
+    }, "ClockSettings");
+  }
+  __name(createClockSettings, "createClockSettings");
+  function createExamClock(React, window, useMediaQuery) {
+    const { createElement: h2, useEffect, useLayoutEffect, useRef, useState } = React;
+    function Digital({ digit }) {
+      return h2(
+        "svg",
+        { viewBox: "0 0 20 36", fill: "none", stroke: "currentColor", strokeWidth: 2.8 },
+        BARS.map((d, i) => h2("path", { key: i, d, opacity: SEGMENTS[digit].includes("abcdefg"[i]) ? 1 : 0.065 }))
+      );
+    }
+    __name(Digital, "Digital");
+    return /* @__PURE__ */ __name(function ExamClock({ target, preferences }) {
+      const { mode, scroll } = preferences;
+      const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
+      const [now, setNow] = useState(Date.now);
+      useEffect(() => {
+        let timer;
+        const tick = /* @__PURE__ */ __name(() => {
+          window.clearTimeout(timer);
+          if (window.document.hidden) return;
+          const time = Date.now();
+          setNow(time);
+          if (time < target.at) timer = window.setTimeout(tick, 1e3 - time % 1e3);
+        }, "tick");
+        tick();
+        window.document.addEventListener("visibilitychange", tick);
+        window.addEventListener("focus", tick);
+        return () => {
+          window.clearTimeout(timer);
+          window.document.removeEventListener("visibilitychange", tick);
+          window.removeEventListener("focus", tick);
+        };
+      }, [target.at]);
+      const values = clockParts(target.at, now);
+      const rolling = mode === "plain" && scroll === "down" && !reduce;
+      const face = useRef(null);
+      const digits = values.join("");
+      useLayoutEffect(() => {
+        if (rolling) updateDigits(face.current, digits, -1);
+      }, [digits, rolling]);
+      const hint = (target.estimated ? "预计" : "") + "初试首场 · 北京时间 " + target.time;
+      return h2(
+        "section",
+        { className: "kd-clock", "aria-label": "初试实时倒计时" },
+        h2(
+          "div",
+          {
+            key: rolling ? scroll : mode,
+            ref: face,
+            className: "kd-clock-face",
+            role: "timer",
+            title: hint,
+            "aria-live": "off",
+            "aria-label": hint + "，剩余" + values.map((v, i) => Number(v) + UNITS[i]).join("")
+          },
+          values.map((value, i) => h2(
+            React.Fragment,
+            { key: i },
+            i ? h2("span", { className: "kd-clock-colon", "aria-hidden": true }) : null,
+            h2(
+              "span",
+              { className: "kd-clock-part", "aria-hidden": true },
+              h2(
+                "span",
+                { className: "kd-clock-digits" },
+                !i && target.estimated ? h2("span", { className: "kd-clock-approx" }, "约") : null,
+                ...Array.from(value, (digit, index) => h2(
+                  "span",
+                  {
+                    className: "kd-clock-digit",
+                    key: value.length - index,
+                    "data-place": rolling ? index - value.length - (3 - i) * 2 : void 0
+                  },
+                  mode === "segments" ? h2(Digital, { digit }) : rolling ? h2(
+                    React.Fragment,
+                    null,
+                    h2("span", { className: "kd-clock-old" }),
+                    h2("span", null, digit)
+                  ) : digit
+                ))
+              ),
+              h2("span", { className: "kd-clock-unit" }, UNITS[i])
+            )
+          ))
+        )
+      );
+    }, "ExamClock");
+  }
+  __name(createExamClock, "createExamClock");
+
+  // ui/motion.js
+  var expand = { duration: 400, easing: "cubic-bezier(.34,1.2,.64,1)" };
+  var collapse = { duration: 300, easing: "ease-out" };
+  var controls = "button,input,select,textarea,a[href],[tabindex],summary";
+  var origins = /* @__PURE__ */ new WeakMap();
+  var flights = /* @__PURE__ */ new WeakMap();
+  function rememberTrigger(event) {
+    const control = event.target.closest(controls);
+    if (!control || control.type === "file") return;
+    const scope = control.closest("[aria-modal=true],.kd-page");
+    if (scope) origins.set(scope, { control, rect: visibleRect(control) });
+  }
+  __name(rememberTrigger, "rememberTrigger");
+  function visibleRect(node, { ignoreOpacity = false } = {}) {
+    if (!node?.isConnected || !node.getClientRects().length) return;
+    const view = node.ownerDocument.defaultView;
+    if (node.checkVisibility && !node.checkVisibility({ visibilityProperty: true, opacityProperty: !ignoreOpacity })) return;
+    let { left, top, right, bottom } = node.getBoundingClientRect();
+    left = Math.max(left, 0);
+    top = Math.max(top, 0);
+    right = Math.min(right, view.innerWidth);
+    bottom = Math.min(bottom, view.innerHeight);
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      const style2 = view.getComputedStyle(parent);
+      if (style2.overflowX === "visible" && style2.overflowY === "visible") continue;
+      const box = parent.getBoundingClientRect();
+      if (style2.overflowX !== "visible") {
+        left = Math.max(left, box.left);
+        right = Math.min(right, box.right);
+      }
+      if (style2.overflowY !== "visible") {
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+      }
+    }
+    if (right > left && bottom > top) return { left, top, width: right - left, height: bottom - top };
+  }
+  __name(visibleRect, "visibleRect");
+  function signature(node) {
+    return node?.dataset.motionId || node?.getAttribute("aria-label") || node?.textContent.trim();
+  }
+  __name(signature, "signature");
+  function sourceFor(shell, explicit) {
+    const scope = shell.parentElement.closest("[aria-modal=true],.kd-page");
+    const saved = origins.get(scope);
+    const original = explicit || saved?.control || shell.ownerDocument.activeElement;
+    const initial = original === saved?.control && shell.matches(".kd-thread") ? saved.rect : null;
+    const label = signature(original);
+    const region = original?.closest(".kd-thread,.kd-modal-foot,.kd-modal-body,.kd-settings-nav,.kd-main,.kd-nav,.kd-mobilebar");
+    const nearby = ".kd-thread-head button,.kd-modal-head button,.kd-tab.is-active,.kd-nav-item.is-active,.kd-mobilebar .kd-select";
+    const fallback = scope?.matches(".kd-page") ? ".kd-nav-item.is-active,.kd-tab.is-active,.kd-header-left,.kd-header" : ".kd-settings-option[aria-current],.kd-stats-heading button,.kd-modal-head button";
+    const candidates = /* @__PURE__ */ __name((root, selector) => [...root?.querySelectorAll(selector) || []].filter((node) => !shell.contains(node) && !node.matches(":disabled")), "candidates");
+    function resolve() {
+      if (!shell.contains(original) && scope?.contains(original) && visibleRect(original)) return original;
+      const matching = /* @__PURE__ */ __name((node) => label && signature(node) === label && visibleRect(node), "matching");
+      return candidates(region, controls).find(matching) || candidates(scope, "button").find(matching) || candidates(region, nearby).find(visibleRect) || candidates(scope, fallback).find(visibleRect);
+    }
+    __name(resolve, "resolve");
+    return {
+      initial: initial || scope?.contains(original) && visibleRect(original),
+      element: resolve,
+      // A fallback location may guide the return, but never takes over the
+      // trigger's label or hides an unrelated button in the background.
+      button() {
+        if (!original?.matches("button:not([role=combobox])")) return;
+        if (scope?.contains(original) && !shell.contains(original)) return original;
+        const next = resolve();
+        if (next?.matches("button:not([role=combobox])") && signature(next) === label) return next;
+      },
+      rect: /* @__PURE__ */ __name(() => visibleRect(resolve()), "rect"),
+      focus() {
+        const target = [
+          resolve(),
+          ...candidates(region, controls),
+          ...candidates(scope, fallback),
+          ...candidates(scope, controls)
+        ].find((node) => node && node.tabIndex >= 0 && !node.matches(":disabled") && !node.closest("[inert]") && visibleRect(node));
+        const related = target || (original?.isConnected && !original.matches(":disabled") ? original : scope);
+        related?.focus({ preventScroll: true });
+      }
+    };
+  }
+  __name(sourceFor, "sourceFor");
+  function transform(from, to) {
+    return "translate(" + (to.left - from.left) + "px," + (to.top - from.top) + "px) scale(" + to.width / from.width + "," + to.height / from.height + ")";
+  }
+  __name(transform, "transform");
+  function center(box) {
+    return { left: box.left + box.width / 2, top: box.top + box.height / 2, width: 0, height: 0 };
+  }
+  __name(center, "center");
+  function moved(a, b) {
+    return ["left", "top", "width", "height"].some((key) => Math.abs(a[key] - b[key]) > 0.1);
+  }
+  __name(moved, "moved");
+  function handoff(shell, entry, opening, timing, snapshot) {
+    const doc = shell.ownerDocument;
+    const style2 = doc.defaultView.getComputedStyle(entry);
+    const frame = doc.createElement("div");
+    const action = !entry.closest(".kd-nav-actions,.kd-mobilebar");
+    const radius = doc.defaultView.getComputedStyle(shell).borderRadius;
+    frame.className = "kd-origin-frame" + (action ? " is-action" : "");
+    if (entry.matches(".kd-btn-danger")) frame.style.setProperty("--kd-origin-color", "var(--kd-state-error-primary)");
+    frame.inert = true;
+    frame.setAttribute("aria-hidden", "true");
+    const label = doc.createElement("span");
+    label.className = "kd-origin-label";
+    const group = doc.createElement("span");
+    Object.assign(group.style, {
+      font: style2.font,
+      color: style2.color,
+      paddingInline: style2.paddingInlineStart,
+      width: entry.clientWidth + "px",
+      justifyContent: style2.justifyContent
+    });
+    if (entry.matches(".kd-btn-primary")) label.style.backgroundColor = style2.backgroundColor;
+    label.append(group);
+    for (const child of entry.childNodes) group.append(child.cloneNode(true));
+    const badge = entry.closest(".kd-preview-entry")?.querySelector(".kd-preview-badge");
+    if (badge) {
+      const tag = doc.createElement("span");
+      tag.className = "kd-preview-badge";
+      tag.textContent = badge.textContent;
+      group.append(tag);
+    }
+    frame.append(label);
+    shell.after(frame);
+    shell.setAttribute("data-kd-handoff", "");
+    const initial = snapshot?.opacity ?? (opening ? 1 : 0);
+    frame.animate([
+      { opacity: initial },
+      { opacity: 1, offset: opening ? 0.72 : 0.18 },
+      { opacity: opening ? 0 : 1 }
+    ], { duration: timing.duration, fill: "both" });
+    const text = snapshot?.text ?? (opening ? 1 : 0);
+    const fade = opening ? [{ opacity: text }, { opacity: text, offset: action ? 0.16 : 0 }, { opacity: 0, offset: action ? 0.45 : 0.34 }, { opacity: 0 }] : [{ opacity: text }, { opacity: 0, offset: action ? 0.42 : 0.56 }, { opacity: 1, offset: action ? 0.86 : 1 }, { opacity: 1 }];
+    label.animate(fade, { duration: timing.duration, fill: "both" });
+    let outline;
+    return {
+      snapshot() {
+        const read = /* @__PURE__ */ __name((node) => doc.defaultView.getComputedStyle(node), "read");
+        return { opacity: read(frame).opacity, text: read(label).opacity, radius: read(frame).borderRadius };
+      },
+      travel(from, to, options) {
+        const parent = frame.offsetParent.getBoundingClientRect();
+        const bounds = /* @__PURE__ */ __name((rect, borderRadius) => ({
+          left: rect.left - parent.left + "px",
+          top: rect.top - parent.top + "px",
+          width: rect.width + "px",
+          height: rect.height + "px",
+          borderRadius
+        }), "bounds");
+        const currentRadius = outline ? this.snapshot().radius : snapshot?.radius ?? (opening ? style2.borderRadius : radius);
+        outline?.cancel();
+        outline = frame.animate([bounds(from, currentRadius), bounds(to, opening ? radius : style2.borderRadius)], options);
+      },
+      remove() {
+        frame.remove();
+        shell.removeAttribute("data-kd-handoff");
+      }
+    };
+  }
+  __name(handoff, "handoff");
+  function stopMotion(shell) {
+    flights.get(shell)?.cancel();
+  }
+  __name(stopMotion, "stopMotion");
+  function slideNotice(slot, opening, done) {
+    const view = slot.ownerDocument.defaultView;
+    const media = view.matchMedia("(prefers-reduced-motion: reduce)");
+    const from = flights.get(slot)?.progress() ?? (opening ? 0 : 1);
+    stopMotion(slot);
+    if (media.matches || !slot.animate) return done();
+    const timing = opening ? expand : collapse;
+    const animation = slot.animate({
+      gridTemplateRows: [from + "fr", opening ? "1fr" : "0fr"]
+    }, { ...timing, fill: "both" });
+    const timer = view.setTimeout(finish2, timing.duration + 80);
+    function cancel() {
+      flights.delete(slot);
+      view.clearTimeout(timer);
+      media.removeEventListener("change", finish2);
+      animation.cancel();
+    }
+    __name(cancel, "cancel");
+    function finish2() {
+      if (flights.get(slot)?.cancel !== cancel) return;
+      cancel();
+      done();
+    }
+    __name(finish2, "finish");
+    flights.set(slot, { cancel, progress: /* @__PURE__ */ __name(() => Math.min(1, animation.effect.getComputedTiming().progress ?? from), "progress") });
+    media.addEventListener("change", finish2);
+    animation.onfinish = finish2;
+  }
+  __name(slideNotice, "slideNotice");
+  function surface(node) {
+    const { borderRadius, borderColor, backgroundColor, boxShadow } = node.ownerDocument.defaultView.getComputedStyle(node);
+    return { borderRadius, borderColor, backgroundColor, boxShadow };
+  }
+  __name(surface, "surface");
+  function panelFrame({ left, top, width, height }, style2) {
+    return { left: left + "px", top: top + "px", width: width + "px", height: height + "px", ...style2 };
+  }
+  __name(panelFrame, "panelFrame");
+  function panelSource(area, node, keepEntry = false) {
+    if (!node?.isConnected || !node.animate) return;
+    const view = node.ownerDocument.defaultView;
+    if (view.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const previous = flights.get(area);
+    const returning = previous?.returnTo === node && previous.frame.parentElement?.querySelector(".kd-panel-return");
+    const current = returning || previous?.target === node && previous.frame;
+    const source = current || node;
+    const box = current ? current.getBoundingClientRect() : visibleRect(node, { ignoreOpacity: keepEntry });
+    if (!box) return;
+    const origin = { box, style: surface(source) };
+    if (keepEntry) return { ...origin, entry: node, returnBox: previous?.frame.getBoundingClientRect(), reversing: !!returning };
+    const bounds = node.getBoundingClientRect();
+    const copy = node.cloneNode(true);
+    copy.className = "kd-panel-copy";
+    copy.removeAttribute("data-question-id");
+    for (const child of copy.querySelectorAll("[id]")) child.removeAttribute("id");
+    const style2 = view.getComputedStyle(node);
+    Object.assign(copy.style, {
+      display: style2.display,
+      padding: style2.padding,
+      width: bounds.width + "px",
+      left: bounds.left - box.left - 1 + "px",
+      top: bounds.top - box.top - 1 + "px"
+    });
+    return { ...origin, copy, opacity: style2.opacity };
+  }
+  __name(panelSource, "panelSource");
+  function settingsLabel(frame, button, start) {
+    const view = button.ownerDocument.defaultView;
+    const style2 = view.getComputedStyle(button);
+    const label = button.ownerDocument.createElement("span");
+    label.className = frame.classList.contains("kd-panel-return") ? "kd-return-label" : "kd-panel-label";
+    for (const child of button.childNodes) label.append(child.cloneNode(true));
+    Object.assign(label.style, {
+      height: start.height - 2 + "px",
+      paddingInline: style2.paddingInlineStart,
+      font: style2.font,
+      fontWeight: 650,
+      gap: style2.gap
+    });
+    frame.append(label);
+    return { label, style: style2 };
+  }
+  __name(settingsLabel, "settingsLabel");
+  function settingsHandoff(frame, button, effects, reversing) {
+    const { label, style: style2 } = settingsLabel(frame, button, button.getBoundingClientRect());
+    if (reversing) label.style.display = "none";
+    const accent = style2.getPropertyValue("--kd-brand-primary").trim();
+    const fill = style2.getPropertyValue("--kd-surface").trim();
+    const edge = { borderColor: accent, boxShadow: "0 0 0 1px " + accent + ", 0 8px 24px rgb(61 86 229 / 14%)" };
+    effects.push(
+      button.animate([{ opacity: 0 }, { opacity: 0, offset: 0.82 }, { opacity: 1 }], { duration: expand.duration, fill: "both" }),
+      label.animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 175, fill: "both" }),
+      frame.animate(
+        [{ backgroundColor: fill }, { backgroundColor: fill, offset: 0.46 }, { backgroundColor: "transparent" }],
+        { duration: 155, fill: "both" }
+      ),
+      frame.animate(
+        [edge, { ...edge, offset: 0.54 }, { borderColor: "transparent", boxShadow: "none" }],
+        { duration: expand.duration, fill: "both" }
+      )
+    );
+  }
+  __name(settingsHandoff, "settingsHandoff");
+  function returnSection(layer, button, from, local, effects) {
+    const frame = layer.ownerDocument.createElement("div");
+    frame.className = "kd-panel-return";
+    layer.prepend(frame);
+    const destination = /* @__PURE__ */ __name(() => {
+      const rect = visibleRect(button, { ignoreOpacity: true });
+      return rect && local(rect);
+    }, "destination");
+    let end = destination() || center(from);
+    const { label, style: style2 } = settingsLabel(frame, button, end);
+    label.style.color = style2.color;
+    label.style.fontWeight = style2.fontWeight;
+    const edge = surface(button);
+    const arrival = /* @__PURE__ */ __name((box) => panelFrame(box, { ...edge, opacity: box.width ? 1 : 0, borderWidth: box.width ? "1px" : "0px" }), "arrival");
+    const frames = [panelFrame(from, { ...edge, backgroundColor: "var(--kd-surface)" }), arrival(end)];
+    if (end.width) frames.splice(1, 0, { ...panelFrame({
+      ...end,
+      left: from.left,
+      width: Math.min(from.width, end.width * 1.25)
+    }, edge), offset: 0.54 });
+    const path = frame.animate(frames, { ...collapse, fill: "both" });
+    const hide = button.animate({ opacity: [0, 0] }, { duration: collapse.duration, fill: "both" });
+    effects.push(path, hide, label.animate([{ opacity: 0, offset: 0.5 }, { opacity: 1 }], collapse));
+    path.onfinish = () => {
+      frame.remove();
+      hide.cancel();
+    };
+    return () => {
+      if (!frame.isConnected) return;
+      const next = destination() || (end.width ? center(local(frame.getBoundingClientRect())) : end);
+      const progress = path.effect.getComputedTiming().progress ?? 0;
+      if (moved(next, end) && progress < 1) {
+        path.effect.setKeyframes([
+          { ...panelFrame(local(frame.getBoundingClientRect()), surface(frame)), opacity: layer.ownerDocument.defaultView.getComputedStyle(frame).opacity, offset: progress },
+          { ...arrival(next), offset: 1 }
+        ]);
+        end = next;
+      }
+    };
+  }
+  __name(returnSection, "returnSection");
+  function transitionPanel(area, origin, target, opening, done = () => {
+  }) {
+    stopMotion(area);
+    if (!origin || !area?.isConnected) return done();
+    const view = area.ownerDocument.defaultView;
+    const media = view.matchMedia("(prefers-reduced-motion: reduce)");
+    if (media.matches) return done();
+    const layer = area.ownerDocument.createElement("div");
+    layer.className = "kd-panel-layer" + (origin.entry ? " is-settings" : "");
+    layer.inert = true;
+    layer.setAttribute("aria-hidden", "true");
+    const frame = area.ownerDocument.createElement("div");
+    frame.className = "kd-panel-frame";
+    layer.append(frame);
+    area.after(layer);
+    const timing = opening ? expand : collapse;
+    const focusRegion = origin.entry ? target : area;
+    const effects = [];
+    let timer, raf;
+    function cancel() {
+      if (flights.get(area)?.frame !== frame) return;
+      flights.delete(area);
+      view.clearTimeout(timer);
+      view.cancelAnimationFrame(raf);
+      media.removeEventListener("change", finish2);
+      focusRegion.removeEventListener("focusin", finish2);
+      for (const effect of effects) effect.cancel();
+      layer.remove();
+    }
+    __name(cancel, "cancel");
+    function finish2() {
+      if (flights.get(area)?.frame !== frame) return;
+      cancel();
+      done();
+    }
+    __name(finish2, "finish");
+    flights.set(area, { frame, cancel, target, returnTo: origin.returnTo });
+    const local = /* @__PURE__ */ __name((box) => {
+      const parent = layer.getBoundingClientRect();
+      const sx = layer.offsetWidth / parent.width, sy = layer.offsetHeight / parent.height;
+      return {
+        left: (box.left - parent.left) * sx,
+        top: (box.top - parent.top) * sy,
+        width: box.width * sx,
+        height: box.height * sy
+      };
+    }, "local");
+    const start = local(origin.box);
+    const endStyle = target ? surface(target) : origin.style;
+    let lost, path;
+    const destination = /* @__PURE__ */ __name(() => {
+      const box = visibleRect(target, { ignoreOpacity: true });
+      if (box) {
+        lost = null;
+        return local(box);
+      }
+      return lost ??= center(path ? local(frame.getBoundingClientRect()) : start);
+    }, "destination");
+    let end = destination();
+    if (opening && !end.width) return finish2();
+    if (origin.copy) {
+      frame.append(origin.copy);
+      effects.push(origin.copy.animate({ opacity: [origin.opacity, 0] }, { duration: opening ? 145 : 180, easing: "ease-out", fill: "both" }));
+    }
+    if (opening) endStyle.backgroundColor = "transparent";
+    const outline = /* @__PURE__ */ __name((rect) => panelFrame(rect, { ...endStyle, borderWidth: rect.width ? "1px" : "0px" }), "outline");
+    const frames = [panelFrame(start, origin.style), outline(end)];
+    const exitOffset = 0.46;
+    let exit;
+    if (origin.entry && !origin.reversing) {
+      exit = { ...start, left: end.left, width: Math.min(end.width, start.width * 1.25) };
+      frames.splice(1, 0, { ...panelFrame(exit, origin.style), offset: exitOffset });
+    }
+    const followReturn = origin.returnTo && returnSection(
+      layer,
+      origin.returnTo,
+      origin.returnBox ? local(origin.returnBox) : end,
+      local,
+      effects
+    );
+    path = frame.animate(frames, { ...timing, fill: "both" });
+    if (origin.entry) settingsHandoff(frame, origin.entry, effects, origin.reversing);
+    effects.push(path, frame.animate(
+      [{ opacity: 1, offset: opening ? 0.6 : 0.46 }, { opacity: 0 }],
+      { duration: timing.duration, fill: "both" }
+    ));
+    let reveal;
+    const inset = /* @__PURE__ */ __name((rect, box) => {
+      const top = rect.top - box.top, left = rect.left - box.left;
+      return "inset(" + [top, box.width - rect.width - left, box.height - rect.height - top, left].map((n) => n + "px").join(" ") + " round " + endStyle.borderRadius + ")";
+    }, "inset");
+    if (target) {
+      const box = local(target.getBoundingClientRect());
+      const clips = [{ clipPath: inset(start, box) }, { clipPath: inset(end, box) }];
+      if (exit) clips.splice(1, 0, { clipPath: inset(exit, box), offset: exitOffset });
+      reveal = target.animate(clips, { ...timing, fill: "both" });
+      effects.push(reveal, target.animate({ opacity: [0, 1] }, {
+        delay: origin.entry ? 120 : opening ? 85 : 130,
+        duration: opening ? 215 : 170,
+        easing: "ease",
+        fill: "both"
+      }));
+    }
+    function track() {
+      followReturn?.();
+      const next = destination();
+      const progress = path.effect.getComputedTiming().progress ?? 0;
+      if (moved(end, next) && progress < 1) {
+        const current = local(frame.getBoundingClientRect());
+        if (reveal) {
+          const box = local(target.getBoundingClientRect());
+          reveal.effect.setKeyframes([
+            { clipPath: inset(current, box), offset: progress },
+            { clipPath: inset(next, box), offset: 1 }
+          ]);
+        }
+        path.effect.setKeyframes([
+          { ...panelFrame(current, surface(frame)), offset: progress },
+          { ...outline(next), offset: 1 }
+        ]);
+        end = next;
+      }
+      raf = view.requestAnimationFrame(track);
+    }
+    __name(track, "track");
+    path.onfinish = finish2;
+    raf = view.requestAnimationFrame(track);
+    timer = view.setTimeout(finish2, timing.duration + 80);
+    media.addEventListener("change", finish2);
+    focusRegion.addEventListener("focusin", finish2);
+    return cancel;
+  }
+  __name(transitionPanel, "transitionPanel");
+  function move(shell, source, opening, done = () => {
+  }) {
+    const view = shell.ownerDocument.defaultView;
+    const media = view.matchMedia("(prefers-reduced-motion: reduce)");
+    const chevron = Array.from(source.strokes || [], (stroke, i) => {
+      const from = view.getComputedStyle(stroke).rotate;
+      const to = (i === 0 ? 35 : -35) * (opening ? -1 : 1) + "deg";
+      stroke.style.rotate = to;
+      return { stroke, from, to };
+    });
+    const mask = shell.parentElement?.matches(".kd-overlay") ? shell.parentElement : null;
+    const background = mask && view.getComputedStyle(mask).backgroundColor;
+    mask?.classList.toggle("is-open", opening);
+    if (media.matches || !shell.animate) {
+      stopMotion(shell);
+      return done();
+    }
+    const previous = flights.get(shell);
+    const { menu } = source;
+    const fresh = opening && !previous;
+    const currentSurface = menu && !fresh && surface(shell);
+    const contentOpacity = menu && (fresh ? 0 : view.getComputedStyle(menu.content).opacity);
+    const snapshot = previous?.outline?.snapshot();
+    const before = shell.getBoundingClientRect();
+    const descendants = !opening && shell.matches("[aria-modal=true]") ? [...shell.querySelectorAll("[aria-modal=true]")].map((child) => ({
+      child,
+      current: view.getComputedStyle(child).transform,
+      alpha: view.getComputedStyle(child).opacity
+    })) : [];
+    const opacity = view.getComputedStyle(shell).opacity;
+    previous?.cancel();
+    const base = shell.getBoundingClientRect();
+    let anchor = opening ? source.initial || source.rect() : source.rect();
+    if (opening && !anchor || !base.width || !base.height) return done();
+    anchor ??= center(before);
+    const timing = opening ? expand : collapse;
+    const deadline = view.performance.now() + timing.duration;
+    const effects = chevron.map(({ stroke, from, to }) => stroke.animate({ rotate: [from, to] }, { duration: timing.duration, easing: "ease-in-out", fill: "both" }));
+    const entry = shell.matches("[aria-modal=true]") && source.button?.();
+    let outline = entry && entry === source.element() ? handoff(shell, entry, opening, timing, snapshot) : null;
+    let frame, timer, path, fade;
+    function fadeTo(value, duration) {
+      const from = view.getComputedStyle(shell).opacity;
+      fade?.cancel();
+      fade = shell.animate([{ opacity: from }, { opacity: value }], { duration, fill: "both" });
+    }
+    __name(fadeTo, "fadeTo");
+    function cancel() {
+      outline?.remove();
+      flights.delete(shell);
+      view.cancelAnimationFrame(frame);
+      view.clearTimeout(timer);
+      media.removeEventListener("change", finish2);
+      fade?.cancel();
+      path?.cancel();
+      for (const effect of effects) effect.cancel();
+    }
+    __name(cancel, "cancel");
+    function finish2() {
+      if (flights.get(shell)?.cancel !== cancel) return;
+      cancel();
+      if (!opening) shell.style.visibility = "hidden";
+      done();
+    }
+    __name(finish2, "finish");
+    flights.set(shell, { cancel, get outline() {
+      return outline;
+    } });
+    media.addEventListener("change", finish2);
+    function travel(from, layout, duration) {
+      const options = { duration, easing: timing.easing, fill: "both" };
+      path = shell.animate([
+        { transform: transform(layout, from) },
+        { transform: opening ? "none" : transform(layout, anchor) }
+      ], options);
+      outline?.travel(from, opening ? layout : anchor, options);
+      path.onfinish = (event) => {
+        if (event.target === path) finish2();
+      };
+    }
+    __name(travel, "travel");
+    if (menu) {
+      let followMenu = function() {
+        const node = !opening && source.element();
+        const next = opening ? menu.layout() : visibleRect(node) || (target.width ? center(shell.getBoundingClientRect()) : target);
+        const style2 = opening ? destination : node ? surface(node) : { ...destination, borderWidth: "0px" };
+        if (Boolean(next.width) !== Boolean(target.width)) fadeTo(next.width ? 1 : 0, Math.max(0, deadline - view.performance.now()));
+        const changed = moved(target, next) || Object.keys(style2).some((key) => style2[key] !== destination[key]);
+        const progress = path.effect.getComputedTiming().progress ?? 0;
+        if (changed && progress < 1) {
+          if (!opening) menu.expose(next, style2.borderRadius);
+          path.effect.setKeyframes([
+            {
+              ...panelFrame(shell.getBoundingClientRect(), surface(shell)),
+              borderWidth: view.getComputedStyle(shell).borderWidth,
+              offset: progress
+            },
+            { ...panelFrame(next, style2), offset: 1 }
+          ]);
+          target = next;
+          destination = style2;
+        }
+        frame = view.requestAnimationFrame(followMenu);
+      };
+      __name(followMenu, "followMenu");
+      const anchorNode = source.element();
+      if (opening && (!anchorNode || !menu.layout())) return finish2();
+      const entryStyle = anchorNode ? surface(anchorNode) : { ...currentSurface, borderWidth: "0px" };
+      let destination = opening ? surface(shell) : entryStyle;
+      let target = opening ? menu.layout() : anchor;
+      if (!opening) {
+        menu.expose(anchor, entryStyle.borderRadius);
+        if (!anchor.width) fadeTo(0, timing.duration);
+      } else if (+opacity < 1) fadeTo(1, timing.duration);
+      path = shell.animate([
+        panelFrame(fresh ? anchor : before, fresh ? entryStyle : currentSurface),
+        panelFrame(target, destination)
+      ], { ...timing, fill: "both" });
+      path.onfinish = finish2;
+      effects.push(menu.content.animate({ opacity: [contentOpacity, opening ? 1 : 0] }, {
+        duration: opening ? 240 : 120,
+        easing: opening ? "ease" : "ease-out",
+        delay: fresh ? 90 : 0,
+        fill: "both"
+      }));
+      frame = view.requestAnimationFrame(followMenu);
+    } else {
+      travel(fresh ? anchor : before, base, timing.duration);
+      if (!opening && !outline) fadeTo(0, source.descendant ? 210 : timing.duration);
+      if (opening && (!outline || +opacity < 1)) effects.push(shell.animate([
+        { opacity: fresh ? 0.15 : opacity },
+        { opacity: 1 }
+      ], { duration: 200, fill: "both" }));
+    }
+    if (mask) {
+      effects.push(mask.animate([
+        { backgroundColor: background },
+        { backgroundColor: view.getComputedStyle(mask).backgroundColor }
+      ], { duration: 200, fill: "both" }));
+    }
+    if (!opening && !menu) {
+      let track = function() {
+        const remaining = deadline - view.performance.now();
+        if (remaining <= 0) return;
+        const current = shell.getBoundingClientRect();
+        const next = source.rect() || (anchor.width ? center(current) : anchor);
+        const button = shell.matches("[aria-modal=true]") && source.button?.();
+        const transfer = button && button === source.element();
+        const changed = Boolean(transfer) !== Boolean(outline);
+        if (changed) {
+          outline?.remove();
+          outline = transfer ? handoff(shell, button, false, { duration: remaining }) : null;
+          fadeTo(transfer ? 1 : 0, remaining);
+        }
+        const matrix = new view.DOMMatrixReadOnly(view.getComputedStyle(shell).transform);
+        if (!matrix.a || !matrix.d) return;
+        const box = {
+          left: current.left - matrix.e,
+          top: current.top - matrix.f,
+          width: current.width / matrix.a,
+          height: current.height / matrix.d
+        };
+        if (changed || moved(next, anchor) || moved(box, layout)) {
+          path.cancel();
+          anchor = next;
+          layout = box;
+          travel(current, layout, remaining);
+        }
+        frame = view.requestAnimationFrame(track);
+      };
+      __name(track, "track");
+      for (const list of shell.querySelectorAll(".kd-dropdown-list[aria-hidden=false],.kd-dropdown-list[data-returning]")) {
+        move(list, { rect: /* @__PURE__ */ __name(() => anchor, "rect"), descendant: true }, false);
+        effects.push({ cancel: /* @__PURE__ */ __name(() => stopMotion(list), "cancel") });
+      }
+      for (const { child, current, alpha } of descendants) {
+        stopMotion(child);
+        const box = child.getBoundingClientRect();
+        if (!box.width || !box.height) continue;
+        effects.push(child.animate(
+          [{ transform: current }, { transform: transform(box, before) }],
+          { ...collapse, fill: "both" }
+        ), child.animate(
+          [{ opacity: alpha }, { opacity: 0 }],
+          { duration: 210, fill: "both" }
+        ));
+      }
+      let layout = base;
+      frame = view.requestAnimationFrame(track);
+    }
+    timer = view.setTimeout(finish2, timing.duration + 80);
+  }
+  __name(move, "move");
+  function lockDialog(node, source) {
+    const page = node.parentElement.closest("[aria-modal=true],.kd-page");
+    const document2 = node.ownerDocument;
+    const siblings = /* @__PURE__ */ new Set();
+    let origin;
+    function sync() {
+      if (!page.contains(node)) return;
+      const button = source.button();
+      if (origin !== button) {
+        origin?.removeAttribute("data-kd-origin");
+        origin = button;
+        origin?.setAttribute("data-kd-origin", "");
+      }
+      for (let branch = node; branch !== page; branch = branch.parentElement) {
+        for (const sibling of branch.parentElement.children) {
+          if (sibling === branch || sibling.tagName === "STYLE") continue;
+          siblings.add(sibling);
+          sibling.inert = true;
+        }
+      }
+    }
+    __name(sync, "sync");
+    const blockBackground = /* @__PURE__ */ __name((event) => {
+      if (!top()) return;
+      if (!node.contains(event.target) || node.hasAttribute("data-returning")) event.preventDefault();
+    }, "blockBackground");
+    const top = /* @__PURE__ */ __name(() => !node.querySelector("[aria-modal=true]:not([inert])"), "top");
+    const contain = /* @__PURE__ */ __name((event) => {
+      if (top() && !node.contains(event.target)) {
+        event.preventDefault();
+        node.focus({ preventScroll: true });
+      }
+    }, "contain");
+    const suppress = /* @__PURE__ */ __name((event) => {
+      if (!node.hasAttribute("data-returning")) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, "suppress");
+    node.addEventListener("keydown", suppress, true);
+    node.addEventListener("click", suppress, true);
+    const events = ["wheel", "touchmove"];
+    for (const type of events) page.addEventListener(type, blockBackground, { capture: true, passive: false });
+    sync();
+    const observer = new document2.defaultView.MutationObserver(sync);
+    observer.observe(page, { childList: true, subtree: true });
+    document2.addEventListener("focusin", contain, true);
+    if (top()) node.focus({ preventScroll: true });
+    return {
+      sync,
+      release() {
+        observer.disconnect();
+        origin?.removeAttribute("data-kd-origin");
+        node.removeEventListener("keydown", suppress, true);
+        node.removeEventListener("click", suppress, true);
+        for (const type of events) page.removeEventListener(type, blockBackground, true);
+        document2.removeEventListener("focusin", contain, true);
+        for (const sibling of siblings) sibling.inert = false;
+      }
+    };
+  }
+  __name(lockDialog, "lockDialog");
+
+  // ui/dropdown.js
+  function exposeButton(layer, box, radius) {
+    const { left: x, top: y, width, height } = box;
+    if (!width || !height) {
+      layer.style.clipPath = "none";
+      return;
+    }
+    const right = x + width, bottom = y + height;
+    const r2 = Math.min(parseFloat(radius) || 0, width / 2, height / 2);
+    const arc = `A${r2} ${r2} 0 0 1`;
+    const hole = [
+      `M${x + r2} ${y} H${right - r2} ${arc} ${right} ${y + r2}`,
+      `V${bottom - r2} ${arc} ${right - r2} ${bottom}`,
+      `H${x + r2} ${arc} ${x} ${bottom - r2}`,
+      `V${y + r2} ${arc} ${x + r2} ${y} Z`
+    ].join(" ");
+    layer.style.clipPath = `path(evenodd, "M0 0 H${layer.clientWidth} V${layer.clientHeight} H0 Z ${hole}")`;
+  }
+  __name(exposeButton, "exposeButton");
+  function createDropdown(React, window) {
+    if (!window?.HTMLElement?.prototype.showPopover) return "select";
+    const { createElement: h2, useId, useLayoutEffect, useRef, useState } = React;
+    return /* @__PURE__ */ __name(function Dropdown({ value, children, disabled, className, onChange, "aria-label": label }) {
+      const id = useId();
+      const button = useRef(null);
+      const menu = useRef(null);
+      const anchor = useRef(null);
+      const restoreAfterSave = useRef(false);
+      const search2 = useRef({ text: "", time: 0 });
+      const [phase, setPhase] = useState("closed");
+      const [cursor, setCursor] = useState(-1);
+      const open = phase === "open";
+      const options = React.Children.toArray(children).map(({ props }) => ({
+        value: String(props.value ?? props.children),
+        text: String(props.children),
+        disabled: props.disabled
+      }));
+      const selected = options.findIndex((item) => item.value === String(value));
+      const enabled = options.flatMap((item, i) => item.disabled ? [] : [i]);
+      const active = enabled.includes(cursor) ? cursor : enabled[0];
+      const close = /* @__PURE__ */ __name(() => setPhase((current) => current === "open" ? "closing" : current), "close");
+      const show = /* @__PURE__ */ __name((index = selected) => {
+        if (!enabled.length || button.current.matches(":disabled")) return;
+        button.current.focus({ preventScroll: true });
+        setCursor(enabled.includes(index) ? index : enabled[0]);
+        setPhase("open");
+      }, "show");
+      const choose = /* @__PURE__ */ __name((index) => {
+        if (!open || !enabled.includes(index) || button.current.matches(":disabled")) return;
+        close();
+        if (selected !== index) {
+          restoreAfterSave.current = true;
+          onChange({ target: { value: options[index].value } });
+        }
+      }, "choose");
+      useLayoutEffect(() => {
+        if (!restoreAfterSave.current || disabled) return;
+        restoreAfterSave.current = false;
+        if (window.document.activeElement === window.document.body) button.current.focus({ preventScroll: true });
+      }, [disabled, phase]);
+      useLayoutEffect(() => {
+        const panel = menu.current;
+        return () => stopMotion(panel);
+      }, []);
+      useLayoutEffect(() => {
+        if (phase === "closed") return;
+        const trigger = button.current;
+        const panel = menu.current;
+        const layer = panel.parentElement;
+        const content = panel.firstElementChild;
+        if (!open) {
+          if (trigger.closest("[aria-modal=true][data-returning]")) return;
+          move(panel, anchor.current, false, () => {
+            layer.hidePopover();
+            setPhase("closed");
+          });
+          return;
+        }
+        panel.style.visibility = "";
+        if (!layer.matches(":popover-open")) layer.showPopover();
+        const source = sourceFor(panel, trigger);
+        const border = panel.clientLeft * 2;
+        let last, layout;
+        function place() {
+          if (trigger.matches(":disabled") || trigger.closest("[inert],[data-returning]")) return close();
+          const { innerWidth, innerHeight } = window;
+          const raw = trigger.getBoundingClientRect();
+          const key = [raw.left, raw.top, raw.width, raw.height, innerWidth, innerHeight, content.scrollHeight, content.offsetWidth];
+          if (last && key.every((n, i) => n === last[i])) return;
+          last = key;
+          const box = visibleRect(trigger);
+          if (!box) return close();
+          exposeButton(layer, box, window.getComputedStyle(trigger).borderRadius);
+          content.style.minWidth = Math.max(0, Math.min(box.width, innerWidth - 16) - border) + "px";
+          const below = innerHeight - box.top - box.height - 14;
+          const above = below < Math.min(300, content.scrollHeight + border) && box.top - 14 > below;
+          content.style.maxHeight = Math.max(0, Math.min(300, above ? box.top - 14 : below) - border) + "px";
+          const bounds = content.getBoundingClientRect();
+          const width = bounds.width + border, height = bounds.height + border;
+          const left = Math.max(8, Math.min(box.left, innerWidth - width - 8));
+          const top = above ? box.top - 6 - height : box.top + box.height + 6;
+          layout = { left, top, width, height };
+          panel.style.left = left + "px";
+          panel.style.top = top + "px";
+        }
+        __name(place, "place");
+        place();
+        anchor.current = {
+          ...source,
+          strokes: trigger.querySelectorAll(".kd-chevron > span"),
+          menu: { content, layout: /* @__PURE__ */ __name(() => layout, "layout"), expose: /* @__PURE__ */ __name((box, radius) => exposeButton(layer, box, radius), "expose") }
+        };
+        move(panel, anchor.current, true);
+        const outside = /* @__PURE__ */ __name((event) => {
+          if (!trigger.contains(event.target) && !panel.contains(event.target)) close();
+        }, "outside");
+        let frame;
+        function follow() {
+          place();
+          frame = window.requestAnimationFrame(follow);
+        }
+        __name(follow, "follow");
+        frame = window.requestAnimationFrame(follow);
+        window.addEventListener("pointerdown", outside, true);
+        return () => {
+          window.cancelAnimationFrame(frame);
+          window.removeEventListener("pointerdown", outside, true);
+        };
+      }, [phase]);
+      useLayoutEffect(() => {
+        if (!open) return;
+        const panel = menu.current.firstElementChild;
+        const item = panel.children[active];
+        if (!item) return close();
+        const top = item.offsetTop;
+        const bottom = top + item.offsetHeight;
+        if (top < panel.scrollTop) panel.scrollTop = top;
+        if (bottom > panel.scrollTop + panel.clientHeight) panel.scrollTop = bottom - panel.clientHeight;
+      }, [open, active]);
+      const onKeyDown = /* @__PURE__ */ __name((event) => {
+        if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey) return;
+        const { key } = event;
+        if (key === "Tab") {
+          close();
+          return;
+        }
+        if (key === "Escape" && phase !== "closed") {
+          event.stopPropagation();
+          event.preventDefault();
+          close();
+          return;
+        }
+        if (!enabled.length) return;
+        const next = enabled.indexOf(active);
+        if (key === "Enter" || key === " ") {
+          if (!event.repeat) open ? choose(active) : show();
+        } else if (key === "ArrowDown" || key === "ArrowUp") {
+          const delta = key === "ArrowDown" ? 1 : -1;
+          if (!open) show(selected >= 0 ? selected : enabled[delta > 0 ? 0 : enabled.length - 1]);
+          else setCursor(enabled[(next + delta + enabled.length) % enabled.length]);
+        } else if (key === "Home" || key === "End") {
+          show(key === "Home" ? enabled[0] : enabled.at(-1));
+        } else if (key.length === 1 && !event.altKey) {
+          const now = window.performance.now();
+          const text = (now - search2.current.time < 700 ? search2.current.text : "") + key.toLowerCase();
+          search2.current = { text, time: now };
+          const match = enabled.find((i) => options[i].text.toLowerCase().startsWith(text));
+          if (match !== void 0) show(match);
+        } else return;
+        event.preventDefault();
+        event.stopPropagation();
+      }, "onKeyDown");
+      return h2(
+        React.Fragment,
+        null,
+        h2(
+          "button",
+          {
+            ref: button,
+            type: "button",
+            role: "combobox",
+            className,
+            disabled: disabled || !enabled.length,
+            "aria-label": label,
+            "aria-haspopup": "listbox",
+            "aria-expanded": open,
+            "aria-controls": id,
+            "aria-activedescendant": open && active != null ? id + "-" + active : void 0,
+            onClick: /* @__PURE__ */ __name(() => open ? close() : show(), "onClick"),
+            onKeyDown,
+            onBlur: close
+          },
+          h2("span", { className: "kd-select-value" }, (options[selected] || options[0])?.text),
+          h2("span", { className: "kd-chevron", "aria-hidden": true }, h2("span"), h2("span"))
+        ),
+        h2(
+          "span",
+          { className: "kd-dropdown-layer", popover: "manual" },
+          h2("span", {
+            id,
+            ref: menu,
+            role: "listbox",
+            className: "kd-dropdown-list",
+            "aria-label": label,
+            "aria-hidden": !open,
+            "data-returning": phase === "closing" ? "" : void 0,
+            onMouseDown: /* @__PURE__ */ __name((event) => event.preventDefault(), "onMouseDown"),
+            // Suppress the enclosing label's default click on the trigger.
+            onClick: /* @__PURE__ */ __name((event) => event.preventDefault(), "onClick")
+          }, h2("span", { className: "kd-dropdown-content" }, phase !== "closed" && options.map((item, i) => h2("span", {
+            key: item.value,
+            id: id + "-" + i,
+            role: "option",
+            "aria-selected": selected === i,
+            "aria-disabled": item.disabled,
+            className: active === i ? "is-current" : void 0,
+            onMouseMove: /* @__PURE__ */ __name(() => {
+              if (!item.disabled && i !== active) setCursor(i);
+            }, "onMouseMove"),
+            onClick: /* @__PURE__ */ __name(() => choose(i), "onClick")
+          }, item.text))))
+        )
+      );
+    }, "Dropdown");
+  }
+  __name(createDropdown, "createDropdown");
+
   // lib/import-limits.js
   var BANK_PDF_BYTES = 40 * 1024 * 1024;
   var BANK_TEXT_LIMIT = 6 * 1024 * 1024;
@@ -10366,7 +11777,7 @@ ${lines[index]}`;
   __name(safeHttpUrl, "safeHttpUrl");
 
   // ui/fullscreen.js
-  function fullscreen(h2, Icon, { title, onClose, detail, settings = false, locked, dialog, focus, inert }, content) {
+  function fullscreen(h2, Icon, { title, onClose, detail, settings = false, locked, dialog, focus, inert, nested }, content) {
     return h2(
       "section",
       {
@@ -10400,7 +11811,7 @@ ${lines[index]}`;
         detail
       ),
       content,
-      dialog
+      nested
     );
   }
   __name(fullscreen, "fullscreen");
@@ -10408,13 +11819,15 @@ ${lines[index]}`;
   // ui/components.js
   var MEMORY_PREVIEW_NOTE = "此功能仍在开发中。作答记录较少时，可能无法识别薄弱点。AI 给出的分析或知识点归并建议也可能不准确。";
   function createComponents(React, { window, rpc, Markdown, useMathJaxStatus }) {
+    const Dropdown = createDropdown(React, window);
+    const ClockSettings = createClockSettings(React, Dropdown);
     const { createElement: h2, useState, useEffect, useRef, useMemo, useCallback, useId } = React;
     const useLayoutEffect = React.useLayoutEffect ?? useEffect;
     const inert = inertAttribute(React);
     const ICON_PATHS = {
       close: "M6 6l12 12M18 6L6 18",
       star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z",
-      refresh: "M20 11a8 8 0 1 0-2.6 5.9M20 5v6h-6",
+      refresh: "M17.5 18a8.485 8.485 0 1 1 0-12L21 9.5M15.5 9.5H21V4",
       check: "M4 12.5l5 5L20 6.5",
       x: "M6 6l12 12M18 6L6 18",
       chevron: "M9 6l6 6-6 6",
@@ -10452,7 +11865,7 @@ ${lines[index]}`;
       }, h2("path", { d: path }));
     }
     __name(Icon, "Icon");
-    function Btn({ children, onClick, variant = "default", disabled, title, small, type = "button", ariaLabel, ariaDescribedBy, ariaExpanded }) {
+    function Btn({ children, onClick, variant = "default", disabled, title, small, type = "button", ariaLabel, ariaDescribedBy, ariaExpanded, motionId }) {
       return h2("button", {
         type,
         className: `kd-btn kd-btn-${variant}${small ? " kd-btn-sm" : ""}`,
@@ -10461,7 +11874,8 @@ ${lines[index]}`;
         title,
         "aria-label": ariaLabel,
         "aria-describedby": ariaDescribedBy,
-        "aria-expanded": ariaExpanded
+        "aria-expanded": ariaExpanded,
+        "data-motion-id": motionId
       }, children);
     }
     __name(Btn, "Btn");
@@ -10480,48 +11894,86 @@ ${lines[index]}`;
       );
     }
     __name(EmptyState, "EmptyState");
-    function Presence({ children }) {
+    function Presence({ children, trigger, onExit }) {
       const active = Array.isArray(children) ? children.some(Boolean) : Boolean(children);
-      const [retained, setRetained] = useState(children);
-      useEffect(() => {
-        if (active) {
-          setRetained(children);
-          return void 0;
+      const wrapper = useRef(null);
+      const retained = useRef(null);
+      const layer = useRef(null);
+      const [, refresh] = useState(0);
+      useLayoutEffect(() => () => {
+        const current = layer.current;
+        if (!current) return;
+        stopMotion(current.shell);
+        current.lock.release();
+        layer.current = null;
+      }, []);
+      useLayoutEffect(() => {
+        if (active) retained.current = children;
+        const shell = wrapper.current?.querySelector("[aria-modal=true]");
+        let current = layer.current;
+        if (current && current.shell !== shell) {
+          stopMotion(current.shell);
+          current.lock.release();
+          layer.current = current = null;
         }
-        const timer = setTimeout(() => setRetained([]), 160);
-        return () => clearTimeout(timer);
-      }, [children, active]);
-      return h2(
-        "div",
-        { className: "kd-presence" + (active ? "" : " is-leaving"), inert: active ? void 0 : inert },
-        active ? children : retained
-      );
+        if (!shell) return;
+        if (!current) {
+          const source = sourceFor(shell, trigger);
+          layer.current = current = { shell, source, lock: lockDialog(shell, source) };
+        }
+        current.lock.sync();
+        if (active === current.active) return;
+        current.active = active;
+        shell.toggleAttribute("data-returning", !active);
+        shell.style.visibility = "";
+        if (active) {
+          move(shell, current.source, true);
+          return;
+        }
+        move(shell, current.source, false, () => {
+          current.lock.release();
+          layer.current = retained.current = null;
+          shell.inert = true;
+          current.source.focus();
+          refresh((value) => value + 1);
+          onExit?.(current.source.button());
+        });
+      });
+      return h2("div", { ref: wrapper, className: "kd-presence" }, active ? children : retained.current);
     }
     __name(Presence, "Presence");
     function NotificationBanner({ id, message, tone = "ok", onUndo, onDismiss }) {
       const [phase, setPhase] = useState("visible");
       const [hovering, setHovering] = useState(false);
       const [focused, setFocused] = useState(false);
-      const remaining = useRef(onUndo || tone !== "ok" ? 8e3 : 5e3);
+      const slot = useRef(null);
+      const remaining = useRef(2e3);
+      useLayoutEffect(() => {
+        const node = slot.current;
+        if (!node || phase === "hidden") return;
+        slideNotice(node, phase === "visible", () => {
+          if (phase !== "leaving") return;
+          setPhase("hidden");
+          onDismiss?.(id);
+        });
+      }, [phase]);
+      useLayoutEffect(() => {
+        const node = slot.current;
+        return () => stopMotion(node);
+      }, []);
       useEffect(() => {
-        if (phase === "hidden" || phase === "visible" && (hovering || focused)) return void 0;
+        if (phase !== "visible" || hovering || focused) return;
         const started = window.performance.now();
-        const timeout = window.setTimeout(() => {
-          if (phase === "visible") setPhase("leaving");
-          else {
-            setPhase("hidden");
-            onDismiss?.(id);
-          }
-        }, phase === "visible" ? remaining.current : 180);
+        const timeout = window.setTimeout(() => setPhase("leaving"), remaining.current);
         return () => {
           window.clearTimeout(timeout);
-          if (phase === "visible") remaining.current = Math.max(0, remaining.current - (window.performance.now() - started));
+          remaining.current = Math.max(0, remaining.current - (window.performance.now() - started));
         };
-      }, [phase, hovering, focused, onDismiss, id]);
+      }, [phase, hovering, focused]);
       if (phase === "hidden") return null;
       return h2(
         "div",
-        { className: "kd-notification-slot" + (phase === "leaving" ? " is-leaving" : "") },
+        { ref: slot, inert: phase === "leaving" ? inert : void 0, className: "kd-notification-slot" + (phase === "leaving" ? " is-leaving" : "") },
         h2(
           "div",
           { className: "kd-notification-clip" },
@@ -10529,6 +11981,11 @@ ${lines[index]}`;
             "div",
             {
               className: `kd-notification kd-notification-${tone}${phase === "leaving" ? " is-leaving" : ""}`,
+              onKeyDown: /* @__PURE__ */ __name((event) => {
+                if (event.key !== "Escape" || event.nativeEvent?.isComposing) return;
+                event.stopPropagation();
+                if (!event.repeat) setPhase("leaving");
+              }, "onKeyDown"),
               onMouseEnter: phase === "visible" ? () => setHovering(true) : void 0,
               onMouseLeave: phase === "visible" ? () => setHovering(false) : void 0,
               onFocus: /* @__PURE__ */ __name(() => setFocused(true), "onFocus"),
@@ -10552,48 +12009,22 @@ ${lines[index]}`;
       );
     }
     __name(NotificationBanner, "NotificationBanner");
-    function useDialogFocus(enabled, onEscape, returnFocus) {
+    function useDialogFocus(onEscape) {
       const ref = useRef(null);
-      useLayoutEffect(() => {
-        const node = ref.current;
-        if (!enabled || !node) return void 0;
-        const document2 = node.ownerDocument;
-        const trigger = returnFocus || document2.activeElement;
-        const parentDialog = node.parentElement.closest('[aria-modal="true"]');
-        const inertSiblings = [];
-        if (parentDialog) {
-          for (let branch = node.parentElement; branch !== parentDialog; branch = branch.parentElement) {
-            for (const sibling of branch.parentElement.children) {
-              if (sibling === branch || sibling.inert) continue;
-              sibling.inert = true;
-              inertSiblings.push(sibling);
-            }
-          }
-        }
-        node.focus({ preventScroll: true });
-        return () => {
-          for (const sibling of inertSiblings) sibling.inert = false;
-          queueMicrotask(() => {
-            if (trigger?.isConnected && (document2.activeElement === document2.body || node.contains(document2.activeElement))) {
-              trigger.focus({ preventScroll: true });
-            }
-          });
-        };
-      }, [enabled, returnFocus]);
       const onKeyDown = /* @__PURE__ */ __name((event) => {
         const node = event.currentTarget;
-        if (event.defaultPrevented || event.isComposing || event.target.closest('[aria-modal="true"]') !== node) return;
-        if (event.key === "Escape" && onEscape) {
+        if (event.defaultPrevented || event.isComposing || event.nativeEvent?.isComposing || event.target.closest('[aria-modal="true"]') !== node) return;
+        if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          onEscape();
+          if (!event.repeat && !node.hasAttribute?.("data-returning")) onEscape?.();
         }
         if (event.key !== "Tab") return;
-        const controls = [...node.querySelectorAll("button,input,select,textarea,a[href],[tabindex],summary")].filter((element) => element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[inert]") && element.getClientRects().length > 0);
-        const edge = event.shiftKey ? controls[0] : controls.at(-1);
-        if (event.target === edge || !controls.includes(event.target)) {
+        const controls2 = [...node.querySelectorAll("button,input,select,textarea,a[href],[tabindex],summary")].filter((element) => element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[inert]") && element.getClientRects().length > 0);
+        const edge = event.shiftKey ? controls2[0] : controls2.at(-1);
+        if (event.target === edge || !controls2.includes(event.target)) {
           event.preventDefault();
-          const next = (event.shiftKey ? controls.at(-1) : controls[0]) || node;
+          const next = (event.shiftKey ? controls2.at(-1) : controls2[0]) || node;
           next.focus();
         }
       }, "onKeyDown");
@@ -10610,11 +12041,11 @@ ${lines[index]}`;
       wide,
       embedded = false,
       locked = false,
-      explicitClose = false,
-      returnFocus,
+      onDialogExit,
+      dialogTrigger,
       sectionClassName = ""
     }) {
-      const focus = useDialogFocus(!embedded, !locked && !dialog ? onClose : void 0, returnFocus);
+      const focus = useDialogFocus(!locked && !dialog ? onClose : void 0);
       useLayoutEffect(() => {
         if (locked && !dialog) focus.ref.current?.focus({ preventScroll: true });
       }, [locked, dialog]);
@@ -10631,13 +12062,13 @@ ${lines[index]}`;
         ),
         body,
         actions,
-        dialog
+        h2(Presence, { trigger: dialogTrigger, onExit: onDialogExit }, dialog)
       );
       return h2("div", {
         className: "kd-overlay",
-        onMouseDown: explicitClose || dialog ? void 0 : (event) => {
-          if (!locked && event.target === event.currentTarget) onClose();
-        }
+        onPointerDown: /* @__PURE__ */ __name((event) => {
+          if (event.target === event.currentTarget) event.preventDefault();
+        }, "onPointerDown")
       }, h2(
         "div",
         {
@@ -10655,7 +12086,7 @@ ${lines[index]}`;
         ),
         body,
         actions,
-        dialog
+        h2(Presence, { trigger: dialogTrigger, onExit: onDialogExit }, dialog)
       ));
     }
     __name(Modal, "Modal");
@@ -10672,17 +12103,18 @@ ${lines[index]}`;
       const showDays = Number.isInteger(days) && days >= 0;
       const duration = days === 0 ? approx ? "预计今日开考" : "今日开考" : lines.secondary;
       const spaceDigits = /* @__PURE__ */ __name((line = "") => line.replace(/\p{Script=Han}(?=\d)|\d(?=\p{Script=Han})/gu, "$& "), "spaceDigits");
+      const title = showDays ? `距离 ${year} 考研还剩` : spaceDigits(lines.primary);
       return h2(
         "div",
         { className: "kd-cd-lines" },
-        h2("div", { className: "kd-cd-primary" }, showDays ? `距离 ${year} 考研还剩` : spaceDigits(lines.primary)),
-        showDays ? h2("div", { className: "kd-cd-days" }, approx ? "约 " : null, h2("strong", null, String(days)), " 天") : null,
-        duration ? h2("div", { className: "kd-cd-secondary" }, spaceDigits(duration)) : null,
-        h2("div", { className: "kd-cd-target" }, spaceDigits(lines.target))
+        h2("div", { className: "kd-cd-primary" }, title.split(/(\d+)/).map((part, i) => i % 2 ? h2("span", { key: i, className: "kd-cd-number" }, numeric(h2, part)) : part)),
+        showDays ? h2("div", { className: "kd-cd-days" }, approx ? "约 " : null, h2("strong", null, numeric(h2, days, 3)), " 天") : null,
+        duration ? h2("div", { className: "kd-cd-secondary" }, numeric(h2, spaceDigits(duration))) : null,
+        h2("div", { className: "kd-cd-target" }, numeric(h2, spaceDigits(lines.target), 0, true))
       );
     }
     __name(CountdownLines, "CountdownLines");
-    function ExamDateSettings({ boot, busy, changingYear, onRefresh, onYearChange }) {
+    function ExamDateSettings({ boot, clock, onClockChange, busy, changingYear, onRefresh, onYearChange }) {
       const cd = boot.countdown || {};
       const statusTone = cd.status === "official" ? "ok" : cd.status === "estimated" ? "warn" : "bad";
       const statusText = cd.status === "official" ? "官方公布" : cd.status === "estimated" ? "官方未公布 · 估算" : "尚未核实";
@@ -10700,7 +12132,7 @@ ${lines[index]}`;
             "label",
             { className: "kd-exam-year" },
             h2("span", null, "目标年份"),
-            h2("select", {
+            h2(Dropdown, {
               className: "kd-select",
               value: boot.settings.targetYear,
               disabled: busy || changingYear,
@@ -10722,13 +12154,14 @@ ${lines[index]}`;
             "div",
             { className: "kd-exam-date" },
             cd.targetDate ? [
-              h2("time", { key: "start", dateTime: cd.targetDate }, formatDate(cd.targetDate)),
+              h2("time", { key: "start", dateTime: cd.targetDate }, numeric(h2, formatDate(cd.targetDate), 0, true)),
               endDate && endDate !== cd.targetDate ? "至" : null,
-              endDate && endDate !== cd.targetDate ? h2("time", { key: "end", dateTime: endDate }, formatDate(endDate)) : null
+              endDate && endDate !== cd.targetDate ? h2("time", { key: "end", dateTime: endDate }, numeric(h2, formatDate(endDate), 0, true)) : null
             ] : "待官方公布"
           ),
-          cd.targetDate && daySummary ? h2("p", { className: "kd-meta" }, daySummary) : null
+          cd.targetDate && daySummary ? h2("p", { className: "kd-meta" }, numeric(h2, daySummary, 3)) : null
         ),
+        h2(ClockSettings, { preferences: clock, onChange: onClockChange }),
         h2(
           "section",
           { className: "kd-exam-card kd-exam-verification kd-manage-card", "aria-label": "官方核验" },
@@ -10758,7 +12191,7 @@ ${lines[index]}`;
               "span",
               { className: "kd-meta" },
               "上次核验 ",
-              h2("time", { dateTime: verifiedAt }, verifiedAt.length === 10 ? formatDate(verifiedAt) : formatDateTime(verifiedAt))
+              h2("time", { dateTime: verifiedAt }, numeric(h2, verifiedAt.length === 10 ? formatDate(verifiedAt) : formatDateTime(verifiedAt), 0, true))
             ) : null
           ) : null
         )
@@ -10825,10 +12258,46 @@ ${lines[index]}`;
     function PreviewNotice({ label, message }) {
       const id = useId();
       const tooltip = useRef(null);
+      const source = useRef(null);
+      const hide = /* @__PURE__ */ __name(() => {
+        const panel = tooltip.current;
+        if (!panel?.matches(":popover-open") || panel.hasAttribute("data-returning")) return;
+        panel.setAttribute("data-returning", "");
+        move(panel, source.current, false, () => panel.hidePopover());
+      }, "hide");
+      useLayoutEffect(() => {
+        const panel = tooltip.current;
+        const dismiss = /* @__PURE__ */ __name((event) => {
+          if (!panel?.matches(":popover-open")) return;
+          if (event.type === "keydown") {
+            if (event.key !== "Escape" || event.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+          } else if (panel.parentElement.contains(event.target)) return;
+          hide();
+        }, "dismiss");
+        window.addEventListener("keydown", dismiss, true);
+        window.addEventListener("pointerdown", dismiss, true);
+        return () => {
+          stopMotion(panel);
+          window.removeEventListener("keydown", dismiss, true);
+          window.removeEventListener("pointerdown", dismiss, true);
+        };
+      }, []);
       const show = /* @__PURE__ */ __name((event) => {
         const panel = tooltip.current;
-        if (!panel || panel.matches(":popover-open")) return;
+        if (!panel) return;
+        if (panel.matches(":popover-open")) {
+          if (panel.hasAttribute("data-returning")) {
+            panel.removeAttribute("data-returning");
+            move(panel, source.current, true);
+          }
+          return;
+        }
+        panel.style.visibility = "";
+        panel.removeAttribute("data-returning");
         const trigger = event.currentTarget.getBoundingClientRect();
+        source.current = sourceFor(panel, event.currentTarget);
         panel.showPopover();
         const { width, height } = panel.getBoundingClientRect();
         const { innerWidth, innerHeight } = window;
@@ -10836,8 +12305,8 @@ ${lines[index]}`;
         const above = trigger.top - height - 6;
         panel.style.left = Math.max(8, Math.min(trigger.left, innerWidth - width - 8)) + "px";
         panel.style.top = (below + height <= innerHeight - 8 ? below : Math.max(8, above)) + "px";
+        move(panel, source.current, true);
       }, "show");
-      const hide = /* @__PURE__ */ __name(() => tooltip.current?.hidePopover(), "hide");
       return h2(
         "span",
         { className: "kd-preview-notice" },
@@ -10856,7 +12325,7 @@ ${lines[index]}`;
           onBlur: hide,
           onClick: show
         }, "测试"),
-        h2("span", { id, ref: tooltip, className: "kd-preview-tooltip", popover: "auto", role: "tooltip" }, message)
+        h2("span", { id, ref: tooltip, className: "kd-preview-tooltip", popover: "manual", role: "tooltip" }, message)
       );
     }
     __name(PreviewNotice, "PreviewNotice");
@@ -10874,8 +12343,24 @@ ${lines[index]}`;
       );
     }
     __name(MemoryEntry, "MemoryEntry");
-    function SettingsModal({ active, ready, locked, dialog, onPick, onClose, children }) {
-      const focus = useDialogFocus(true);
+    function SettingsModal({ active, ready, locked, dialog, leaveTo, onDialogExit, onPick, onClose, children }) {
+      const focus = useDialogFocus(!locked && !dialog ? onClose : void 0);
+      const panel = useRef(null);
+      const previous = useRef(active);
+      useLayoutEffect(() => {
+        const area = panel.current.parentElement;
+        return () => stopMotion(area);
+      }, []);
+      useLayoutEffect(() => {
+        if (previous.current === active) return;
+        const content = panel.current;
+        const area = content.parentElement;
+        const button = area.querySelector(".kd-settings-option[aria-current]");
+        const origin = panelSource(area, button, true);
+        if (origin) origin.returnTo = area.querySelector('[data-section="' + previous.current + '"]');
+        previous.current = active;
+        transitionPanel(area, origin, content, true);
+      }, [active]);
       const sections = [
         ["subjects", T.manageSubjects, "subjects"],
         ["banks", T.manageBanks, "book"],
@@ -10886,10 +12371,20 @@ ${lines[index]}`;
         ["backup", "备份与恢复", "backup"],
         ["about", "关于", "info"]
       ];
+      const trigger = !dialog ? null : leaveTo === "close" ? focus.ref.current?.querySelector(".kd-stats-heading button") : panel.current?.parentElement.querySelector('[data-section="' + leaveTo + '"]');
       return fullscreen(
         h2,
         Icon,
-        { title: "设置", onClose, settings: true, locked, dialog, focus, inert },
+        {
+          title: "设置",
+          onClose,
+          settings: true,
+          locked,
+          dialog,
+          focus,
+          inert,
+          nested: h2(Presence, { trigger, onExit: onDialogExit }, dialog)
+        },
         h2(
           "div",
           { className: "kd-settings-layout", inert: dialog ? inert : void 0 },
@@ -10900,6 +12395,7 @@ ${lines[index]}`;
               key: id,
               type: "button",
               className: "kd-settings-option",
+              "data-section": id,
               "aria-current": active === id ? "page" : void 0,
               disabled: locked || !ready && !["backup", "about"].includes(id),
               onClick: /* @__PURE__ */ __name(() => {
@@ -10907,7 +12403,7 @@ ${lines[index]}`;
               }, "onClick")
             }, h2(Icon, { name: icon }), label))
           ),
-          h2("div", { className: "kd-settings-content" }, children)
+          h2("div", { ref: panel, className: "kd-settings-content" }, children)
         )
       );
     }
@@ -11030,7 +12526,7 @@ ${lines[index]}`;
             disabled: value === "today" && todayDisabled,
             onFocus: /* @__PURE__ */ __name(() => setFocusedTab(value), "onFocus"),
             onClick: /* @__PURE__ */ __name(() => onPick(value), "onClick")
-          }, label, count ? h2("span", { className: "kd-tab-count" }, String(count)) : null))
+          }, label, count ? h2("span", { className: "kd-tab-count" }, numeric(h2, count, 2)) : null))
         ),
         h2(
           "div",
@@ -11061,7 +12557,7 @@ ${lines[index]}`;
         "div",
         { className: "kd-mobilebar" },
         h2(
-          "select",
+          Dropdown,
           {
             className: "kd-select",
             value: active,
@@ -11098,7 +12594,7 @@ ${lines[index]}`;
           "div",
           { className: "kd-row", key: attempt.id },
           h2("span", { className: "kd-meta" }, `${index + 1}. ${formatDateTime(attempt.at)} · ${statusLabel(attempt.result).text}${attempt.autoJudged ? " · 逾期自动判错" : attempt.mode === "giveup" ? " · 未能作答" : attempt.mode === "done" ? " · 作答完毕" : ""}${attempt.choice ? ` · 选择 ${attempt.choice}` : ""}`),
-          onInspect ? h2(Btn, { small: true, variant: "ghost", onClick: /* @__PURE__ */ __name(() => onInspect(attempt.id), "onClick") }, "查看当时答案") : null
+          onInspect ? h2(Btn, { small: true, variant: "ghost", motionId: "attempt-" + attempt.id, onClick: /* @__PURE__ */ __name((event) => onInspect(attempt.id, event?.currentTarget), "onClick") }, "查看当时答案") : null
         ))
       );
     }
@@ -11281,8 +12777,8 @@ ${lines[index]}`;
               q.favorite ? h2(Badge, { tone: "brand", title: "已收藏" }, "☆ 收藏") : null,
               q.wrongEver ? h2(Badge, { tone: "bad", title: "位于错题本" }, "◨ 错题本") : null,
               !difficultyUnverified ? h2("span", { className: "kd-tag", title: q.examAlignment ? "独立评审参考历年真题给出的难度" : "原始难度标签，尚无真题对照评审" }, `难度 ${q.difficulty}/5`) : null,
-              h2("span", { className: "kd-tag" }, formatDate(q.assignedDate)),
-              h2("span", { className: "kd-tag" }, `累计作答 ${q.attemptCount} 次`),
+              h2("span", { className: "kd-tag" }, numeric(h2, formatDate(q.assignedDate), 0, true)),
+              h2("span", { className: "kd-tag" }, numeric(h2, `累计作答 ${q.attemptCount} 次`)),
               h2("span", { className: "kd-tag" }, q.source?.kind === "bank" ? q.source.label : "在线出题")
             ),
             onToggleFocus ? h2(
@@ -11467,7 +12963,43 @@ ${lines[index]}`;
       return h2(tag, { ref, className: "kd-list-summary" + (truncated ? " is-truncated" : "") }, h2(Markdown, { text, inline }));
     }
     __name(QuestionPreview, "QuestionPreview");
+    function usePanel(active, trigger) {
+      const pane = useRef(null);
+      const origin = useRef(null);
+      const [retained, retain] = useState(false);
+      const mounted = active || retained;
+      useLayoutEffect(() => {
+        const node = pane.current;
+        if (!node) {
+          if (!active) retain(false);
+          return;
+        }
+        if (active) {
+          node.inert = false;
+          node.style.visibility = "";
+          retain(true);
+          origin.current = sourceFor(node, trigger?.current);
+          move(node, origin.current, true);
+        } else if (origin.current) {
+          const restore = node.contains(node.ownerDocument.activeElement);
+          node.inert = true;
+          move(node, origin.current, false, () => {
+            const focused = node.ownerDocument.activeElement;
+            if (restore && (node.contains(focused) || focused === node.ownerDocument.body)) origin.current.focus();
+            retain(false);
+          });
+        }
+      }, [active]);
+      useLayoutEffect(() => {
+        const node = pane.current;
+        if (!node) return;
+        return () => stopMotion(node);
+      }, [mounted]);
+      return mounted ? pane : null;
+    }
+    __name(usePanel, "usePanel");
     function ListPane({ list, kind, subjectName, onOpen, managing, selected, onManage, onToggle, onSelectAll, onBulk, onPage, busy, filtered }) {
+      const bulk = usePanel(Boolean(managing && list?.items.length));
       if (!list) return h2("div", { className: "kd-loading" }, h2("span", { className: "kd-spinner" }), "加载中…");
       if (!list.items.length) {
         const icon = kind === "favorite" ? "star" : kind === "wrong" ? "check" : kind === "all" ? "book" : "spark";
@@ -11484,23 +13016,23 @@ ${lines[index]}`;
         h2(
           "div",
           { className: "kd-meta", style: { marginBottom: "10px" } },
-          h2("span", null, `${subjectName} · ${T.tabs[kind]} · 共 ${total} 道`),
+          h2("span", null, `${subjectName} · ${T.tabs[kind]} · 共 `, numeric(h2, total), " 道"),
           kind === "review" ? null : h2(Btn, { small: true, onClick: onManage, disabled: busy }, managing ? "完成管理" : "批量管理")
         ),
         list.totalPages > 1 ? h2(
           "div",
           { className: "kd-row", style: { marginBottom: "12px" }, "aria-label": "题目分页" },
           h2(Btn, { small: true, disabled: busy || list.page <= 1, onClick: /* @__PURE__ */ __name(() => onPage(list.page - 1), "onClick") }, "上一页"),
-          h2("span", { className: "kd-meta" }, `第 ${list.page} / ${list.totalPages} 页`),
+          h2("span", { className: "kd-meta" }, numeric(h2, `第 ${list.page} / ${list.totalPages} 页`, String(list.totalPages || 1).length)),
           h2(Btn, { small: true, disabled: busy || list.page >= list.totalPages, onClick: /* @__PURE__ */ __name(() => onPage(list.page + 1), "onClick") }, "下一页")
         ) : null,
-        managing ? h2(
+        bulk ? h2(
           "div",
-          { className: "kd-bulkbar", "aria-label": "批量管理" },
+          { ref: bulk, className: "kd-bulkbar", "data-returning": managing ? void 0 : "", "aria-label": "批量管理" },
           h2(
             "div",
             { className: "kd-row" },
-            h2("strong", { "aria-live": "polite" }, `已选 ${selected.length} 道`),
+            h2("strong", { "aria-live": "polite" }, numeric(h2, `已选 ${selected.length} 道`, String(total).length)),
             h2(Btn, { small: true, disabled: busy || selected.length === total, onClick: /* @__PURE__ */ __name(() => onSelectAll(true), "onClick") }, "全选"),
             h2(Btn, { small: true, disabled: busy || !selected.length, onClick: /* @__PURE__ */ __name(() => onSelectAll(false), "onClick") }, "全不选")
           ),
@@ -11570,9 +13102,9 @@ ${lines[index]}`;
               h2(
                 "div",
                 { className: "kd-list-timing" },
-                h2("span", null, formatDate(item.assignedDate)),
-                item.reviewDue ? h2("span", null, `复习日期 ${formatDate(item.reviewDue)}`) : null,
-                h2("span", null, `作答 ${item.attemptCount} 次`)
+                h2("span", null, numeric(h2, formatDate(item.assignedDate), 0, true)),
+                item.reviewDue ? h2("span", null, numeric(h2, `复习日期 ${formatDate(item.reviewDue)}`, 0, true)) : null,
+                h2("span", null, numeric(h2, `作答 ${item.attemptCount} 次`))
               )
             )
           )
@@ -11580,7 +13112,7 @@ ${lines[index]}`;
       );
     }
     __name(ListPane, "ListPane");
-    function ThreadPane({ thread, openingSuggestions, onSend, onClear, onClose, onCancel, narrow, active = true, ratio = 33, onRatioChange }) {
+    function ThreadPane({ trigger, thread, openingSuggestions, onSend, onClear, onClose, onCancel, narrow, active = true, ratio = 33, onRatioChange }) {
       const [draft, setDraft] = useState("");
       const [sending, setSending] = useState(false);
       const [localError, setLocalError] = useState("");
@@ -11619,7 +13151,8 @@ ${lines[index]}`;
           setSending(false);
         }
       }, [onSend]);
-      if (!active) return null;
+      const pane = usePanel(active, trigger);
+      if (!pane) return null;
       const rows = [];
       for (const message of messages2) {
         const failed = message.status === "failed" && !(sending && message.id === pending?.id);
@@ -11679,13 +13212,15 @@ ${lines[index]}`;
       return h2(
         "aside",
         {
+          ref: pane,
           className: "kd-thread",
+          "data-returning": active ? void 0 : "",
           "aria-label": T.followup,
           style: { "--kd-thread-ratio": ratio / 100 },
           onKeyDown: /* @__PURE__ */ __name((event) => {
             if (event.key === "Escape" && !event.nativeEvent?.isComposing) {
               event.stopPropagation();
-              onClose?.();
+              if (!event.repeat) onClose?.();
             }
           }, "onKeyDown")
         },
@@ -11704,9 +13239,9 @@ ${lines[index]}`;
           }, "onPointerDown"),
           onPointerMove: /* @__PURE__ */ __name((event) => {
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-            const pane = event.currentTarget.parentElement;
-            const left = pane.closest(".kd-shell").querySelector(".kd-main").getBoundingClientRect().left;
-            const right = pane.getBoundingClientRect().right;
+            const pane2 = event.currentTarget.parentElement;
+            const left = pane2.closest(".kd-shell").querySelector(".kd-main").getBoundingClientRect().left;
+            const right = pane2.getBoundingClientRect().right;
             resize((right - event.clientX) / (right - left) * 100);
           }, "onPointerMove"),
           onPointerUp: /* @__PURE__ */ __name((event) => event.currentTarget.releasePointerCapture(event.pointerId), "onPointerUp"),
@@ -11803,7 +13338,7 @@ ${lines[index]}`;
         h2(
           "header",
           { className: "kd-manage-section-head" },
-          h2("h3", null, title),
+          h2("h3", null, numeric(h2, title)),
           hint ? h2("p", { className: "kd-meta" }, hint) : null
         ),
         children
@@ -11844,6 +13379,7 @@ ${lines[index]}`;
       const [subjectCode, setSubjectCode] = useState("");
       const [outlineDraft, setOutlineDraft] = useState("");
       const [deletion, setDeletion] = useState(null);
+      const resetOnExit = useRef(false);
       const [undoOpen, setUndoOpen] = useState(false);
       const [adding, setAdding] = useState(false);
       const outlineEditor = /* @__PURE__ */ __name((value, onChange, label) => h2(
@@ -11857,7 +13393,7 @@ ${lines[index]}`;
         "div",
         { className: "kd-field", style: { marginBottom: 0 } },
         h2(
-          "select",
+          Dropdown,
           {
             className: "kd-select",
             "aria-label": label,
@@ -11944,7 +13480,7 @@ ${lines[index]}`;
         onDirtyChange?.(hasChanges);
       }, [onDirtyChange, hasChanges]);
       const canAdd = Boolean(name.trim() && selectedTypes.length && (referenceSubjectId !== "independent" || referenceExamName.trim()));
-      const finish = /* @__PURE__ */ __name(async () => {
+      const finish2 = /* @__PURE__ */ __name(async () => {
         if (saving || adding || !hasChanges) return;
         if (draft.customSubjects.some((s2) => s2.referenceSubjectId === "independent" && !s2.referenceExamName?.trim())) {
           onNotify?.("独立参考考试请填写准确的考试名称（院校自命题请包含院校名称）。", "bad");
@@ -11988,38 +13524,43 @@ ${lines[index]}`;
         setDraft((current) => ({ ...current, subjects: [...current.subjects, subject.id], customSubjects: [...current.customSubjects, subject] }));
         closeAdd();
       }, "submit");
-      if (deletion) {
-        const { subject, final } = deletion;
-        return h2(ConfirmModal, {
-          embedded,
-          key: final ? "final" : "first",
+      let deleteDialog = null;
+      if (deletion && deletion.phase !== "returning") {
+        const { subject } = deletion;
+        const final = deletion.phase === "final";
+        deleteDialog = h2(ConfirmModal, {
           title: final ? "再次确认删除科目" : "删除科目",
           message: final ? `点击科目管理的「保存」后，将删除「${subject.name}」及已出题目、作答、收藏、错题和追问记录。删除前会保存一个恢复点。` : `确定删除「${subject.name}」吗？如果只是暂时不练习，可以取消勾选来停用。`,
           confirmLabel: final ? "确认永久删除" : "继续删除",
           danger: true,
           onClose: /* @__PURE__ */ __name(() => setDeletion(null), "onClose"),
-          onConfirm: /* @__PURE__ */ __name(() => {
-            if (!final) {
-              setDeletion({ subject, final: true });
-              return;
-            }
-            setDraft((current) => ({
-              ...current,
-              subjects: current.subjects.filter((id) => id !== subject.id),
-              customSubjects: current.customSubjects.filter((item) => item.id !== subject.id),
-              deleteSubjectIds: (boot.subjects || []).some((item) => item.id === subject.id) ? [.../* @__PURE__ */ new Set([...current.deleteSubjectIds, subject.id])] : current.deleteSubjectIds
-            }));
-            setDeletion(null);
+          onConfirm: /* @__PURE__ */ __name((event) => {
+            if (!final) event?.currentTarget.closest("[role=dialog]")?.focus({ preventScroll: true });
+            setDeletion({ subject, phase: final ? "returning" : "final" });
           }, "onConfirm")
         });
       }
+      const finishDeletion = /* @__PURE__ */ __name((button) => {
+        const { id } = deletion.subject;
+        const row = button?.closest(".kd-manage-subject");
+        const checkbox = ".kd-manage-subject-label input";
+        const next = row?.nextElementSibling?.querySelector(checkbox) || row?.previousElementSibling?.querySelector(checkbox) || row?.parentElement.querySelector(".kd-add-subject");
+        next?.focus({ preventScroll: true });
+        setDraft((current) => ({
+          ...current,
+          subjects: current.subjects.filter((value) => value !== id),
+          customSubjects: current.customSubjects.filter((item) => item.id !== id),
+          deleteSubjectIds: (boot.subjects || []).some((item) => item.id === id) ? [.../* @__PURE__ */ new Set([...current.deleteSubjectIds, id])] : current.deleteSubjectIds
+        }));
+        setDeletion(null);
+      }, "finishDeletion");
       const setUndoDialog = /* @__PURE__ */ __name((open) => {
         setUndoOpen(open);
         onBusyChange?.(open);
       }, "setUndoDialog");
       const subjectActions = [
         h2(Btn, { key: "undo", onClick: /* @__PURE__ */ __name(() => setUndoDialog(true), "onClick"), disabled: saving || !hasChanges }, "撤销"),
-        h2(Btn, { key: "save", variant: "primary", onClick: finish, disabled: saving || !hasChanges }, saving ? "保存中…" : "保存")
+        h2(Btn, { key: "save", variant: "primary", onClick: finish2, disabled: saving || !hasChanges }, saving ? "保存中…" : "保存")
       ];
       const subjectList = h2(
         "fieldset",
@@ -12056,7 +13597,13 @@ ${lines[index]}`;
                   h2("span", { className: "kd-meta kd-manage-types" }, subject.typeLabels.join(" / "))
                 )
               ),
-              h2(Btn, { small: true, variant: "danger", ariaLabel: `删除${subject.name}`, onClick: /* @__PURE__ */ __name(() => setDeletion({ subject, final: false }), "onClick") }, "删除")
+              h2(Btn, {
+                small: true,
+                variant: "danger",
+                ariaLabel: `删除${subject.name}`,
+                motionId: "delete-subject-" + subject.id,
+                onClick: /* @__PURE__ */ __name(() => setDeletion({ subject, phase: "first" }), "onClick")
+              }, "删除")
             ),
             enabled.has(subject.id) ? h2(
               "div",
@@ -12069,7 +13616,7 @@ ${lines[index]}`;
                   { className: "kd-row" },
                   h2("span", { className: "kd-meta" }, "出题来源"),
                   h2(
-                    "select",
+                    Dropdown,
                     {
                       className: "kd-select",
                       value: draft.subjectSource[subject.id] || "auto",
@@ -12084,7 +13631,7 @@ ${lines[index]}`;
                     h2("option", { value: "bank" }, "题库出题")
                   )
                 ),
-                h2(Badge, null, subject.bankItemCount ? `题库 ${subject.bankItemCount} 题` : "题库为空")
+                h2(Badge, null, subject.bankItemCount ? numeric(h2, `题库 ${subject.bankItemCount} 题`) : "题库为空")
               ),
               subject.custom ? h2("span", { className: "kd-field-label" }, "参考考试") : null,
               subject.custom ? referenceEditor(
@@ -12211,6 +13758,10 @@ ${lines[index]}`;
           wide: true,
           headerActions: embedded ? subjectActions : null,
           footer: embedded ? null : subjectActions,
+          onDialogExit: /* @__PURE__ */ __name((button) => {
+            if (deletion?.phase === "returning") finishDeletion(button);
+            else if (resetOnExit.current) close();
+          }, "onDialogExit"),
           dialog: undoOpen ? h2(ConfirmModal, {
             title: "撤销本次更改",
             explicitClose: true,
@@ -12218,15 +13769,16 @@ ${lines[index]}`;
             confirmLabel: "确认撤销",
             onClose: /* @__PURE__ */ __name(() => setUndoDialog(false), "onClose"),
             onConfirm: /* @__PURE__ */ __name(() => {
+              resetOnExit.current = embedded;
               setUndoDialog(false);
-              close();
+              if (!embedded) close();
             }, "onConfirm")
-          }) : addDialog
+          }) : deleteDialog || addDialog
         },
         draft.deleteSubjectIds.length ? h2(
           "div",
           { className: "kd-error-text", role: "status" },
-          `有 ${draft.deleteSubjectIds.length} 个科目待删除，点击「保存」后生效。`
+          numeric(h2, `有 ${draft.deleteSubjectIds.length} 个科目待删除，点击「保存」后生效。`)
         ) : null,
         subjectList
       );
@@ -12252,8 +13804,8 @@ ${lines[index]}`;
           { className: "kd-row" },
           h2("strong", null, "逐页预览"),
           h2(
-            "select",
-            { className: "kd-select", value: selected, onChange: /* @__PURE__ */ __name((event) => setSelected(Number(event.target.value)), "onChange") },
+            Dropdown,
+            { className: "kd-select", "aria-label": "逐页预览", value: selected, onChange: /* @__PURE__ */ __name((event) => setSelected(Number(event.target.value)), "onChange") },
             ...pages.map((entry, index) => h2("option", { key: entry.page, value: index }, `第 ${entry.page} 页 · ${labels2[entry.source]}`))
           )
         ),
@@ -12261,12 +13813,11 @@ ${lines[index]}`;
       );
     }
     __name(PdfImportPreview, "PdfImportPreview");
-    function StudyImportPreview({ preview, title, busy, error, embedded, onCancel, onConfirm }) {
+    function StudyImportPreview({ preview, title, busy, error, onCancel, onConfirm }) {
       return h2(
         Modal,
         {
           title,
-          embedded,
           wide: true,
           locked: busy,
           onClose: onCancel,
@@ -12325,101 +13876,127 @@ ${lines[index]}`;
       );
     }
     __name(BankItemPreview, "BankItemPreview");
-    function BanksModal({ boot, importResult, onClose, onPickFile, onDelete, onCommit, onCancelImport, committing, importing, embedded }) {
+    function BankImportPreview({ importResult, onCommit, onCancelImport, committing }) {
       const [excluded, setExcluded] = useState([]);
       const [previewPage, setPreviewPage] = useState(0);
-      if (importResult) {
-        const pageSize = 60;
-        const pageCount = Math.ceil(importResult.items.length / pageSize);
-        const selectedCount = importResult.usable - excluded.length;
-        return h2(
-          Modal,
-          {
-            embedded,
-            title: `${importResult.mode === "local" ? "本地解析预览" : T.preview}（${importResult.name}）`,
-            onClose: onCancelImport,
-            wide: true,
-            footer: [
-              h2(Btn, { key: "cancel", onClick: onCancelImport, disabled: committing }, T.cancel),
-              h2(Btn, {
-                key: "ok",
-                variant: "primary",
-                disabled: !selectedCount || committing || Boolean(importResult.incomplete),
-                onClick: /* @__PURE__ */ __name(() => onCommit(importResult, excluded), "onClick")
-              }, T.commit)
-            ]
-          },
+      const pageSize = 60;
+      const pageCount = Math.ceil(importResult.items.length / pageSize);
+      const selectedCount = importResult.usable - excluded.length;
+      return h2(
+        Modal,
+        {
+          locked: committing,
+          title: `${importResult.mode === "local" ? "本地解析预览" : T.preview}（${importResult.name}）`,
+          onClose: onCancelImport,
+          wide: true,
+          footer: [
+            h2(Btn, { key: "cancel", onClick: onCancelImport, disabled: committing }, T.cancel),
+            h2(Btn, {
+              key: "ok",
+              variant: "primary",
+              disabled: !selectedCount || committing || Boolean(importResult.incomplete),
+              onClick: /* @__PURE__ */ __name(() => onCommit(importResult, excluded), "onClick")
+            }, T.commit)
+          ]
+        },
+        h2(
+          "div",
+          { className: "kd-manage-stack" },
           h2(
             "div",
-            { className: "kd-manage-stack" },
-            h2(
+            { className: "kd-manage-metrics" },
+            [["识别题目", importResult.stats.total], ["可用题目", importResult.usable], ["已选入库", selectedCount]].map(([label, value]) => h2("div", { key: label }, h2("strong", null, numeric(h2, value, String(importResult.stats.total).length)), h2("span", null, label)))
+          ),
+          importResult.pages?.length ? h2(PdfImportPreview, { pages: importResult.pages }) : null,
+          importResult.sourceText ? h2(
+            "details",
+            { className: "kd-pdf-preview" },
+            h2("summary", null, "查看文件原文"),
+            h2("pre", { className: "kd-import-text", tabIndex: 0 }, importResult.sourceText)
+          ) : null,
+          importResult.warnings.length ? h2(
+            "div",
+            { className: "kd-manage-feedback is-warning" },
+            h2("strong", null, "解析提示"),
+            h2("ul", null, importResult.warnings.map((item, index) => h2("li", { key: index }, item)))
+          ) : null,
+          pageCount > 1 ? h2(
+            "div",
+            { className: "kd-actions" },
+            h2(Btn, { small: true, disabled: previewPage === 0, onClick: /* @__PURE__ */ __name(() => setPreviewPage(previewPage - 1), "onClick") }, "上一页"),
+            h2("span", { className: "kd-meta" }, numeric(h2, `${previewPage + 1} / ${pageCount}`, String(pageCount).length)),
+            h2(Btn, { small: true, disabled: previewPage + 1 === pageCount, onClick: /* @__PURE__ */ __name(() => setPreviewPage(previewPage + 1), "onClick") }, "下一页")
+          ) : null,
+          h2(
+            ManageSection,
+            { title: "选择入库题目", hint: "可取消勾选不想导入的题目，展开后可核对选项、答案和解析。" },
+            importResult.items.slice(previewPage * pageSize, (previewPage + 1) * pageSize).map((item) => h2(
               "div",
-              { className: "kd-manage-metrics" },
-              [["识别题目", importResult.stats.total], ["可用题目", importResult.usable], ["已选入库", selectedCount]].map(([label, value]) => h2("div", { key: label }, h2("strong", null, value), h2("span", null, label)))
-            ),
-            importResult.pages?.length ? h2(PdfImportPreview, { pages: importResult.pages }) : null,
-            importResult.sourceText ? h2(
-              "details",
-              { className: "kd-pdf-preview" },
-              h2("summary", null, "查看文件原文"),
-              h2("pre", { className: "kd-import-text", tabIndex: 0 }, importResult.sourceText)
-            ) : null,
-            importResult.warnings.length ? h2(
-              "div",
-              { className: "kd-manage-feedback is-warning" },
-              h2("strong", null, "解析提示"),
-              h2("ul", null, importResult.warnings.map((item, index) => h2("li", { key: index }, item)))
-            ) : null,
-            pageCount > 1 ? h2(
-              "div",
-              { className: "kd-actions" },
-              h2(Btn, { small: true, disabled: previewPage === 0, onClick: /* @__PURE__ */ __name(() => setPreviewPage(previewPage - 1), "onClick") }, "上一页"),
-              h2("span", { className: "kd-meta" }, `${previewPage + 1} / ${pageCount}`),
-              h2(Btn, { small: true, disabled: previewPage + 1 === pageCount, onClick: /* @__PURE__ */ __name(() => setPreviewPage(previewPage + 1), "onClick") }, "下一页")
-            ) : null,
-            h2(
-              ManageSection,
-              { title: "选择入库题目", hint: "可取消勾选不想导入的题目，展开后可核对选项、答案和解析。" },
-              importResult.items.slice(previewPage * pageSize, (previewPage + 1) * pageSize).map((item) => h2(
+              { key: item.index, className: "kd-preview-item" },
+              h2(
                 "div",
-                { key: item.index, className: "kd-preview-item" },
-                h2(
-                  "div",
-                  { className: "kd-row" },
-                  h2("input", {
-                    type: "checkbox",
-                    "aria-label": `第 ${item.index} 题入库`,
-                    disabled: !item.usable || committing,
-                    checked: item.usable && !excluded.includes(item.index),
-                    onChange: /* @__PURE__ */ __name((event) => {
-                      const checked = event.target.checked;
-                      setExcluded((items) => checked ? items.filter((index) => index !== item.index) : [...items, item.index]);
-                    }, "onChange")
-                  }),
-                  h2(Badge, null, `第 ${item.index} 题`),
-                  h2(Badge, null, item.typeLabel),
-                  item.usable === false ? h2(Badge, { tone: "warn" }, "不入库") : null,
-                  item.answerStatus === "missing" ? h2(Badge, { tone: "warn" }, T.missing) : h2(Badge, { tone: "ok" }, "含参考答案（待核验）"),
-                  item.options.length ? h2(Badge, null, `${item.options.length} 个选项`) : null
-                ),
-                h2(
-                  "div",
-                  { className: "kd-bank-preview-stem", style: { marginTop: "6px", fontSize: "13px" } },
-                  h2(Markdown, { text: (item.stem || "(未识别到题干)").slice(0, 400) })
-                ),
-                h2(BankItemPreview, { item }),
-                item.issues.length ? h2("div", { className: "kd-warn-text", style: { marginTop: "6px" } }, `问题：${item.issues.join("；")}`) : null
-              ))
-            )
+                { className: "kd-row" },
+                h2("input", {
+                  type: "checkbox",
+                  "aria-label": `第 ${item.index} 题入库`,
+                  disabled: !item.usable || committing,
+                  checked: item.usable && !excluded.includes(item.index),
+                  onChange: /* @__PURE__ */ __name((event) => {
+                    const checked = event.target.checked;
+                    setExcluded((items) => checked ? items.filter((index) => index !== item.index) : [...items, item.index]);
+                  }, "onChange")
+                }),
+                h2(Badge, null, `第 ${item.index} 题`),
+                h2(Badge, null, item.typeLabel),
+                item.usable === false ? h2(Badge, { tone: "warn" }, "不入库") : null,
+                item.answerStatus === "missing" ? h2(Badge, { tone: "warn" }, T.missing) : h2(Badge, { tone: "ok" }, "含参考答案（待核验）"),
+                item.options.length ? h2(Badge, null, `${item.options.length} 个选项`) : null
+              ),
+              h2(
+                "div",
+                { className: "kd-bank-preview-stem", style: { marginTop: "6px", fontSize: "13px" } },
+                h2(Markdown, { text: (item.stem || "(未识别到题干)").slice(0, 400) })
+              ),
+              h2(BankItemPreview, { item }),
+              item.issues.length ? h2("div", { className: "kd-warn-text", style: { marginTop: "6px" } }, `问题：${item.issues.join("；")}`) : null
+            ))
           )
-        );
-      }
+        )
+      );
+    }
+    __name(BankImportPreview, "BankImportPreview");
+    function BanksModal({
+      boot = {},
+      importResult,
+      onClose,
+      onPickFile,
+      onDelete,
+      onCommit,
+      onCancelImport,
+      committing,
+      importing,
+      embedded,
+      deletion,
+      onDialogExit
+    }) {
+      const upload = useRef(null);
+      const pick = /* @__PURE__ */ __name((mode, event) => {
+        upload.current = event?.currentTarget;
+        onPickFile(mode);
+      }, "pick");
+      const dialog = importResult ? h2(BankImportPreview, {
+        key: importResult.importId,
+        importResult,
+        onCommit,
+        onCancelImport,
+        committing
+      }) : deletion;
       const importButtons = [
-        h2(Btn, { key: "local", onClick: /* @__PURE__ */ __name(() => onPickFile("local"), "onClick"), disabled: importing, ariaDescribedBy: "kd-bank-local-hint" }, "本地解析 Markdown"),
+        h2(Btn, { key: "local", onClick: /* @__PURE__ */ __name((event) => pick("local", event), "onClick"), disabled: importing, ariaDescribedBy: "kd-bank-local-hint" }, "本地解析 Markdown"),
         h2(Btn, {
           key: "model",
           variant: "primary",
-          onClick: /* @__PURE__ */ __name(() => onPickFile("model"), "onClick"),
+          onClick: /* @__PURE__ */ __name((event) => pick("model", event), "onClick"),
           disabled: importing,
           ariaDescribedBy: "kd-bank-model-hint"
         }, "使用默认模型识别")
@@ -12428,6 +14005,9 @@ ${lines[index]}`;
         Modal,
         {
           embedded,
+          dialog,
+          dialogTrigger: importResult ? upload.current : null,
+          onDialogExit,
           title: T.manageBanks,
           onClose,
           wide: true,
@@ -12464,7 +14044,7 @@ ${lines[index]}`;
                 bank.kind === "pdf" ? "PDF" : "文本文档",
                 ...bank.pendingAnswers ? [`${bank.pendingAnswers} 道答案待核验`] : []
               ],
-              action: h2(Btn, { small: true, variant: "danger", onClick: /* @__PURE__ */ __name(() => onDelete(bank), "onClick") }, h2(Icon, { name: "trash", size: 13 }), T.deleteBank)
+              action: h2(Btn, { small: true, variant: "danger", motionId: "delete-bank-" + bank.id, onClick: /* @__PURE__ */ __name(() => onDelete(bank), "onClick") }, h2(Icon, { name: "trash", size: 13 }), T.deleteBank)
             })) : h2(EmptyState, {
               icon: "upload",
               title: "还没有导入题库",
@@ -12483,6 +14063,7 @@ ${lines[index]}`;
       const [error, setError] = useState("");
       const [preview, setPreview] = useState(null);
       const fileInput = useRef(null);
+      const upload = useRef(null);
       const current = (boot.syllabuses || []).find((syllabus) => syllabus.subjectId === selected);
       const save = /* @__PURE__ */ __name(async (op, args) => {
         setBusy(true);
@@ -12511,12 +14092,11 @@ ${lines[index]}`;
         if (!file || !selected) return;
         await save("importSyllabus", () => readStudyFile(file));
       }, "onFile");
-      if (preview) return h2(StudyImportPreview, {
+      const dialog = preview && h2(StudyImportPreview, {
         title: "大纲导入预览",
         preview,
         busy,
         error,
-        embedded,
         onCancel: /* @__PURE__ */ __name(() => {
           setPreview(null);
           setError("");
@@ -12529,6 +14109,8 @@ ${lines[index]}`;
           title: T.manageSyllabuses,
           wide: true,
           embedded,
+          dialog,
+          dialogTrigger: upload.current,
           onClose: /* @__PURE__ */ __name(() => {
             if (!busy) onClose();
           }, "onClose"),
@@ -12548,8 +14130,8 @@ ${lines[index]}`;
               { className: "kd-field" },
               h2("span", { className: "kd-field-label" }, "科目"),
               h2(
-                "select",
-                { className: selected ? "kd-select" : "kd-select is-placeholder", value: selected, disabled: busy || !subjects.length, onChange: /* @__PURE__ */ __name((event) => {
+                Dropdown,
+                { "aria-label": "科目", className: selected ? "kd-select" : "kd-select is-placeholder", value: selected, disabled: busy || !subjects.length, onChange: /* @__PURE__ */ __name((event) => {
                   setSelected(event.target.value);
                   setError("");
                   setMessage("");
@@ -12563,7 +14145,10 @@ ${lines[index]}`;
             h2(
               "div",
               { className: "kd-actions" },
-              h2(Btn, { variant: "primary", disabled: busy || !selected, onClick: /* @__PURE__ */ __name(() => fileInput.current?.click(), "onClick") }, h2(Icon, { name: "upload" }), current ? "替换大纲" : "导入大纲")
+              h2(Btn, { variant: "primary", disabled: busy || !selected, onClick: /* @__PURE__ */ __name((event) => {
+                upload.current = event.currentTarget;
+                fileInput.current?.click();
+              }, "onClick") }, h2(Icon, { name: "upload" }), current ? "替换大纲" : "导入大纲")
             ),
             busy ? h2("p", { className: "kd-manage-feedback", role: "status" }, "正在读取文件并让模型识别考试范围…") : null,
             error ? h2("p", { className: "kd-manage-feedback is-error", role: "alert" }, error) : null,
@@ -12594,6 +14179,7 @@ ${lines[index]}`;
       const [message, setMessage] = useState("");
       const [preview, setPreview] = useState(null);
       const fileInput = useRef(null);
+      const upload = useRef(null);
       const subject = subjects.find((item) => item.id === selected);
       const papers = (boot.pastPapers || []).filter((paper) => paper.subjectId === selected);
       const maxYear = (/* @__PURE__ */ new Date()).getFullYear() + 1;
@@ -12626,12 +14212,11 @@ ${lines[index]}`;
         if (!file || !subject || !validYear || busy) return;
         await save("importPastPaper", async () => ({ year: Number(year), type, ...await readStudyFile(file) }));
       }, "onFile");
-      if (preview) return h2(StudyImportPreview, {
+      const dialog = preview && h2(StudyImportPreview, {
         title: "真题导入预览",
         preview,
         busy,
         error,
-        embedded,
         onCancel: /* @__PURE__ */ __name(() => {
           setPreview(null);
           setError("");
@@ -12644,6 +14229,8 @@ ${lines[index]}`;
           title: T.managePastPapers,
           wide: true,
           embedded,
+          dialog,
+          dialogTrigger: upload.current,
           onClose: /* @__PURE__ */ __name(() => {
             if (!busy) onClose();
           }, "onClose"),
@@ -12666,8 +14253,8 @@ ${lines[index]}`;
                 { className: "kd-field" },
                 h2("span", { className: "kd-field-label" }, "科目"),
                 h2(
-                  "select",
-                  { className: selected ? "kd-select" : "kd-select is-placeholder", value: selected, disabled: busy || !subjects.length, onChange: /* @__PURE__ */ __name((event) => {
+                  Dropdown,
+                  { "aria-label": "科目", className: selected ? "kd-select" : "kd-select is-placeholder", value: selected, disabled: busy || !subjects.length, onChange: /* @__PURE__ */ __name((event) => {
                     setSelected(event.target.value);
                     setType("");
                     setError("");
@@ -12688,8 +14275,8 @@ ${lines[index]}`;
                 { className: "kd-field" },
                 h2("span", { className: "kd-field-label" }, "题型提示（选填）"),
                 h2(
-                  "select",
-                  { className: "kd-select", value: type, disabled: busy, onChange: /* @__PURE__ */ __name((event) => setType(event.target.value), "onChange") },
+                  Dropdown,
+                  { "aria-label": "题型提示（选填）", className: "kd-select", value: type, disabled: busy, onChange: /* @__PURE__ */ __name((event) => setType(event.target.value), "onChange") },
                   h2("option", { value: "" }, "由模型识别"),
                   ...(subject?.types || []).map((value) => h2("option", { key: value, value }, typeName(value)))
                 )
@@ -12702,7 +14289,10 @@ ${lines[index]}`;
               { className: "kd-actions" },
               h2(
                 Btn,
-                { variant: "primary", disabled: busy || !subject || !validYear, onClick: /* @__PURE__ */ __name(() => fileInput.current?.click(), "onClick") },
+                { variant: "primary", disabled: busy || !subject || !validYear, onClick: /* @__PURE__ */ __name((event) => {
+                  upload.current = event.currentTarget;
+                  fileInput.current?.click();
+                }, "onClick") },
                 h2(Icon, { name: "upload" }),
                 existing ? "替换该年份真题" : "导入真题"
               )
@@ -13028,9 +14618,11 @@ ${lines[index]}`;
     }
     __name(PluginLogo, "PluginLogo");
     return {
+      useDialogFocus,
       Modal,
       Icon,
       Btn,
+      Dropdown,
       EmptyState,
       Presence,
       NotificationBanner,
@@ -13068,7 +14660,7 @@ ${lines[index]}`;
     return graded ? `${Math.round(correct / graded * 100)}%` : "—";
   }
   __name(accuracy, "accuracy");
-  function createStudyStatsPage(React, { window, rpc, Btn, Icon }) {
+  function createStudyStatsPage(React, { window, rpc, Btn, Icon, useDialogFocus }) {
     const { createElement: h2, useState, useEffect } = React;
     function PracticeChart({ data }) {
       const [period, setPeriod] = useState("week");
@@ -13121,7 +14713,7 @@ ${lines[index]}`;
                 h2(
                   "div",
                   { className: "kd-stats-bar-area", "aria-hidden": true },
-                  h2("span", { className: "kd-stats-bar-value" }, day.attempts),
+                  h2("span", { className: "kd-stats-bar-value" }, numeric(h2, day.attempts)),
                   h2(
                     "div",
                     { className: "kd-stats-bar", style: { "--kd-bar-share": day.attempts / (max || 1) } },
@@ -13157,12 +14749,12 @@ ${lines[index]}`;
               "tr",
               { key: subject.id },
               h2("th", { scope: "row" }, subject.name, subject.enabled ? null : h2("small", null, "已停用")),
-              h2("td", null, subject.attempted, " / ", subject.all),
-              h2("td", null, subject.attempts),
-              h2("td", null, accuracy(subject)),
-              h2("td", null, subject.favorite),
-              h2("td", null, subject.wrongBook),
-              h2("td", null, subject.review)
+              h2("td", null, numeric(h2, subject.attempted), " / ", numeric(h2, subject.all)),
+              h2("td", null, numeric(h2, subject.attempts)),
+              h2("td", null, numeric(h2, accuracy(subject))),
+              h2("td", null, numeric(h2, subject.favorite)),
+              h2("td", null, numeric(h2, subject.wrongBook)),
+              h2("td", null, numeric(h2, subject.review))
             )))
           )
         ) : h2("p", { className: "kd-meta" }, "启用科目后，这里会显示各科的学习记录。")
@@ -13185,13 +14777,7 @@ ${lines[index]}`;
           active = false;
         };
       }, [today, retry]);
-      useEffect(() => {
-        const keydown = /* @__PURE__ */ __name((event) => {
-          if (event.key === "Escape") onClose();
-        }, "keydown");
-        window.addEventListener("keydown", keydown);
-        return () => window.removeEventListener("keydown", keydown);
-      }, [onClose]);
+      const focus = useDialogFocus?.(onClose);
       const totals = data?.totals;
       const metrics = totals ? [
         ["累计作答次数", totals.attempts, `共练习 ${totals.attempted} 道不同题目`],
@@ -13204,9 +14790,10 @@ ${lines[index]}`;
         h2,
         Icon,
         {
+          focus,
           title: "学习统计",
           onClose,
-          detail: data?.today || today ? h2("span", { className: "kd-meta" }, formatDate(data?.today || today)) : null
+          detail: data?.today || today ? h2("span", { className: "kd-meta" }, numeric(h2, formatDate(data?.today || today), 0, true)) : null
         },
         h2(
           "div",
@@ -13232,8 +14819,8 @@ ${lines[index]}`;
                   "div",
                   { key: label, className: "kd-stats-card kd-stats-metric" },
                   h2("h2", null, label),
-                  h2("strong", null, value),
-                  h2("p", { className: "kd-meta" }, hint)
+                  h2("strong", null, numeric(h2, value)),
+                  h2("p", { className: "kd-meta" }, numeric(h2, hint))
                 ))
               ),
               h2(PracticeChart, { key: "chart", data }),
@@ -13255,7 +14842,8 @@ ${lines[index]}`;
     return `近 30 天练过 ${row.recent} 道不同题，${row.wrong} 道最近一次作答错误 · ${row.reviewed} 道最近一次在今日复习中答对 · ${row.due} 道待复习`;
   }
   __name(evidence, "evidence");
-  function createStudyMemoryPage(React, { window, rpc, Btn, Icon }) {
+  function createStudyMemoryPage(React, { window, rpc, Btn, Icon, useDialogFocus }) {
+    const Dropdown = createDropdown(React, window);
     const { createElement: h2, useState, useEffect } = React;
     function SubjectMemory({ subject, onRelated }) {
       const [data, setData] = useState(null);
@@ -13434,12 +15022,12 @@ ${lines[index]}`;
           analysis ? h2(
             "div",
             { className: "kd-memory-analysis" },
-            h2("p", { className: "kd-meta" }, "上次分析：", formatDateTime(analysis.at)),
+            h2("p", { className: "kd-meta" }, "上次分析：", numeric(h2, formatDateTime(analysis.at), 0, true)),
             h2("ul", null, analysis.topics.map((item) => h2(
               "li",
               { key: item.topic },
               h2("strong", null, item.topic),
-              `（分析时 ${item.distinctQuestions} 道，${item.latestWrong} 道错）`,
+              numeric(h2, `（分析时 ${item.distinctQuestions} 道，${item.latestWrong} 道错）`),
               h2("p", null, item.suggestion)
             )))
           ) : null
@@ -13451,7 +15039,7 @@ ${lines[index]}`;
             "summary",
             { className: "kd-memory-topics-summary" },
             "知识点与错因笔记",
-            h2("span", { className: "kd-meta" }, `${rows.length} 个知识点`)
+            h2("span", { className: "kd-meta" }, numeric(h2, `${rows.length} 个知识点`))
           ),
           h2(
             "section",
@@ -13473,7 +15061,7 @@ ${lines[index]}`;
               mergeProposal.reviewed < mergeProposal.total ? h2(
                 "p",
                 { className: "kd-meta" },
-                `本次检查第 ${mergeProposal.start + 1}–${mergeProposal.start + mergeProposal.reviewed} 个标签，共 ${mergeProposal.total} 个。`
+                numeric(h2, `本次检查第 ${mergeProposal.start + 1}–${mergeProposal.start + mergeProposal.reviewed} 个标签，共 ${mergeProposal.total} 个。`)
               ) : null,
               mergeProposal.groups.length ? h2(
                 React.Fragment,
@@ -13526,7 +15114,7 @@ ${lines[index]}`;
                 }, "onChange")
               }),
               chapters.some((name) => name !== "未归类") ? h2(
-                "select",
+                Dropdown,
                 {
                   className: "kd-select",
                   "aria-label": "按章节筛选知识点",
@@ -13565,7 +15153,7 @@ ${lines[index]}`;
               !chapter && row.chapter && row.chapter !== row.topic ? h2("span", { className: "kd-meta" }, row.chapter) : null,
               h2("span", { className: "kd-memory-topic-status" }, labels[row.status], row.note || row.sourceNotes?.length ? " · 有笔记" : "")
             )),
-            h2("p", { className: "kd-meta" }, evidence(row)),
+            h2("p", { className: "kd-meta" }, numeric(h2, evidence(row))),
             row.aliases?.length ? h2("p", { className: "kd-meta" }, `包含标签：${row.aliases.join("、")}`) : null,
             noteForm(row, row.topic, row.note),
             row.sourceNotes?.map(({ topic, note }) => noteForm(row, topic, note, true))
@@ -13575,21 +15163,22 @@ ${lines[index]}`;
             "div",
             { className: "kd-row kd-memory-topic-pages", "aria-label": `${subject.name}知识点分页` },
             h2(Btn, { small: true, disabled: currentPage === 1, onClick: /* @__PURE__ */ __name(() => setPage(currentPage - 1), "onClick") }, "上一页"),
-            h2("span", { className: "kd-meta" }, `第 ${currentPage} / ${pages} 页`),
+            h2("span", { className: "kd-meta" }, numeric(h2, `第 ${currentPage} / ${pages} 页`, String(pages).length)),
             h2(Btn, { small: true, disabled: currentPage === pages, onClick: /* @__PURE__ */ __name(() => setPage(currentPage + 1), "onClick") }, "下一页")
           ) : null
         )
       );
     }
     __name(SubjectMemory, "SubjectMemory");
+    let writes = Promise.resolve();
     return /* @__PURE__ */ __name(function StudyMemoryPage({ subjects, onClose, onRelated }) {
       const [preferences, setPreferences] = useState(null);
-      const [pending, setPending] = useState(false);
+      const [pending, setPending] = useState([]);
       const [error, setError] = useState("");
       const [retry, setRetry] = useState(0);
       useEffect(() => {
         let active = true;
-        rpc("getStudyMemory").then((result) => {
+        writes.then(() => rpc("getStudyMemory")).then((result) => {
           if (active) setPreferences(result);
         }).catch((issue) => {
           if (active) setError(issue.message);
@@ -13598,29 +15187,26 @@ ${lines[index]}`;
           active = false;
         };
       }, [retry]);
-      useEffect(() => {
-        const keydown = /* @__PURE__ */ __name((event) => {
-          if (event.key === "Escape") onClose();
-        }, "keydown");
-        window.addEventListener("keydown", keydown);
-        return () => window.removeEventListener("keydown", keydown);
-      }, [onClose]);
-      const change = /* @__PURE__ */ __name(async (patch) => {
-        setPending(true);
+      const focus = useDialogFocus?.(onClose);
+      const shown = Object.assign({}, preferences, ...pending);
+      const change = /* @__PURE__ */ __name((patch) => {
+        setPending((queue) => [...queue, patch]);
         setError("");
-        try {
-          setPreferences(await rpc("saveMemoryPreferences", patch));
-        } catch (issue) {
-          setError(issue.message);
-        } finally {
-          setPending(false);
-        }
+        writes = writes.then(async () => {
+          try {
+            setPreferences(await rpc("saveMemoryPreferences", patch));
+          } catch (issue) {
+            setError(issue.message);
+          } finally {
+            setPending((queue) => queue.slice(1));
+          }
+        });
       }, "change");
       const enabledSubjects = subjects.filter((subject) => subject.enabled);
       return fullscreen(
         h2,
         Icon,
-        { title: "记忆与建议", onClose },
+        { focus, title: "记忆与建议", onClose },
         h2("div", { className: "kd-stats-scroll" }, h2(
           "div",
           { className: "kd-stats-content" },
@@ -13628,22 +15214,12 @@ ${lines[index]}`;
             "section",
             { className: "kd-stats-card kd-memory-settings" },
             h2("h2", null, "功能设置"),
-            preferences ? h2("label", null, h2("input", {
-              type: "checkbox",
-              checked: preferences.enabled,
-              disabled: pending,
-              onChange: /* @__PURE__ */ __name((event) => change({ enabled: event.target.checked }), "onChange")
-            }), "启用记忆与建议") : null,
+            preferences ? settingSwitch(h2, "启用记忆与建议", shown.enabled, (enabled) => change({ enabled })) : null,
             h2("p", { className: "kd-meta" }, "关闭期间不分析、不影响出题。笔记保留，重新启用时按本地作答记录计算。"),
-            preferences?.enabled ? h2(
+            preferences?.enabled && shown.enabled ? h2(
               React.Fragment,
               null,
-              h2("label", null, h2("input", {
-                type: "checkbox",
-                checked: preferences.reinforce,
-                disabled: pending,
-                onChange: /* @__PURE__ */ __name((event) => change({ reinforce: event.target.checked }), "onChange")
-              }), "每日题目优先巩固薄弱点"),
+              settingSwitch(h2, "每日题目优先巩固薄弱点", shown.reinforce, (reinforce) => change({ reinforce })),
               h2("p", { className: "kd-meta" }, "每科 7 天内最多安排 2 道补弱题，同一知识点不连续安排；每日仍最多一道新题。在线命题会参考当前知识点和相关错因片段。")
             ) : null,
             error ? h2("p", { role: "alert", className: "kd-error-text" }, error) : null,
@@ -13706,7 +15282,7 @@ ${lines[index]}`;
   __name(exportConfig, "exportConfig");
 
   // ui/question-export.js
-  var STORAGE = "daily-question.export.v1";
+  var STORAGE2 = "daily-question.export.v1";
   var DIRECTORY_STORAGE = "daily-question.export-directory.v1";
   var GROUPING = [["merged", "合并导出"], ["subject", "按科目分别导出"]];
   var SCOPE = [["all", "全部"], ["favorite", "仅收藏"], ["wrong", "仅错题本"], ["custom", "自定义勾选"]];
@@ -13735,6 +15311,7 @@ ${lines[index]}`;
   var labelOf = /* @__PURE__ */ __name((pairs, value) => pairs.find(([id]) => id === value)?.[1], "labelOf");
   var toggle = /* @__PURE__ */ __name((array, value) => array.includes(value) ? array.filter((entry) => entry !== value) : [...array, value], "toggle");
   function createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview }) {
+    const Dropdown = createDropdown(React, window);
     const { createElement: h2, useEffect, useId, useRef, useState } = React;
     const useLayoutEffect = React.useLayoutEffect ?? useEffect;
     return /* @__PURE__ */ __name(function QuestionExportPanel({ embedded, onClose, onBusyChange }) {
@@ -13783,7 +15360,7 @@ ${lines[index]}`;
           if (cancelled) return;
           let saved;
           try {
-            saved = JSON.parse(window.localStorage?.getItem(STORAGE) || "null");
+            saved = JSON.parse(window.localStorage?.getItem(STORAGE2) || "null");
           } catch {
           }
           const initial = exportConfig(saved, value.subjects.filter(({ enabled }) => enabled).map(({ id: id2 }) => id2));
@@ -13846,7 +15423,7 @@ ${lines[index]}`;
               setBusy(false);
               if (!status.errors.length) {
                 try {
-                  window.localStorage?.setItem(STORAGE, JSON.stringify(config));
+                  window.localStorage?.setItem(STORAGE2, JSON.stringify(config));
                 } catch {
                 }
               }
@@ -13967,7 +15544,7 @@ ${lines[index]}`;
         { className: "kd-field" },
         h2("span", { className: "kd-field-label" }, title),
         h2(
-          "select",
+          Dropdown,
           { className: "kd-select", "aria-label": title, value, onChange: /* @__PURE__ */ __name((event) => onChange(event.target.value), "onChange") },
           options.map(([key, label]) => h2("option", { key, value: key }, label))
         )
@@ -13977,7 +15554,7 @@ ${lines[index]}`;
         { className: "kd-field", key: title },
         h2("span", { className: "kd-field-label" }, title),
         h2(
-          "select",
+          Dropdown,
           { className: "kd-select", "aria-label": title, value, onChange: /* @__PURE__ */ __name((event) => onChange(Number(event.target.value)), "onChange") },
           Array.from({ length: max - min + 1 }, (_2, index) => h2("option", { key: index + min }, index + min))
         )
@@ -13999,8 +15576,10 @@ ${lines[index]}`;
       const empty = !subjects.length ? "请至少选择一门科目。" : config.scope === "custom" && config.selected.length === 0 ? "请至少勾选一道题。" : previewError ? "无法确认导出范围，请重试。" : !shown ? "正在核对导出范围…" : !shown.count ? "当前科目、题型和题目范围的交集为空。" : shown.count > EXPORT_LIMITS.questions ? `已选 ${shown.count} 道，单次最多 ${EXPORT_LIMITS.questions} 道。` : "";
       const contentLabel = config.content === "full" && !config.includeExplanation ? "题目＋答案" : labelOf(CONTENT, config.content);
       const formatLabel = labelOf(FORMATS, config.format);
-      const fileCount = shown?.count ? config.grouping === "subject" ? shown.subjectCount : 1 : 0;
-      const summary = shown ? `${shown.subjectCount} 门科目 · ${shown.count} 道题 · ${fileCount} 份 ${formatLabel}` : "";
+      const counts = preview?.data;
+      const files = counts?.count ? config.grouping === "subject" ? counts.subjectCount : 1 : 0;
+      const fileCount = shown ? files : 0;
+      const summary = counts ? `${counts.subjectCount} 门科目 · ${counts.count} 道题 · ${files} 份 ${formatLabel}` : "";
       const selected = new Set(config.selected);
       const matches = listed?.matchingIds || [];
       const selectMatches = /* @__PURE__ */ __name((invert) => {
@@ -14029,7 +15608,7 @@ ${lines[index]}`;
             onClick: /* @__PURE__ */ __name(() => setTypesOpen((open) => !open), "onClick")
           },
           "题型筛选",
-          h2("span", { className: "kd-meta" }, typeSummary ? `已筛选 ${typeSummary} 门科目` : "不限题型")
+          h2("span", { className: "kd-meta" }, typeSummary ? numeric(h2, `已筛选 ${typeSummary} 门科目`) : "不限题型")
         ),
         !subjects.length ? h2("p", { className: "kd-meta" }, "请先选择科目") : null,
         h2(
@@ -14089,8 +15668,8 @@ ${lines[index]}`;
           h2(Btn, { small: true, disabled: !matches.length, onClick: /* @__PURE__ */ __name(() => selectMatches(false), "onClick") }, "全选匹配题目"),
           h2(Btn, { small: true, disabled: !matches.length, onClick: /* @__PURE__ */ __name(() => selectMatches(true), "onClick") }, "反选匹配题目"),
           h2(Btn, { small: true, disabled: !selected.size, onClick: /* @__PURE__ */ __name(() => update({ selected: [] }), "onClick") }, "清空已选"),
-          h2("span", { className: "kd-meta", role: "status" }, `已选 ${selected.size} 道`),
-          removedMessage ? h2("span", { className: "kd-meta", role: "status" }, removedMessage) : null
+          h2("span", { className: "kd-meta", role: "status" }, numeric(h2, `已选 ${selected.size} 道`, String(Math.max(matches.length, selected.size)).length)),
+          removedMessage ? h2("span", { className: "kd-meta", role: "status" }, numeric(h2, removedMessage)) : null
         ),
         listed?.items?.length ? h2("ul", { className: "kd-export-items" }, listed.items.map((item) => h2(
           "li",
@@ -14115,7 +15694,7 @@ ${lines[index]}`;
           "div",
           { className: "kd-row kd-export-toolbar" },
           h2(Btn, { small: true, disabled: listed.page === 1, onClick: /* @__PURE__ */ __name(() => setSearch({ page: listed.page - 1 }), "onClick") }, "上一页"),
-          h2("span", { className: "kd-meta" }, `${listed.page} / ${listed.totalPages}`),
+          h2("span", { className: "kd-meta" }, numeric(h2, `${listed.page} / ${listed.totalPages}`, String(listed.totalPages).length)),
           h2(Btn, { small: true, disabled: listed.page === listed.totalPages, onClick: /* @__PURE__ */ __name(() => setSearch({ page: listed.page + 1 }), "onClick") }, "下一页")
         ) : null
       ) : null;
@@ -14194,7 +15773,7 @@ ${lines[index]}`;
           h2(
             "div",
             { className: "kd-export-destination" },
-            h2("p", null, "预计文件数 ", shown ? fileCount : "核对中"),
+            h2("p", null, "预计文件数 ", h2("span", { hidden: !shown }, counts && numeric(h2, files)), !shown ? "核对中" : null),
             h2("p", { className: "kd-export-path" }, "保存位置 ", h2("strong", null, destination)),
             typeof directoryPicker?.pick === "function" || customDirectory ? h2(
               "div",
@@ -14314,7 +15893,7 @@ ${lines[index]}`;
             h2("dd", { className: label === "保存位置" ? "kd-export-path" : void 0 }, value)
           ))
         ),
-        removedMessage ? h2("p", { className: "kd-meta" }, removedMessage) : null,
+        removedMessage ? h2("p", { className: "kd-meta" }, numeric(h2, removedMessage)) : null,
         h2("p", { className: "kd-meta" }, "含公网 HTTPS 图片的题目会在导出时读取图片。")
       ) : showResults && completed ? h2(
         Modal,
@@ -14350,16 +15929,16 @@ ${lines[index]}`;
           ref: progressRef
         },
         job?.message || "准备导出",
-        job?.total ? h2("span", { className: "kd-meta" }, ` · 已生成 ${job.completed}/${job.total} 份`) : null
+        job?.total ? h2("span", { className: "kd-meta" }, numeric(h2, ` · 已生成 ${job.completed}/${job.total} 份`, String(job.total).length)) : null
       ) : h2(
         "div",
         { key: "status", className: "kd-export-footer-summary" },
-        h2("div", { role: "status" }, empty || summary),
+        h2("div", { role: "status" }, h2("span", { hidden: Boolean(empty) }, numeric(h2, summary)), empty),
         !empty ? h2("div", { className: "kd-meta" }, contentLabel) : null,
         completed ? h2(
           "div",
           { className: "kd-row kd-export-footer-result" },
-          h2("span", { className: "kd-meta", role: "status" }, `已生成 ${job.completed} 份 · 失败 ${job.errors.length ? job.total - job.completed : 0} 份`),
+          h2("span", { className: "kd-meta", role: "status" }, numeric(h2, `已生成 ${job.completed} 份 · 失败 ${job.errors.length ? job.total - job.completed : 0} 份`)),
           h2(Btn, { small: true, onClick: /* @__PURE__ */ __name(() => setShowResults(true), "onClick") }, "查看结果")
         ) : null
       );
@@ -14425,6 +16004,7 @@ ${lines[index]}`;
     const {
       Icon,
       Btn,
+      Dropdown,
       EmptyState,
       Presence,
       NotificationBanner,
@@ -14450,8 +16030,9 @@ ${lines[index]}`;
       Modal,
       QuestionPreview
     } = components;
-    const StudyStatsPage = createStudyStatsPage(React, { window, rpc, Btn, Icon });
-    const StudyMemoryPage = createStudyMemoryPage(React, { window, rpc, Btn, Icon });
+    const StudyStatsPage = createStudyStatsPage(React, { window, rpc, Btn, Icon, useDialogFocus: components.useDialogFocus });
+    const StudyMemoryPage = createStudyMemoryPage(React, { window, rpc, Btn, Icon, useDialogFocus: components.useDialogFocus });
+    const ExamClock = createExamClock(React, window, useMediaQuery);
     const QuestionExportPanel = createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview });
     function watchDayChange(snapshot, onSnapshot, load = () => rpc("bootstrap", { practiceOnly: true })) {
       let timer, stopped = false, checking = false;
@@ -14548,6 +16129,13 @@ ${lines[index]}`;
       const [progressUnavailable, setProgressUnavailable] = useState(null);
       const [revisionFailure, setRevisionFailure] = useState(null);
       const [threadVersion, setThreadVersion] = useState(0);
+      const [clock, setClock] = useState(() => loadClock(window));
+      const changeClock = /* @__PURE__ */ __name((patch) => {
+        const next = { ...clock, ...patch };
+        setClock(next);
+        saveClock(window, next);
+      }, "changeClock");
+      const navigation = useRef(null);
       const threadTrigger = useRef(null);
       const tabsId = React.useId();
       const managementSection = MANAGEMENT_SECTIONS.has(modal?.kind) ? modal.kind : null;
@@ -14557,6 +16145,7 @@ ${lines[index]}`;
       useScrollEffect(/* @__PURE__ */ __name(function restorePracticeScroll() {
         const scroll = mainScroll.current;
         if (!scroll) return void 0;
+        if (navigation.current) scroll.querySelector(".kd-view")?.style.setProperty("animation", "none");
         if (view === "detail") {
           scroll.scrollTop = 0;
           return void 0;
@@ -14571,27 +16160,63 @@ ${lines[index]}`;
           return void 0;
         }
         const row = rows[rowIndex];
+        const inner = scroll.firstElementChild;
+        if (position.width && Math.abs(row.getBoundingClientRect().width - position.width) < 1) {
+          row.style.minHeight = position.height + "px";
+        }
+        let leading = 0;
+        if (scroll.style) scroll.style.overflowAnchor = "none";
         const place = /* @__PURE__ */ __name(() => {
           const offset = row.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
-          if (Math.abs(offset - position.offset) > 0.5) scroll.scrollTop += offset - position.offset;
+          const wanted = position.offset >= scroll.clientHeight ? Math.max(0, scroll.clientHeight - 32) : position.offset;
+          const natural = scroll.scrollTop + offset - leading - wanted;
+          const top = Math.max(0, natural);
+          if (inner?.style) {
+            leading = Math.max(0, -natural);
+            inner.style.paddingTop = leading ? leading + "px" : "";
+            inner.style.minHeight = top ? "calc(100% + " + Math.ceil(top) + "px)" : "";
+          }
+          if (Math.abs(scroll.scrollTop - top) > 0.5) scroll.scrollTop = top;
         }, "place");
         place();
         const observer = window.ResizeObserver ? new window.ResizeObserver(place) : null;
         if (observer) {
-          if (scroll.firstElementChild) observer.observe(scroll.firstElementChild);
+          observer.observe(scroll);
+          if (inner) observer.observe(inner.firstElementChild || inner);
           for (const preceding of rows.slice(0, rowIndex + 1)) observer.observe(preceding);
         }
-        const animatedView = row.closest(".kd-view");
-        animatedView?.addEventListener("animationend", place, { once: true });
         const userEvents = ["wheel", "pointerdown", "touchstart", "keydown", "focusin"];
-        const stop = /* @__PURE__ */ __name(() => {
+        const stop = /* @__PURE__ */ __name((event) => {
+          if (event?.type === "focusin" && row.contains(event.target)) return;
           observer?.disconnect();
-          animatedView?.removeEventListener("animationend", place);
-          for (const event of userEvents) scroll.removeEventListener(event, stop);
+          if (scroll.style) scroll.style.overflowAnchor = "";
+          for (const type of userEvents) scroll.removeEventListener(type, stop);
         }, "stop");
         for (const event of userEvents) scroll.addEventListener(event, stop, { passive: true });
-        return stop;
+        return () => {
+          stop();
+          if (row.style) row.style.minHeight = "";
+          if (inner?.style) {
+            inner.style.paddingTop = "";
+            inner.style.minHeight = "";
+          }
+        };
       }, "restorePracticeScroll"), [view, list, listError]);
+      useScrollEffect(() => {
+        const pending = navigation.current;
+        navigation.current = null;
+        const area = mainScroll.current;
+        if (!pending || !area || pending.request !== dailyRequest.current) return;
+        const opening = view === "detail";
+        const target2 = opening ? area.querySelector(".kd-question-card") : [...area.querySelectorAll(LIST_ROW_SELECTOR)].find((row) => row.dataset.questionId === pending.qid);
+        const focus = area.ownerDocument.activeElement;
+        return transitionPanel(area, pending.origin, target2, opening, () => {
+          if (opening || focus !== area.ownerDocument.activeElement || area.closest("[inert]")) return;
+          if (focus !== area.ownerDocument.body && !focus.matches(".kd-tab.is-active")) return;
+          const control = target2?.querySelector(".kd-list-open") || area.parentElement.querySelector(".kd-tab.is-active");
+          control?.focus({ preventScroll: true });
+        });
+      }, [view, kind, subjectId, question?.id]);
       const closeQuestionFocus = useCallback(() => {
         fullScreenRequest.current = null;
         setFocusedQuestionId(null);
@@ -14611,7 +16236,7 @@ ${lines[index]}`;
           wasFullScreen = isFullScreen;
         }, "onFullscreenChange");
         const onKeyDown = /* @__PURE__ */ __name((event) => {
-          if (event.key === "Escape") closeQuestionFocus();
+          if (event.key === "Escape" && !event.repeat && !event.defaultPrevented) closeQuestionFocus();
         }, "onKeyDown");
         document2.addEventListener("fullscreenchange", onFullscreenChange);
         window.addEventListener("keydown", onKeyDown);
@@ -14843,11 +16468,17 @@ ${lines[index]}`;
           cancelled = true;
         };
       }, "refreshExpiredJudgment"), [boot?.today, kind, view, openQuestionId, openAttemptId, openJudgeDate, notify]);
-      const loadQuestion = useCallback(async (qid, entryKind, request) => {
+      const loadQuestion = useCallback(async (qid, entryKind, request, entry) => {
         const result = await rpc("getQuestion", { qid });
         if (request !== dailyRequest.current) return;
         const canResume = result.question.answerState === "revealed" && !redoQuestions.current.has(qid) && (result.question.lastAttempt?.result === "pending" || entryKind !== "review" && result.isToday);
         if (!canResume) redoQuestions.current.add(qid);
+        if (entry) {
+          listScroll.current = entry.scrollTop;
+          listEntry.current = entry.position;
+          const origin = panelSource(mainScroll.current, entry.row);
+          if (origin) navigation.current = { origin, request, qid };
+        }
         setQuestion(result.question);
         setThread(result.thread || null);
         setView("detail");
@@ -14901,15 +16532,22 @@ ${lines[index]}`;
       }, [boot, subjectId, showSubject]);
       const openQuestion = useCallback(async (qid) => {
         const request = ++dailyRequest.current;
+        let entry;
         if (currentView.current.view === "list") {
-          const scroll = mainScroll.current;
-          const row = scroll && [...scroll.querySelectorAll(LIST_ROW_SELECTOR)].find((item) => item.dataset.questionId === qid);
-          listScroll.current = scroll?.scrollTop || 0;
-          listEntry.current = { qid, offset: row ? row.getBoundingClientRect().top - scroll.getBoundingClientRect().top : 0 };
+          const area = mainScroll.current;
+          const row = area && [...area.querySelectorAll(LIST_ROW_SELECTOR)].find((item) => item.dataset.questionId === qid);
+          const box = row?.getBoundingClientRect();
+          const position = {
+            qid,
+            width: box?.width,
+            height: box?.height,
+            offset: box ? box.top - area.getBoundingClientRect().top : 0
+          };
+          entry = { row, scrollTop: area?.scrollTop || 0, position };
         }
         setBusy("question");
         try {
-          await loadQuestion(qid, kind, request);
+          await loadQuestion(qid, kind, request, entry);
         } catch (issue) {
           if (request === dailyRequest.current) notify(issue.message, "bad");
         } finally {
@@ -14929,6 +16567,9 @@ ${lines[index]}`;
             ...position ? { anchorId: position.qid } : {}
           });
           if (request !== dailyRequest.current) return;
+          const area = mainScroll.current;
+          const card = position && area?.querySelector?.(".kd-question-card");
+          if (card) navigation.current = { request, qid: position.qid, origin: panelSource(area, card) };
           listEntry.current = null;
           listReturn.current = position;
           setListError("");
@@ -14958,14 +16599,14 @@ ${lines[index]}`;
           if (request === dailyRequest.current) setBusy("");
         }
       }, "nextReview");
-      const inspectAttempt = /* @__PURE__ */ __name(async (attemptId) => {
+      const inspectAttempt = /* @__PURE__ */ __name(async (attemptId, returnFocus) => {
         const request = dailyRequest.current;
         const history = ++historyRequest.current;
         try {
           const result = await rpc("getQuestion", { qid: question.id, attemptId });
           if (request !== dailyRequest.current || history !== historyRequest.current) return;
           if (result.question.lastAttempt?.id !== attemptId) throw new Error("本次作答记录已不可用");
-          setModal({ kind: "attempt", record: result.question });
+          setModal({ kind: "attempt", returnFocus, record: result.question });
         } catch (issue) {
           if (request === dailyRequest.current && history === historyRequest.current) notify(issue.message, "bad");
         }
@@ -15106,15 +16747,15 @@ ${lines[index]}`;
         const request = dailyRequest.current;
         const threadVersion2 = ++threadRequest.current;
         const isCurrent = /* @__PURE__ */ __name(() => request === dailyRequest.current && threadVersion2 === threadRequest.current, "isCurrent");
-        const target = { qid: question.id, attemptId: question.lastAttempt?.id };
+        const target2 = { qid: question.id, attemptId: question.lastAttempt?.id };
         try {
-          const result = await rpc("followup", { ...target, message: text, clientMessageId: messageId }, (delta) => {
+          const result = await rpc("followup", { ...target2, message: text, clientMessageId: messageId }, (delta) => {
             if (isCurrent()) onDelta?.(delta);
           });
           if (isCurrent()) setThread(result.thread);
         } catch (issue) {
           if (isCurrent()) {
-            const saved = await rpc("getQuestion", target).catch(() => null);
+            const saved = await rpc("getQuestion", target2).catch(() => null);
             if (isCurrent() && saved?.thread) {
               setThread(saved.thread);
               if (saved.thread.messages.some((message) => message.id === messageId && message.status === "sent")) return;
@@ -15300,9 +16941,7 @@ ${lines[index]}`;
         setBusy("delete-bank");
         try {
           const result = await rpc("deleteBank", { bankId: bank.id });
-          if (result.banks) setManagement({ section: "banks", data: { banks: result.banks } });
-          setModal({ kind: "banks" });
-          notify(result.message);
+          setModal({ kind: "banks", removed: { bank, result } });
         } catch (issue) {
           notify(issue.message, "bad");
         } finally {
@@ -15467,14 +17106,14 @@ ${lines[index]}`;
                 "div",
                 { className: "kd-generation-stage" },
                 completed ? null : h2("span", { role: "status" }, label),
-                h2("strong", { "aria-hidden": true }, `${value}%`)
+                h2("strong", { "aria-hidden": true }, numeric(h2, `${value}%`, 3))
               ),
               h2("progress", { value, max: 100, "aria-label": "出题阶段进度" }),
               !completed && (elapsed || modelState) ? h2(
                 "div",
                 { className: "kd-generation-details kd-meta" },
                 modelState ? h2("span", { role: "status" }, modelState === "receiving" ? "正在接收模型输出" : "等待模型返回") : null,
-                elapsed ? h2("span", { className: "kd-generation-elapsed" }, `本阶段已用 ${elapsed}`) : null
+                elapsed ? h2("span", { className: "kd-generation-elapsed" }, numeric(h2, `本阶段已用 ${elapsed}`, 2, true)) : null
               ) : null
             ),
             progressRequest !== null && progressUnavailable === progressRequest ? h2(
@@ -15549,7 +17188,7 @@ ${lines[index]}`;
             }),
             h2(Btn, { type: "submit", disabled: bulkLock.current }, "搜索"),
             h2(
-              "select",
+              Dropdown,
               {
                 className: "kd-select",
                 "aria-label": "筛选题型",
@@ -15561,7 +17200,7 @@ ${lines[index]}`;
               ...[...types].map(([value, label]) => h2("option", { key: value, value }, label))
             ),
             kind === "wrong" ? h2(
-              "select",
+              Dropdown,
               {
                 className: "kd-select",
                 "aria-label": "筛选掌握状态",
@@ -15611,6 +17250,8 @@ ${lines[index]}`;
           }));
         }
         if (view === "detail" && question) {
+          const reviewIndex = kind === "review" && list ? list.items.findIndex((item) => item.id === question.id) : -1;
+          const hasNextReview = reviewIndex >= 0 && (reviewIndex + 1 < list.items.length || list.page < list.totalPages);
           return h2(QuestionPane, {
             q: question,
             focused: questionFocused,
@@ -15632,7 +17273,7 @@ ${lines[index]}`;
             onSkip: /* @__PURE__ */ __name(() => kind === "today" ? loadList(subjectId, "all") : backToList(), "onSkip"),
             onJudge: judge,
             onInspectAttempt: inspectAttempt,
-            onNextReview: kind === "review" ? nextReview : void 0,
+            onNextReview: hasNextReview ? nextReview : void 0,
             onFavorite: favorite,
             favoritePending: favoritePending === question.id,
             onRedo: /* @__PURE__ */ __name(() => {
@@ -15678,6 +17319,7 @@ ${lines[index]}`;
       const pickTab = /* @__PURE__ */ __name((value) => {
         if (!subjectVisible) return;
         if (value === kind && (value === "today" || view === "list" || singleReview)) return;
+        if (value === kind && view === "detail" && listEntry.current) return backToList();
         if (value === "today") {
           if (boot?.settings.subjects.includes(subjectId)) loadToday(subjectId);
         } else loadList(subjectId, value);
@@ -15734,24 +17376,31 @@ ${lines[index]}`;
               onNotify: notify
             });
           case "banks":
-            if (modal.deleting) {
-              const bank = modal.deleting;
-              return h2(ConfirmModal, {
-                embedded: true,
-                danger: true,
-                busy: busy === "delete-bank",
-                title: `${T.deleteBank}：${bank.name}`,
-                message: `确认删除题库《${bank.name}》吗？已出题目、作答、收藏和追问会保留。删除后该题库将无法再用于抽题。`,
-                confirmLabel: T.deleteBank,
-                onConfirm: /* @__PURE__ */ __name(() => deleteBank(bank), "onConfirm"),
-                onClose: /* @__PURE__ */ __name(() => setModal({ kind: "banks" }), "onClose")
-              });
-            }
             return panelBoot && h2(BanksModal, {
               ...embedded,
               boot: panelBoot,
-              key: modal.importResult?.importId || "banks",
               importResult: modal.importResult,
+              deletion: modal.deleting && h2(ConfirmModal, {
+                danger: true,
+                busy: busy === "delete-bank",
+                title: `${T.deleteBank}：${modal.deleting.name}`,
+                message: `确认删除题库《${modal.deleting.name}》吗？已出题目、作答、收藏和追问会保留。删除后该题库将无法再用于抽题。`,
+                confirmLabel: T.deleteBank,
+                onConfirm: /* @__PURE__ */ __name(() => deleteBank(modal.deleting), "onConfirm"),
+                onClose: /* @__PURE__ */ __name(() => setModal({ kind: "banks" }), "onClose")
+              }),
+              onDialogExit: /* @__PURE__ */ __name((button) => {
+                if (!modal.removed) return;
+                const { bank, result } = modal.removed;
+                const banks = result.banks || (panelBoot.banks || []).filter((item) => item.id !== bank.id);
+                const row = button?.closest(".kd-manage-file");
+                const next = row?.nextElementSibling?.querySelector("button") || row?.previousElementSibling?.querySelector("button") || row?.closest(".kd-settings-section")?.querySelector(".kd-modal-head button");
+                next?.focus({ preventScroll: true });
+                if (boot.practiceOnly) setManagement({ section: "banks", data: { banks } });
+                else setBoot((current) => ({ ...current, banks }));
+                setModal({ kind: "banks" });
+                notify(result.message);
+              }, "onDialogExit"),
               importing: busy === "import",
               committing: busy === "commit",
               onPickFile: pickFile,
@@ -15777,6 +17426,8 @@ ${lines[index]}`;
               { title: "考研日期", embedded: true },
               h2(ExamDateSettings, {
                 boot,
+                clock,
+                onClockChange: changeClock,
                 busy: busy === "exam",
                 changingYear: busy === "year",
                 onRefresh: refreshExam,
@@ -15800,7 +17451,6 @@ ${lines[index]}`;
       }, "openStudyPage");
       const closeStudyPage = /* @__PURE__ */ __name(() => {
         setStudyPage("");
-        window.requestAnimationFrame?.(() => statsTrigger.current?.focus({ preventScroll: true }));
       }, "closeStudyPage");
       const openRelated = /* @__PURE__ */ __name((sid, tab, topic) => {
         closeStudyPage();
@@ -15809,12 +17459,25 @@ ${lines[index]}`;
         });
         loadList(sid, tab, 1, { topic });
       }, "openRelated");
+      const target = useMemo(() => clock.enabled ? examStart(boot?.countdown) : null, [clock.enabled, boot?.countdown]);
       return h2(
         "div",
         {
           ref: pageRef,
           className: questionFocused ? "kd-page is-question-focus" : "kd-page",
-          "data-code-platform": codePlatform
+          "data-code-platform": codePlatform,
+          onClickCapture: rememberTrigger,
+          onKeyDown: /* @__PURE__ */ __name((event) => {
+            if (event.key !== "Escape" || event.repeat || event.nativeEvent?.isComposing || modal || studyPage || questionFocused) return;
+            if (managing && !busy) {
+              event.stopPropagation();
+              setManaging(false);
+              setSelected([]);
+            } else if (threadOpen) {
+              event.stopPropagation();
+              setThreadOpen(false);
+            }
+          }, "onKeyDown")
         },
         styleState.injected ? null : h2("style", null, CSS),
         h2(
@@ -15834,9 +17497,10 @@ ${lines[index]}`;
                   "div",
                   { style: { minWidth: 0 } },
                   h2("h1", { className: "kd-title" }, T.title),
-                  boot?.today ? h2("div", { className: "kd-sub" }, formatDate(boot.today)) : null
+                  boot?.today ? h2("div", { className: "kd-sub" }, numeric(h2, formatDate(boot.today), 0, true)) : null
                 )
               ),
+              target ? h2(ExamClock, { target, preferences: clock }) : null,
               boot ? h2(CountdownLines, { countdown: boot.countdown }) : null
             )
           ),
@@ -15906,6 +17570,7 @@ ${lines[index]}`;
             ),
             hasThread ? h2(ThreadPane, {
               key: `${question.id}|${threadVersion}`,
+              trigger: threadTrigger,
               active: threadOpen && !questionFocused,
               thread,
               openingSuggestions: question.openingSuggestions,
@@ -15917,7 +17582,6 @@ ${lines[index]}`;
               onCancel: /* @__PURE__ */ __name((messageId) => cancelWork("followup", question.id, messageId), "onCancel"),
               onClose: /* @__PURE__ */ __name(() => {
                 setThreadOpen(false);
-                threadTrigger.current?.focus({ preventScroll: true });
               }, "onClose")
             }) : null
           )
@@ -15938,20 +17602,24 @@ ${lines[index]}`;
         }),
         h2(
           Presence,
-          null,
+          { trigger: studyPage ? statsTrigger.current : modal?.returnFocus },
           settingsOpen ? h2(SettingsModal, {
             active: modal.kind,
             ready: Boolean(boot),
             locked: settingsBusy || ["import", "commit", "delete-bank"].includes(busy),
             onPick: requestSettingsNavigation,
             onClose: closeSettings,
+            leaveTo: modal.leaveTo,
+            onDialogExit: /* @__PURE__ */ __name(() => {
+              if (modal.afterDiscard) finishSettingsNavigation(modal.afterDiscard);
+            }, "onDialogExit"),
             dialog: modal.leaveTo ? h2(ConfirmModal, {
               title: "放弃本次更改",
               message: modal.leaveTo === "close" ? "科目管理还有未保存的更改。确定放弃更改并关闭设置吗？" : "科目管理还有未保存的更改。确定放弃更改并切换设置项吗？",
               explicitClose: true,
               confirmLabel: "放弃更改",
               onClose: /* @__PURE__ */ __name(() => setModal({ ...modal, leaveTo: void 0 }), "onClose"),
-              onConfirm: /* @__PURE__ */ __name(() => finishSettingsNavigation(modal.leaveTo), "onConfirm")
+              onConfirm: /* @__PURE__ */ __name(() => modal.leaveTo === "close" ? finishSettingsNavigation("close") : setModal({ ...modal, afterDiscard: modal.leaveTo, leaveTo: void 0 }), "onConfirm")
             }) : null
           }, settingsPanel()) : null,
           modal?.kind === "attempt" ? h2(AttemptModal, { record: modal.record, onClose: /* @__PURE__ */ __name(() => setModal(null), "onClose") }) : null,
@@ -15965,7 +17633,7 @@ ${lines[index]}`;
             onDiscard: discardRevision
           }) : null,
           modal?.kind === "confirm" ? h2(ConfirmModal, {
-            key: modal.title,
+            // Protected questions have a second prompt in the original shell.
             title: modal.title,
             message: modal.message,
             confirmLabel: modal.confirmLabel,

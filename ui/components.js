@@ -1,3 +1,7 @@
+import { numeric } from './numeric.js'
+import { createClockSettings } from './countdown.js'
+import { createDropdown } from './dropdown.js'
+import { lockDialog, move, panelSource, transitionPanel, slideNotice, sourceFor, stopMotion } from './motion.js'
 import { T, formatDate, formatDateTime, formatClock, methodLabel, statusLabel, isChoiceType, newAttemptId, inertAttribute } from './common.js'
 import { STUDY_FILE_ACCEPT, readStudyFile } from './import-file.js'
 import { typeLabel } from '../lib/paper-types.js'
@@ -7,6 +11,8 @@ import { fullscreen } from './fullscreen.js'
 const MEMORY_PREVIEW_NOTE = '此功能仍在开发中。作答记录较少时，可能无法识别薄弱点。AI 给出的分析或知识点归并建议也可能不准确。'
 
 export function createComponents(React, { window, rpc, Markdown, useMathJaxStatus }) {
+  const Dropdown = createDropdown(React, window)
+  const ClockSettings = createClockSettings(React, Dropdown)
   const { createElement: h, useState, useEffect, useRef, useMemo, useCallback, useId } = React
   const useLayoutEffect = React.useLayoutEffect ?? useEffect
   const inert = inertAttribute(React)
@@ -14,7 +20,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   const ICON_PATHS = {
     close: 'M6 6l12 12M18 6L6 18',
     star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z',
-    refresh: 'M20 11a8 8 0 1 0-2.6 5.9M20 5v6h-6',
+    refresh: 'M17.5 18a8.485 8.485 0 1 1 0-12L21 9.5M15.5 9.5H21V4',
     check: 'M4 12.5l5 5L20 6.5',
     x: 'M6 6l12 12M18 6L6 18',
     chevron: 'M9 6l6 6-6 6',
@@ -47,7 +53,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     }, h('path', { d: path }))
   }
 
-  function Btn({ children, onClick, variant = 'default', disabled, title, small, type = 'button', ariaLabel, ariaDescribedBy, ariaExpanded }) {
+  function Btn({ children, onClick, variant = 'default', disabled, title, small, type = 'button', ariaLabel, ariaDescribedBy, ariaExpanded, motionId }) {
     return h('button', {
       type,
       className: `kd-btn kd-btn-${variant}${small ? ' kd-btn-sm' : ''}`,
@@ -57,6 +63,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       'aria-label': ariaLabel,
       'aria-describedby': ariaDescribedBy,
       'aria-expanded': ariaExpanded,
+      'data-motion-id': motionId,
     }, children)
   }
 
@@ -73,42 +80,91 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       actions ? h('div', { className: 'kd-actions' }, actions) : null)
   }
 
-  function Presence({ children }) {
+  function Presence({ children, trigger, onExit }) {
     const active = Array.isArray(children) ? children.some(Boolean) : Boolean(children)
-    const [retained, setRetained] = useState(children)
-    useEffect(() => {
-      if (active) { setRetained(children); return undefined }
-      const timer = setTimeout(() => setRetained([]), 160)
-      return () => clearTimeout(timer)
-    }, [children, active])
-    return h('div', { className: 'kd-presence' + (active ? '' : ' is-leaving'), inert: active ? undefined : inert },
-      active ? children : retained)
+    const wrapper = useRef(null)
+    const retained = useRef(null)
+    const layer = useRef(null)
+    const [, refresh] = useState(0)
+    useLayoutEffect(() => () => {
+      const current = layer.current
+      if (!current) return
+      stopMotion(current.shell)
+      current.lock.release()
+      layer.current = null
+    }, [])
+    useLayoutEffect(() => {
+      if (active) retained.current = children
+      const shell = wrapper.current?.querySelector('[aria-modal=true]')
+      let current = layer.current
+      if (current && current.shell !== shell) {
+        stopMotion(current.shell)
+        current.lock.release()
+        layer.current = current = null
+      }
+      if (!shell) return
+      if (!current) {
+        const source = sourceFor(shell, trigger)
+        layer.current = current = { shell, source, lock: lockDialog(shell, source) }
+      }
+      current.lock.sync()
+      if (active === current.active) return
+      current.active = active
+      shell.toggleAttribute('data-returning', !active)
+      shell.style.visibility = ''
+      if (active) {
+        move(shell, current.source, true)
+        return
+      }
+      move(shell, current.source, false, () => {
+        current.lock.release()
+        layer.current = retained.current = null
+        shell.inert = true
+        current.source.focus()
+        refresh(value => value + 1)
+        onExit?.(current.source.button())
+      })
+    })
+    return h('div', { ref: wrapper, className: 'kd-presence' }, active ? children : retained.current)
   }
 
   function NotificationBanner({ id, message, tone = 'ok', onUndo, onDismiss }) {
     const [phase, setPhase] = useState('visible')
     const [hovering, setHovering] = useState(false)
     const [focused, setFocused] = useState(false)
-    const remaining = useRef(onUndo || tone !== 'ok' ? 8000 : 5000)
+    const slot = useRef(null)
+    const remaining = useRef(2000)
+    useLayoutEffect(() => {
+      const node = slot.current
+      if (!node || phase === 'hidden') return
+      slideNotice(node, phase === 'visible', () => {
+        if (phase !== 'leaving') return
+        setPhase('hidden')
+        onDismiss?.(id)
+      })
+    }, [phase])
+    useLayoutEffect(() => {
+      const node = slot.current
+      return () => stopMotion(node)
+    }, [])
     useEffect(() => {
-      if (phase === 'hidden' || (phase === 'visible' && (hovering || focused))) return undefined
+      if (phase !== 'visible' || hovering || focused) return
       const started = window.performance.now()
-      const timeout = window.setTimeout(() => {
-        if (phase === 'visible') setPhase('leaving')
-        else {
-          setPhase('hidden')
-          onDismiss?.(id)
-        }
-      }, phase === 'visible' ? remaining.current : 180)
+      const timeout = window.setTimeout(() => setPhase('leaving'), remaining.current)
       return () => {
         window.clearTimeout(timeout)
-        if (phase === 'visible') remaining.current = Math.max(0, remaining.current - (window.performance.now() - started))
+        remaining.current = Math.max(0, remaining.current - (window.performance.now() - started))
       }
-    }, [phase, hovering, focused, onDismiss, id])
+    }, [phase, hovering, focused])
     if (phase === 'hidden') return null
-    return h('div', { className: 'kd-notification-slot' + (phase === 'leaving' ? ' is-leaving' : '') },
+    return h('div', { ref: slot, inert: phase === 'leaving' ? inert : undefined, className: 'kd-notification-slot' + (phase === 'leaving' ? ' is-leaving' : '') },
       h('div', { className: 'kd-notification-clip' },
         h('div', { className: `kd-notification kd-notification-${tone}${phase === 'leaving' ? ' is-leaving' : ''}`,
+          onKeyDown: event => {
+            if (event.key !== 'Escape' || event.nativeEvent?.isComposing) return
+            event.stopPropagation()
+            if (!event.repeat) setPhase('leaving')
+          },
           onMouseEnter: phase === 'visible' ? () => setHovering(true) : undefined,
           onMouseLeave: phase === 'visible' ? () => setHovering(false) : undefined,
           onFocus: () => setFocused(true),
@@ -122,42 +178,15 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
             disabled: phase === 'leaving', onClick: () => setPhase('leaving') }, h(Icon, { name: 'close' })))))
   }
 
-  function useDialogFocus(enabled, onEscape, returnFocus) {
+  function useDialogFocus(onEscape) {
     const ref = useRef(null)
-    useLayoutEffect(() => {
-      const node = ref.current
-      if (!enabled || !node) return undefined
-      const document = node.ownerDocument
-      const trigger = returnFocus || document.activeElement
-      const parentDialog = node.parentElement.closest('[aria-modal="true"]')
-      const inertSiblings = []
-      if (parentDialog) {
-        // Only the branch containing the nested dialog stays interactive.
-        for (let branch = node.parentElement; branch !== parentDialog; branch = branch.parentElement) {
-          for (const sibling of branch.parentElement.children) {
-            if (sibling === branch || sibling.inert) continue
-            sibling.inert = true
-            inertSiblings.push(sibling)
-          }
-        }
-      }
-      node.focus({ preventScroll: true })
-      return () => {
-        for (const sibling of inertSiblings) sibling.inert = false
-        queueMicrotask(() => {
-          if (trigger?.isConnected && (document.activeElement === document.body || node.contains(document.activeElement))) {
-            trigger.focus({ preventScroll: true })
-          }
-        })
-      }
-    }, [enabled, returnFocus])
     const onKeyDown = (event) => {
       const node = event.currentTarget
-      if (event.defaultPrevented || event.isComposing || event.target.closest('[aria-modal="true"]') !== node) return
-      if (event.key === 'Escape' && onEscape) {
+      if (event.defaultPrevented || event.isComposing || event.nativeEvent?.isComposing || event.target.closest('[aria-modal="true"]') !== node) return
+      if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
-        onEscape()
+        if (!event.repeat && !node.hasAttribute?.('data-returning')) onEscape?.()
       }
       if (event.key !== 'Tab') return
       const controls = [...node.querySelectorAll('button,input,select,textarea,a[href],[tabindex],summary')]
@@ -174,8 +203,8 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   }
 
   function Modal({ title, children, footer, headerActions, dialog, onClose, wide, embedded = false, locked = false,
-    explicitClose = false, returnFocus, sectionClassName = '' }) {
-    const focus = useDialogFocus(!embedded, !locked && !dialog ? onClose : undefined, returnFocus)
+    onDialogExit, dialogTrigger, sectionClassName = '' }) {
+    const focus = useDialogFocus(!locked && !dialog ? onClose : undefined)
     useLayoutEffect(() => {
       if (locked && !dialog) focus.ref.current?.focus({ preventScroll: true })
     }, [locked, dialog])
@@ -185,10 +214,10 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       h('div', { className: 'kd-modal-head', inert: dialog ? inert : undefined },
         h('h2', { className: 'kd-modal-title' }, title),
         headerActions ? h('div', { className: 'kd-settings-header-actions' }, headerActions) : null),
-      body, actions, dialog)
+      body, actions, h(Presence, { trigger: dialogTrigger, onExit: onDialogExit }, dialog))
     return h('div', {
       className: 'kd-overlay',
-      onMouseDown: explicitClose || dialog ? undefined : (event) => { if (!locked && event.target === event.currentTarget) onClose() },
+      onPointerDown: event => { if (event.target === event.currentTarget) event.preventDefault() },
     }, h('div', {
       ...focus,
       className: `kd-modal${wide ? ' kd-modal-wide' : ''}`,
@@ -199,7 +228,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     h('div', { className: 'kd-modal-head', inert: dialog ? inert : undefined },
       h('div', { className: 'kd-modal-title' }, title),
       h('button', { className: 'kd-iconbtn', onClick: onClose, disabled: locked || Boolean(dialog), 'aria-label': T.close }, h(Icon, { name: 'close' }))),
-    body, actions, dialog))
+    body, actions, h(Presence, { trigger: dialogTrigger, onExit: onDialogExit }, dialog)))
   }
 
   function hostOf(url) {
@@ -216,14 +245,16 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const showDays = Number.isInteger(days) && days >= 0
     const duration = days === 0 ? (approx ? '预计今日开考' : '今日开考') : lines.secondary
     const spaceDigits = (line = '') => line.replace(/\p{Script=Han}(?=\d)|\d(?=\p{Script=Han})/gu, '$& ')
+    const title = showDays ? `距离 ${year} 考研还剩` : spaceDigits(lines.primary)
     return h('div', { className: 'kd-cd-lines' },
-      h('div', { className: 'kd-cd-primary' }, showDays ? `距离 ${year} 考研还剩` : spaceDigits(lines.primary)),
-      showDays ? h('div', { className: 'kd-cd-days' }, approx ? '约 ' : null, h('strong', null, String(days)), ' 天') : null,
-      duration ? h('div', { className: 'kd-cd-secondary' }, spaceDigits(duration)) : null,
-      h('div', { className: 'kd-cd-target' }, spaceDigits(lines.target)))
+      h('div', { className: 'kd-cd-primary' }, title.split(/(\d+)/).map((part, i) =>
+        i % 2 ? h('span', { key: i, className: 'kd-cd-number' }, numeric(h, part)) : part)),
+      showDays ? h('div', { className: 'kd-cd-days' }, approx ? '约 ' : null, h('strong', null, numeric(h, days, 3)), ' 天') : null,
+      duration ? h('div', { className: 'kd-cd-secondary' }, numeric(h, spaceDigits(duration))) : null,
+      h('div', { className: 'kd-cd-target' }, numeric(h, spaceDigits(lines.target), 0, true)))
   }
 
-  function ExamDateSettings({ boot, busy, changingYear, onRefresh, onYearChange }) {
+  function ExamDateSettings({ boot, clock, onClockChange, busy, changingYear, onRefresh, onYearChange }) {
     const cd = boot.countdown || {}
     const statusTone = cd.status === 'official' ? 'ok' : cd.status === 'estimated' ? 'warn' : 'bad'
     const statusText = cd.status === 'official' ? '官方公布'
@@ -238,7 +269,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       h('div', { className: 'kd-exam-card kd-manage-card' },
         h('label', { className: 'kd-exam-year' },
           h('span', null, '目标年份'),
-          h('select', {
+          h(Dropdown, {
             className: 'kd-select',
             value: boot.settings.targetYear,
             disabled: busy || changingYear,
@@ -251,11 +282,12 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         h('h3', null, '初试日期'),
         h('div', { className: 'kd-exam-date' },
           cd.targetDate ? [
-            h('time', { key: 'start', dateTime: cd.targetDate }, formatDate(cd.targetDate)),
+            h('time', { key: 'start', dateTime: cd.targetDate }, numeric(h, formatDate(cd.targetDate), 0, true)),
             endDate && endDate !== cd.targetDate ? '至' : null,
-            endDate && endDate !== cd.targetDate ? h('time', { key: 'end', dateTime: endDate }, formatDate(endDate)) : null,
+            endDate && endDate !== cd.targetDate ? h('time', { key: 'end', dateTime: endDate }, numeric(h, formatDate(endDate), 0, true)) : null,
           ] : '待官方公布'),
-        cd.targetDate && daySummary ? h('p', { className: 'kd-meta' }, daySummary) : null),
+        cd.targetDate && daySummary ? h('p', { className: 'kd-meta' }, numeric(h, daySummary, 3)) : null),
+      h(ClockSettings, { preferences: clock, onChange: onClockChange }),
       h('section', { className: 'kd-exam-card kd-exam-verification kd-manage-card', 'aria-label': '官方核验' },
         h('div', { className: 'kd-row-between' },
           h('div', { className: 'kd-row' }, h('h3', null, '官方核验'), h(Badge, { tone: statusTone }, statusText)),
@@ -267,7 +299,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
           sourceUrl ? h('a', { className: 'kd-link', href: sourceUrl, target: '_blank', rel: 'noreferrer noopener',
             title: cd.source || undefined }, `官方公告（${hostOf(sourceUrl) || '查看来源'}）`) : null,
           verifiedAt ? h('span', { className: 'kd-meta' }, '上次核验 ',
-            h('time', { dateTime: verifiedAt }, verifiedAt.length === 10 ? formatDate(verifiedAt) : formatDateTime(verifiedAt))) : null)
+            h('time', { dateTime: verifiedAt }, numeric(h, verifiedAt.length === 10 ? formatDate(verifiedAt) : formatDateTime(verifiedAt), 0, true))) : null)
           : null))
   }
 
@@ -310,10 +342,46 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   function PreviewNotice({ label, message }) {
     const id = useId()
     const tooltip = useRef(null)
+    const source = useRef(null)
+    const hide = () => {
+      const panel = tooltip.current
+      if (!panel?.matches(':popover-open') || panel.hasAttribute('data-returning')) return
+      panel.setAttribute('data-returning', '')
+      move(panel, source.current, false, () => panel.hidePopover())
+    }
+    useLayoutEffect(() => {
+      const panel = tooltip.current
+      const dismiss = event => {
+        if (!panel?.matches(':popover-open')) return
+        if (event.type === 'keydown') {
+          if (event.key !== 'Escape' || event.isComposing) return
+          event.preventDefault()
+          event.stopPropagation()
+        } else if (panel.parentElement.contains(event.target)) return
+        hide()
+      }
+      window.addEventListener('keydown', dismiss, true)
+      window.addEventListener('pointerdown', dismiss, true)
+      return () => {
+        stopMotion(panel)
+        window.removeEventListener('keydown', dismiss, true)
+        window.removeEventListener('pointerdown', dismiss, true)
+      }
+    }, [])
     const show = (event) => {
       const panel = tooltip.current
-      if (!panel || panel.matches(':popover-open')) return
+      if (!panel) return
+      if (panel.matches(':popover-open')) {
+        if (panel.hasAttribute('data-returning')) {
+          panel.removeAttribute('data-returning')
+          move(panel, source.current, true)
+        }
+        return
+      }
+      panel.style.visibility = ''
+      panel.removeAttribute('data-returning')
       const trigger = event.currentTarget.getBoundingClientRect()
+      source.current = sourceFor(panel, event.currentTarget)
       panel.showPopover()
       const { width, height } = panel.getBoundingClientRect()
       const { innerWidth, innerHeight } = window
@@ -321,8 +389,8 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       const above = trigger.top - height - 6
       panel.style.left = Math.max(8, Math.min(trigger.left, innerWidth - width - 8)) + 'px'
       panel.style.top = (below + height <= innerHeight - 8 ? below : Math.max(8, above)) + 'px'
+      move(panel, source.current, true)
     }
-    const hide = () => tooltip.current?.hidePopover()
     return h('span', { className: 'kd-preview-notice' },
       h('button', {
         className: 'kd-preview-badge', type: 'button',
@@ -333,7 +401,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         onBlur: hide,
         onClick: show,
       }, '测试'),
-      h('span', { id, ref: tooltip, className: 'kd-preview-tooltip', popover: 'auto', role: 'tooltip' }, message))
+      h('span', { id, ref: tooltip, className: 'kd-preview-tooltip', popover: 'manual', role: 'tooltip' }, message))
   }
 
   function MemoryEntry({ onClick, small }) {
@@ -343,8 +411,24 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       h(PreviewNotice, { label: '记忆与建议', message: MEMORY_PREVIEW_NOTE }))
   }
 
-  function SettingsModal({ active, ready, locked, dialog, onPick, onClose, children }) {
-    const focus = useDialogFocus(true)
+  function SettingsModal({ active, ready, locked, dialog, leaveTo, onDialogExit, onPick, onClose, children }) {
+    const focus = useDialogFocus(!locked && !dialog ? onClose : undefined)
+    const panel = useRef(null)
+    const previous = useRef(active)
+    useLayoutEffect(() => {
+      const area = panel.current.parentElement
+      return () => stopMotion(area)
+    }, [])
+    useLayoutEffect(() => {
+      if (previous.current === active) return
+      const content = panel.current
+      const area = content.parentElement
+      const button = area.querySelector('.kd-settings-option[aria-current]')
+      const origin = panelSource(area, button, true)
+      if (origin) origin.returnTo = area.querySelector('[data-section="' + previous.current + '"]')
+      previous.current = active
+      transitionPanel(area, origin, content, true)
+    }, [active])
     const sections = [
       ['subjects', T.manageSubjects, 'subjects'],
       ['banks', T.manageBanks, 'book'],
@@ -355,18 +439,22 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       ['backup', '备份与恢复', 'backup'],
       ['about', '关于', 'info'],
     ]
-    return fullscreen(h, Icon, { title: '设置', onClose, settings: true, locked, dialog, focus, inert },
+    const trigger = !dialog ? null : leaveTo === 'close'
+      ? focus.ref.current?.querySelector('.kd-stats-heading button')
+      : panel.current?.parentElement.querySelector('[data-section="' + leaveTo + '"]')
+    return fullscreen(h, Icon, { title: '设置', onClose, settings: true, locked, dialog, focus, inert,
+      nested: h(Presence, { trigger, onExit: onDialogExit }, dialog) },
       h('div', { className: 'kd-settings-layout', inert: dialog ? inert : undefined },
         h('nav', { className: 'kd-settings-nav', 'aria-label': '设置选项' },
           ...sections.map(([id, label, icon]) => h('button', {
             key: id,
             type: 'button',
-            className: 'kd-settings-option',
+            className: 'kd-settings-option', 'data-section': id,
             'aria-current': active === id ? 'page' : undefined,
             disabled: locked || (!ready && !['backup', 'about'].includes(id)),
             onClick: () => { if (active !== id) onPick(id) },
           }, h(Icon, { name: icon }), label))),
-        h('div', { className: 'kd-settings-content' }, children)))
+        h('div', { ref: panel, className: 'kd-settings-content' }, children)))
   }
 
   function AboutPanel({ currentVersion }) {
@@ -447,7 +535,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
           disabled: value === 'today' && todayDisabled,
           onFocus: () => setFocusedTab(value),
           onClick: () => onPick(value),
-        }, label, count ? h('span', { className: 'kd-tab-count' }, String(count)) : null))),
+        }, label, count ? h('span', { className: 'kd-tab-count' }, numeric(h, count, 2)) : null))),
       h('div', { className: 'kd-tab-return' + (onBack ? ' is-open' : ''), 'aria-hidden': onBack ? undefined : true },
         h('button', { type: 'button', className: 'kd-tab-return-button', title: '返回列表',
           'aria-label': '返回列表', disabled: !onBack, onClick: (event) => {
@@ -461,7 +549,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const enabled = (boot.subjects || []).filter((subject) => subject.enabled)
     const active = enabled.some((subject) => subject.id === subjectId) ? subjectId : ''
     return h('div', { className: 'kd-mobilebar' },
-      h('select', {
+      h(Dropdown, {
         className: 'kd-select',
         value: active,
         'aria-label': '切换科目',
@@ -493,7 +581,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         h('span', { className: 'kd-meta' }, `${index + 1}. ${formatDateTime(attempt.at)} · ${statusLabel(attempt.result).text}`
           + `${attempt.autoJudged ? ' · 逾期自动判错' : attempt.mode === 'giveup' ? ' · 未能作答' : attempt.mode === 'done' ? ' · 作答完毕' : ''}`
           + `${attempt.choice ? ` · 选择 ${attempt.choice}` : ''}`),
-        onInspect ? h(Btn, { small: true, variant: 'ghost', onClick: () => onInspect(attempt.id) }, '查看当时答案') : null)))
+        onInspect ? h(Btn, { small: true, variant: 'ghost', motionId: 'attempt-' + attempt.id, onClick: event => onInspect(attempt.id, event?.currentTarget) }, '查看当时答案') : null)))
   }
 
   function AnswerMarkdown({ text }) {
@@ -607,8 +695,8 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
           q.wrongEver ? h(Badge, { tone: 'bad', title: '位于错题本' }, '◨ 错题本') : null,
           !difficultyUnverified
             ? h('span', { className: 'kd-tag', title: q.examAlignment ? '独立评审参考历年真题给出的难度' : '原始难度标签，尚无真题对照评审' }, `难度 ${q.difficulty}/5`) : null,
-          h('span', { className: 'kd-tag' }, formatDate(q.assignedDate)),
-          h('span', { className: 'kd-tag' }, `累计作答 ${q.attemptCount} 次`),
+          h('span', { className: 'kd-tag' }, numeric(h, formatDate(q.assignedDate), 0, true)),
+          h('span', { className: 'kd-tag' }, numeric(h, `累计作答 ${q.attemptCount} 次`)),
           h('span', { className: 'kd-tag' }, q.source?.kind === 'bank' ? q.source.label : '在线出题')),
         onToggleFocus ? h('button', { type: 'button', className: 'kd-iconbtn kd-question-focus-toggle',
           'aria-label': focusLabel, title: focused ? '退出全屏阅读（Esc）' : focusLabel, onClick: onToggleFocus },
@@ -765,7 +853,43 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     return h(tag, { ref, className: 'kd-list-summary' + (truncated ? ' is-truncated' : '') }, h(Markdown, { text, inline }))
   }
 
+  function usePanel(active, trigger) {
+    const pane = useRef(null)
+    const origin = useRef(null)
+    const [retained, retain] = useState(false)
+    const mounted = active || retained
+    useLayoutEffect(() => {
+      const node = pane.current
+      if (!node) {
+        if (!active) retain(false)
+        return
+      }
+      if (active) {
+        node.inert = false
+        node.style.visibility = ''
+        retain(true)
+        origin.current = sourceFor(node, trigger?.current)
+        move(node, origin.current, true)
+      } else if (origin.current) {
+        const restore = node.contains(node.ownerDocument.activeElement)
+        node.inert = true
+        move(node, origin.current, false, () => {
+          const focused = node.ownerDocument.activeElement
+          if (restore && (node.contains(focused) || focused === node.ownerDocument.body)) origin.current.focus()
+          retain(false)
+        })
+      }
+    }, [active])
+    useLayoutEffect(() => {
+      const node = pane.current
+      if (!node) return
+      return () => stopMotion(node)
+    }, [mounted])
+    return mounted ? pane : null
+  }
+
   function ListPane({ list, kind, subjectName, onOpen, managing, selected, onManage, onToggle, onSelectAll, onBulk, onPage, busy, filtered }) {
+    const bulk = usePanel(Boolean(managing && list?.items.length))
     if (!list) return h('div', { className: 'kd-loading' }, h('span', { className: 'kd-spinner' }), '加载中…')
     if (!list.items.length) {
       const icon = kind === 'favorite' ? 'star' : kind === 'wrong' ? 'check' : kind === 'all' ? 'book' : 'spark'
@@ -778,15 +902,15 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const total = list.total ?? list.items.length
     return h('div', null,
       h('div', { className: 'kd-meta', style: { marginBottom: '10px' } },
-        h('span', null, `${subjectName} · ${T.tabs[kind]} · 共 ${total} 道`),
+        h('span', null, `${subjectName} · ${T.tabs[kind]} · 共 `, numeric(h, total), ' 道'),
         kind === 'review' ? null : h(Btn, { small: true, onClick: onManage, disabled: busy }, managing ? '完成管理' : '批量管理')),
       list.totalPages>1?h('div',{className:'kd-row',style:{marginBottom:'12px'},'aria-label':'题目分页'},
         h(Btn,{small:true,disabled:busy||list.page<=1,onClick:()=>onPage(list.page-1)},'上一页'),
-        h('span',{className:'kd-meta'},`第 ${list.page} / ${list.totalPages} 页`),
+        h('span',{className:'kd-meta'},numeric(h, `第 ${list.page} / ${list.totalPages} 页`, String(list.totalPages || 1).length)),
         h(Btn,{small:true,disabled:busy||list.page>=list.totalPages,onClick:()=>onPage(list.page+1)},'下一页')):null,
-      managing ? h('div', { className: 'kd-bulkbar', 'aria-label': '批量管理' },
+      bulk ? h('div', { ref: bulk, className: 'kd-bulkbar', 'data-returning': managing ? undefined : '', 'aria-label': '批量管理' },
         h('div', { className: 'kd-row' },
-          h('strong', { 'aria-live': 'polite' }, `已选 ${selected.length} 道`),
+          h('strong', { 'aria-live': 'polite' }, numeric(h, `已选 ${selected.length} 道`, String(total).length)),
           h(Btn, { small: true, disabled: busy || selected.length === total, onClick: () => onSelectAll(true) }, '全选'),
           h(Btn, { small: true, disabled: busy || !selected.length, onClick: () => onSelectAll(false) }, '全不选')),
         h('div', { className: 'kd-row' },
@@ -822,13 +946,13 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
               item.answerStatus === 'missing' ? T.missing : '× 独立校验') : null,
             item.difficultyUnverified ? h(Badge, { tone: 'warn', title: '未进行真题难度校验' }, '× 真题难度校验') : h('span', null, `难度 ${item.difficulty}/5`)),
           h('div', { className: 'kd-list-timing' },
-            h('span', null, formatDate(item.assignedDate)),
-            item.reviewDue ? h('span', null, `复习日期 ${formatDate(item.reviewDue)}`) : null,
-            h('span', null, `作答 ${item.attemptCount} 次`)))))))
+            h('span', null, numeric(h, formatDate(item.assignedDate), 0, true)),
+            item.reviewDue ? h('span', null, numeric(h, `复习日期 ${formatDate(item.reviewDue)}`, 0, true)) : null,
+            h('span', null, numeric(h, `作答 ${item.attemptCount} 次`))))))))
   }
 
   /* ============================== 追问侧栏 ============================== */
-  function ThreadPane({ thread, openingSuggestions, onSend, onClear, onClose, onCancel, narrow, active = true, ratio = 33, onRatioChange }) {
+  function ThreadPane({ trigger, thread, openingSuggestions, onSend, onClear, onClose, onCancel, narrow, active = true, ratio = 33, onRatioChange }) {
     const [draft, setDraft] = useState('')
     const [sending, setSending] = useState(false)
     const [localError, setLocalError] = useState('')
@@ -870,7 +994,8 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       }
     }, [onSend])
 
-    if (!active) return null
+    const pane = usePanel(active, trigger)
+    if (!pane) return null
     const rows = []
     for (const message of messages) {
       const failed = message.status === 'failed' && !(sending && message.id === pending?.id)
@@ -915,9 +1040,9 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     }
 
     const resize = (value) => onRatioChange(Math.max(20, Math.min(55, value)))
-    return h('aside', { className: 'kd-thread', 'aria-label': T.followup, style: { '--kd-thread-ratio': ratio / 100 },
+    return h('aside', { ref: pane, className: 'kd-thread', 'data-returning': active ? undefined : '', 'aria-label': T.followup, style: { '--kd-thread-ratio': ratio / 100 },
       onKeyDown: (event) => {
-        if (event.key === 'Escape' && !event.nativeEvent?.isComposing) { event.stopPropagation(); onClose?.() }
+        if (event.key === 'Escape' && !event.nativeEvent?.isComposing) { event.stopPropagation(); if (!event.repeat) onClose?.() }
       },
     },
       !narrow ? h('div', { className: 'kd-thread-resize', role: 'separator', tabIndex: 0,
@@ -993,7 +1118,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   /* ============================== 弹窗 ============================== */
   function ManageSection({ title, hint, children }) {
     return h('section', { className: 'kd-manage-section', 'aria-label': title },
-      h('header', { className: 'kd-manage-section-head' }, h('h3', null, title),
+      h('header', { className: 'kd-manage-section-head' }, h('h3', null, numeric(h, title)),
         hint ? h('p', { className: 'kd-meta' }, hint) : null),
       children)
   }
@@ -1022,6 +1147,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const [subjectCode, setSubjectCode] = useState('')
     const [outlineDraft, setOutlineDraft] = useState('')
     const [deletion, setDeletion] = useState(null)
+    const resetOnExit = useRef(false)
     const [undoOpen, setUndoOpen] = useState(false)
     const [adding, setAdding] = useState(false)
     const outlineEditor = (value, onChange, label) => h('label', { className:'kd-field' },
@@ -1029,7 +1155,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       h('textarea',{className:'kd-input kd-outline-input',rows:3,value,maxLength:2400,placeholder:'每行填写一个知识点，例如：链表、栈与队列',onChange:(event)=>onChange(event.target.value)}))
     const referenceExams = boot.referenceExams || (boot.subjects || []).filter((s) => !s.custom)
     const referenceEditor = (value, change, label) => h('div', { className:'kd-field', style:{ marginBottom:0 } },
-      h('select', { className:'kd-select', 'aria-label':label, value:value.referenceSubjectId || 'auto',
+      h(Dropdown, { className:'kd-select', 'aria-label':label, value:value.referenceSubjectId || 'auto',
         onChange:(event)=>change({referenceSubjectId:event.target.value}) },
         h('option', {value:'auto'}, '使用当前科目信息'),
         ...referenceExams.map((exam)=>h('option',{key:exam.id,value:exam.id},`${exam.name}${exam.code ? `（${exam.code}）` : ''}`)),
@@ -1119,11 +1245,13 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       setDraft((current) => ({ ...current, subjects: [...current.subjects, subject.id], customSubjects: [...current.customSubjects, subject] }))
       closeAdd()
     }
-    if (deletion) {
-      const { subject, final } = deletion
-      return h(ConfirmModal, {
-        embedded,
-        key: final ? 'final' : 'first',
+    // Both prompts share the same dialog and the same source row. Keep
+    // that row mounted until Presence has returned the frame to its button.
+    let deleteDialog = null
+    if (deletion && deletion.phase !== 'returning') {
+      const { subject } = deletion
+      const final = deletion.phase === 'final'
+      deleteDialog = h(ConfirmModal, {
         title: final ? '再次确认删除科目' : '删除科目',
         message: final
           ? `点击科目管理的「保存」后，将删除「${subject.name}」及已出题目、作答、收藏、错题和追问记录。删除前会保存一个恢复点。`
@@ -1131,18 +1259,27 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         confirmLabel: final ? '确认永久删除' : '继续删除',
         danger: true,
         onClose: () => setDeletion(null),
-        onConfirm: () => {
-          if (!final) { setDeletion({subject,final:true}); return }
-          setDraft((current) => ({
-            ...current,
-            subjects: current.subjects.filter((id) => id !== subject.id),
-            customSubjects: current.customSubjects.filter((item) => item.id !== subject.id),
-            deleteSubjectIds: (boot.subjects || []).some((item) => item.id === subject.id)
-              ? [...new Set([...current.deleteSubjectIds,subject.id])] : current.deleteSubjectIds,
-          }))
-          setDeletion(null)
+        onConfirm: (event) => {
+          if (!final) event?.currentTarget.closest('[role=dialog]')?.focus({ preventScroll: true })
+          setDeletion({ subject, phase: final ? 'returning' : 'final' })
         },
       })
+    }
+    const finishDeletion = (button) => {
+      const { id } = deletion.subject
+      const row = button?.closest('.kd-manage-subject')
+      const checkbox = '.kd-manage-subject-label input'
+      const next = row?.nextElementSibling?.querySelector(checkbox)
+        || row?.previousElementSibling?.querySelector(checkbox) || row?.parentElement.querySelector('.kd-add-subject')
+      next?.focus({ preventScroll: true })
+      setDraft((current) => ({
+        ...current,
+        subjects: current.subjects.filter(value => value !== id),
+        customSubjects: current.customSubjects.filter(item => item.id !== id),
+        deleteSubjectIds: (boot.subjects || []).some(item => item.id === id)
+          ? [...new Set([...current.deleteSubjectIds, id])] : current.deleteSubjectIds,
+      }))
+      setDeletion(null)
     }
     const setUndoDialog = (open) => {
       setUndoOpen(open)
@@ -1171,12 +1308,13 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         h('strong', null, subject.name),
         subject.code ? h('span', { className: 'kd-manage-subject-code' }, subject.code) : null,
         h('span', { className: 'kd-meta kd-manage-types' }, subject.typeLabels.join(' / ')))),
-    h(Btn, { small:true, variant:'danger', ariaLabel:`删除${subject.name}`, onClick:() => setDeletion({subject,final:false}) }, '删除')),
+    h(Btn, { small: true, variant: 'danger', ariaLabel: `删除${subject.name}`, motionId: 'delete-subject-' + subject.id,
+      onClick: () => setDeletion({ subject, phase: 'first' }) }, '删除')),
     enabled.has(subject.id)
       ? h('div', { className: 'kd-manage-subject-options' },
         h('div', { className: 'kd-row' },
           h('label', { className: 'kd-row' }, h('span', { className: 'kd-meta' }, '出题来源'),
-            h('select', {
+            h(Dropdown, {
               className: 'kd-select',
               value: draft.subjectSource[subject.id] || 'auto',
               'aria-label': `${subject.name} 出题来源`,
@@ -1185,7 +1323,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
             h('option', { value: 'auto' }, '自动（优先题库）'),
             h('option', { value: 'online' }, '在线出题'),
             h('option', { value: 'bank' }, '题库出题'))),
-          h(Badge, null, subject.bankItemCount ? `题库 ${subject.bankItemCount} 题` : '题库为空')),
+          h(Badge, null, subject.bankItemCount ? numeric(h, `题库 ${subject.bankItemCount} 题`) : '题库为空')),
         subject.custom ? h('span', { className: 'kd-field-label' }, '参考考试') : null,
         subject.custom ? referenceEditor(draft.customSubjects.find((s)=>s.id === subject.id) || subject,
           (patch)=>setDraft((current)=>({...current,customSubjects:current.customSubjects.map((s)=>s.id === subject.id ? {...s,...patch} : s)})),`${subject.name} 参考考试科目`) : null,
@@ -1269,17 +1407,25 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       wide: true,
       headerActions: embedded ? subjectActions : null,
       footer: embedded ? null : subjectActions,
+      onDialogExit: (button) => {
+        if (deletion?.phase === 'returning') finishDeletion(button)
+        else if (resetOnExit.current) close()
+      },
       dialog: undoOpen ? h(ConfirmModal, {
         title: '撤销本次更改',
         explicitClose: true,
         message: '确定撤销本次的全部更改吗？已保存的科目设置会保留。',
         confirmLabel: '确认撤销',
         onClose: () => setUndoDialog(false),
-        onConfirm: () => { setUndoDialog(false); close() },
-      }) : addDialog,
+        onConfirm: () => {
+          resetOnExit.current = embedded
+          setUndoDialog(false)
+          if (!embedded) close()
+        },
+      }) : deleteDialog || addDialog,
     },
     draft.deleteSubjectIds.length ? h('div', { className:'kd-error-text', role:'status' },
-      `有 ${draft.deleteSubjectIds.length} 个科目待删除，点击「保存」后生效。`) : null,
+      numeric(h, `有 ${draft.deleteSubjectIds.length} 个科目待删除，点击「保存」后生效。`)) : null,
     subjectList)
   }
 
@@ -1294,14 +1440,14 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         h('strong', null, `识别失败页：${failed.map((entry) => entry.page).join('、')}。请修复这些页面后重新导入。`),
         h('ul', null, failed.map((entry) => h('li', { key: entry.page }, `第 ${entry.page} 页 · ${entry.reason}`)))) : null,
       h('label', { className: 'kd-row' }, h('strong', null, '逐页预览'),
-        h('select', { className: 'kd-select', value: selected, onChange: (event) => setSelected(Number(event.target.value)) },
+        h(Dropdown, { className: 'kd-select', 'aria-label': '逐页预览', value: selected, onChange: (event) => setSelected(Number(event.target.value)) },
           ...pages.map((entry, index) => h('option', { key: entry.page, value: index }, `第 ${entry.page} 页 · ${labels[entry.source]}`)))),
       current.text ? h('pre', { className: 'kd-import-text', tabIndex: 0 }, current.text)
         : h('p', { className: 'kd-meta' }, current.reason || '此页没有正文。'))
   }
 
-  function StudyImportPreview({ preview, title, busy, error, embedded, onCancel, onConfirm }) {
-    return h(Modal, { title, embedded, wide: true, locked: busy, onClose: onCancel,
+  function StudyImportPreview({ preview, title, busy, error, onCancel, onConfirm }) {
+    return h(Modal, { title, wide: true, locked: busy, onClose: onCancel,
       footer: [
         h(Btn, { key: 'cancel', disabled: busy, onClick: onCancel }, '返回'),
         h(Btn, { key: 'confirm', variant: 'primary', disabled: busy || !preview.canSave, onClick: onConfirm }, busy ? '正在保存…' : '确认导入'),
@@ -1334,82 +1480,91 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       ] : null)
   }
 
-  function BanksModal({ boot, importResult, onClose, onPickFile, onDelete, onCommit, onCancelImport, committing, importing, embedded }) {
+  function BankImportPreview({ importResult, onCommit, onCancelImport, committing }) {
     const [excluded, setExcluded] = useState([])
     const [previewPage, setPreviewPage] = useState(0)
-    if (importResult) {
-      const pageSize = 60
-      const pageCount = Math.ceil(importResult.items.length / pageSize)
-      const selectedCount = importResult.usable - excluded.length
-      return h(Modal, {
-        embedded,
-        title: `${importResult.mode === 'local' ? '本地解析预览' : T.preview}（${importResult.name}）`,
-        onClose: onCancelImport,
-        wide: true,
-        footer: [
-          h(Btn, { key: 'cancel', onClick: onCancelImport, disabled: committing }, T.cancel),
-          h(Btn, {
-            key: 'ok',
-            variant: 'primary',
-            disabled: !selectedCount || committing || Boolean(importResult.incomplete),
-            onClick: () => onCommit(importResult, excluded),
-          }, T.commit),
-        ],
-      },
-      h('div', { className: 'kd-manage-stack' },
-      h('div', { className: 'kd-manage-metrics' },
-        [['识别题目', importResult.stats.total], ['可用题目', importResult.usable], ['已选入库', selectedCount]]
-          .map(([label, value]) => h('div', { key: label }, h('strong', null, value), h('span', null, label)))),
-      importResult.pages?.length ? h(PdfImportPreview, { pages: importResult.pages }) : null,
-      importResult.sourceText ? h('details', { className: 'kd-pdf-preview' },
-        h('summary', null, '查看文件原文'),
-        h('pre', { className: 'kd-import-text', tabIndex: 0 }, importResult.sourceText)) : null,
-      importResult.warnings.length
-        ? h('div', { className: 'kd-manage-feedback is-warning' },
-          h('strong', null, '解析提示'),
-          h('ul', null, importResult.warnings.map((item, index) => h('li', { key: index }, item))))
-        : null,
-      pageCount > 1
-        ? h('div', { className: 'kd-actions' },
-          h(Btn, { small: true, disabled: previewPage === 0, onClick: () => setPreviewPage(previewPage - 1) }, '上一页'),
-          h('span', { className: 'kd-meta' }, `${previewPage + 1} / ${pageCount}`),
-          h(Btn, { small: true, disabled: previewPage + 1 === pageCount, onClick: () => setPreviewPage(previewPage + 1) }, '下一页'))
-        : null,
-      h(ManageSection, { title: '选择入库题目', hint: '可取消勾选不想导入的题目，展开后可核对选项、答案和解析。' },
-        importResult.items.slice(previewPage * pageSize, (previewPage + 1) * pageSize).map((item) => h('div', { key: item.index, className: 'kd-preview-item' },
-          h('div', { className: 'kd-row' },
-            h('input', {
-              type: 'checkbox',
-              'aria-label': `第 ${item.index} 题入库`,
-              disabled: !item.usable || committing,
-              checked: item.usable && !excluded.includes(item.index),
-              onChange: (event) => {
-                const checked = event.target.checked
-                setExcluded((items) => checked ? items.filter((index) => index !== item.index) : [...items, item.index])
-              },
-            }),
-            h(Badge, null, `第 ${item.index} 题`),
-            h(Badge, null, item.typeLabel),
-            item.usable === false ? h(Badge, { tone: 'warn' }, '不入库') : null,
-            item.answerStatus === 'missing'
-              ? h(Badge, { tone: 'warn' }, T.missing)
-              : h(Badge, { tone: 'ok' }, '含参考答案（待核验）'),
-            item.options.length ? h(Badge, null, `${item.options.length} 个选项`) : null),
-          h('div', { className: 'kd-bank-preview-stem', style: { marginTop: '6px', fontSize: '13px' } },
-            h(Markdown, { text: (item.stem || '(未识别到题干)').slice(0, 400) })),
-          h(BankItemPreview, { item }),
-          item.issues.length
-            ? h('div', { className: 'kd-warn-text', style: { marginTop: '6px' } }, `问题：${item.issues.join('；')}`)
-            : null)))))
-    }
+    const pageSize = 60
+    const pageCount = Math.ceil(importResult.items.length / pageSize)
+    const selectedCount = importResult.usable - excluded.length
+    return h(Modal, {
+      locked: committing,
+      title: `${importResult.mode === 'local' ? '本地解析预览' : T.preview}（${importResult.name}）`,
+      onClose: onCancelImport,
+      wide: true,
+      footer: [
+        h(Btn, { key: 'cancel', onClick: onCancelImport, disabled: committing }, T.cancel),
+        h(Btn, {
+          key: 'ok',
+          variant: 'primary',
+          disabled: !selectedCount || committing || Boolean(importResult.incomplete),
+          onClick: () => onCommit(importResult, excluded),
+        }, T.commit),
+      ],
+    },
+    h('div', { className: 'kd-manage-stack' },
+    h('div', { className: 'kd-manage-metrics' },
+      [['识别题目', importResult.stats.total], ['可用题目', importResult.usable], ['已选入库', selectedCount]]
+        .map(([label, value]) => h('div', { key: label }, h('strong', null, numeric(h, value, String(importResult.stats.total).length)), h('span', null, label)))),
+    importResult.pages?.length ? h(PdfImportPreview, { pages: importResult.pages }) : null,
+    importResult.sourceText ? h('details', { className: 'kd-pdf-preview' },
+      h('summary', null, '查看文件原文'),
+      h('pre', { className: 'kd-import-text', tabIndex: 0 }, importResult.sourceText)) : null,
+    importResult.warnings.length
+      ? h('div', { className: 'kd-manage-feedback is-warning' },
+        h('strong', null, '解析提示'),
+        h('ul', null, importResult.warnings.map((item, index) => h('li', { key: index }, item))))
+      : null,
+    pageCount > 1
+      ? h('div', { className: 'kd-actions' },
+        h(Btn, { small: true, disabled: previewPage === 0, onClick: () => setPreviewPage(previewPage - 1) }, '上一页'),
+        h('span', { className: 'kd-meta' }, numeric(h, `${previewPage + 1} / ${pageCount}`, String(pageCount).length)),
+        h(Btn, { small: true, disabled: previewPage + 1 === pageCount, onClick: () => setPreviewPage(previewPage + 1) }, '下一页'))
+      : null,
+    h(ManageSection, { title: '选择入库题目', hint: '可取消勾选不想导入的题目，展开后可核对选项、答案和解析。' },
+      importResult.items.slice(previewPage * pageSize, (previewPage + 1) * pageSize).map((item) => h('div', { key: item.index, className: 'kd-preview-item' },
+        h('div', { className: 'kd-row' },
+          h('input', {
+            type: 'checkbox',
+            'aria-label': `第 ${item.index} 题入库`,
+            disabled: !item.usable || committing,
+            checked: item.usable && !excluded.includes(item.index),
+            onChange: (event) => {
+              const checked = event.target.checked
+              setExcluded((items) => checked ? items.filter((index) => index !== item.index) : [...items, item.index])
+            },
+          }),
+          h(Badge, null, `第 ${item.index} 题`),
+          h(Badge, null, item.typeLabel),
+          item.usable === false ? h(Badge, { tone: 'warn' }, '不入库') : null,
+          item.answerStatus === 'missing'
+            ? h(Badge, { tone: 'warn' }, T.missing)
+            : h(Badge, { tone: 'ok' }, '含参考答案（待核验）'),
+          item.options.length ? h(Badge, null, `${item.options.length} 个选项`) : null),
+        h('div', { className: 'kd-bank-preview-stem', style: { marginTop: '6px', fontSize: '13px' } },
+          h(Markdown, { text: (item.stem || '(未识别到题干)').slice(0, 400) })),
+        h(BankItemPreview, { item }),
+        item.issues.length
+          ? h('div', { className: 'kd-warn-text', style: { marginTop: '6px' } }, `问题：${item.issues.join('；')}`)
+          : null)))))
+  }
 
+  function BanksModal({ boot = {}, importResult, onClose, onPickFile, onDelete, onCommit, onCancelImport,
+    committing, importing, embedded, deletion, onDialogExit }) {
+    const upload = useRef(null)
+    const pick = (mode, event) => {
+      upload.current = event?.currentTarget
+      onPickFile(mode)
+    }
+    const dialog = importResult ? h(BankImportPreview, {
+      key: importResult.importId, importResult, onCommit, onCancelImport, committing,
+    }) : deletion
     const importButtons = [
-      h(Btn, { key: 'local', onClick: () => onPickFile('local'), disabled: importing, ariaDescribedBy: 'kd-bank-local-hint' }, '本地解析 Markdown'),
-      h(Btn, { key: 'model', variant: 'primary', onClick: () => onPickFile('model'), disabled: importing,
+      h(Btn, { key: 'local', onClick: event => pick('local', event), disabled: importing, ariaDescribedBy: 'kd-bank-local-hint' }, '本地解析 Markdown'),
+      h(Btn, { key: 'model', variant: 'primary', onClick: event => pick('model', event), disabled: importing,
         ariaDescribedBy: 'kd-bank-model-hint' }, '使用默认模型识别'),
     ]
     return h(Modal, {
-      embedded,
+      embedded, dialog, dialogTrigger: importResult ? upload.current : null, onDialogExit,
       title: T.manageBanks,
       onClose,
       wide: true,
@@ -1429,7 +1584,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         meta: `导入于 ${formatDateTime(bank.importedAt)}`,
         badges: [`${bank.itemCount} 道`, bank.kind === 'pdf' ? 'PDF' : '文本文档',
           ...(bank.pendingAnswers ? [`${bank.pendingAnswers} 道答案待核验`] : [])],
-        action: h(Btn, { small: true, variant: 'danger', onClick: () => onDelete(bank) }, h(Icon, { name: 'trash', size: 13 }), T.deleteBank),
+        action: h(Btn, { small: true, variant: 'danger', motionId: 'delete-bank-' + bank.id, onClick: () => onDelete(bank) }, h(Icon, { name: 'trash', size: 13 }), T.deleteBank),
       }))
       : h(EmptyState, {
         icon: 'upload',
@@ -1446,6 +1601,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const [error, setError] = useState('')
     const [preview, setPreview] = useState(null)
     const fileInput = useRef(null)
+    const upload = useRef(null)
     const current = (boot.syllabuses || []).find((syllabus) => syllabus.subjectId === selected)
     const save = async (op, args) => {
       setBusy(true)
@@ -1474,23 +1630,23 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       if (!file || !selected) return
       await save('importSyllabus', () => readStudyFile(file))
     }
-    if (preview) return h(StudyImportPreview, { title: '大纲导入预览', preview, busy, error, embedded,
+    const dialog = preview && h(StudyImportPreview, { title: '大纲导入预览', preview, busy, error,
       onCancel: () => { setPreview(null); setError('') },
       onConfirm: () => save('commitStudyImport', () => ({ importId: preview.importId })),
     })
-    return h(Modal, {title:T.manageSyllabuses,wide:true,embedded,onClose:() => { if (!busy) onClose() },
+    return h(Modal, {title:T.manageSyllabuses,wide:true,embedded,dialog,dialogTrigger:upload.current,onClose:() => { if (!busy) onClose() },
       footer:embedded ? null : h(Btn,{disabled:busy,onClick:onClose},T.close)},
     h('div', { className: 'kd-manage-stack' },
     h(ManageSection, { title: '导入考试大纲',
       hint: '每科可保存一份 PDF、TXT 或 Markdown 大纲。模型识别考试范围后，先核对预览再保存。' },
     h('div', { className: 'kd-manage-fields' }, h('label',{className:'kd-field'},h('span',{className:'kd-field-label'},'科目'),
-      h('select',{className:selected ? 'kd-select' : 'kd-select is-placeholder',value:selected,disabled:busy||!subjects.length,onChange:(event)=>{setSelected(event.target.value);setError('');setMessage('')}},
+      h(Dropdown,{'aria-label':'科目',className:selected ? 'kd-select' : 'kd-select is-placeholder',value:selected,disabled:busy||!subjects.length,onChange:(event)=>{setSelected(event.target.value);setError('');setMessage('')}},
         h('option',{value:'',disabled:true},'选择一门科目'),
         ...subjects.map((subject)=>h('option',{key:subject.id,value:subject.id},subject.name))))),
     !subjects.length ? h('p',{className:'kd-manage-empty'},'请先在科目管理添加科目。') : null,
     h('input',{type:'file',accept:STUDY_FILE_ACCEPT,ref:fileInput,hidden:true,onChange:onFile}),
     h('div',{className:'kd-actions'},
-      h(Btn,{variant:'primary',disabled:busy||!selected,onClick:()=>fileInput.current?.click()},h(Icon,{name:'upload'}),current?'替换大纲':'导入大纲')),
+      h(Btn,{variant:'primary',disabled:busy||!selected,onClick:event=>{ upload.current = event.currentTarget; fileInput.current?.click() }},h(Icon,{name:'upload'}),current?'替换大纲':'导入大纲')),
     busy ? h('p',{className:'kd-manage-feedback',role:'status'},'正在读取文件并让模型识别考试范围…') : null,
     error ? h('p',{className:'kd-manage-feedback is-error',role:'alert'},error) : null,
     message ? h('p',{className:'kd-manage-feedback',role:'status'},message) : null),
@@ -1511,6 +1667,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     const [message, setMessage] = useState('')
     const [preview, setPreview] = useState(null)
     const fileInput = useRef(null)
+    const upload = useRef(null)
     const subject = subjects.find((item) => item.id === selected)
     const papers = (boot.pastPapers || []).filter((paper) => paper.subjectId === selected)
     const maxYear = new Date().getFullYear() + 1
@@ -1543,30 +1700,30 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       if (!file || !subject || !validYear || busy) return
       await save('importPastPaper',async () => ({year:Number(year),type,...await readStudyFile(file)}))
     }
-    if (preview) return h(StudyImportPreview, { title: '真题导入预览', preview, busy, error, embedded,
+    const dialog = preview && h(StudyImportPreview, { title: '真题导入预览', preview, busy, error,
       onCancel: () => { setPreview(null); setError('') },
       onConfirm: () => save('commitStudyImport', () => ({ importId: preview.importId }), '真题已保存，可供后续出题校验难度。'),
     })
-    return h(Modal,{title:T.managePastPapers,wide:true,embedded,onClose:()=>{if(!busy)onClose()},
+    return h(Modal,{title:T.managePastPapers,wide:true,embedded,dialog,dialogTrigger:upload.current,onClose:()=>{if(!busy)onClose()},
       footer:embedded ? null : h(Btn,{disabled:busy,onClick:onClose},T.close)},
     h('div', { className: 'kd-manage-stack' },
     h(ManageSection, { title: '导入历年真题',
       hint: '支持 PDF、TXT 和 Markdown。同一科目每年保存一份真题，导入前可核对模型识别的题型。' },
     h('div',{className:'kd-manage-fields kd-paper-fields'},
       h('label',{className:'kd-field'},h('span',{className:'kd-field-label'},'科目'),
-        h('select',{className:selected ? 'kd-select' : 'kd-select is-placeholder',value:selected,disabled:busy||!subjects.length,onChange:(event)=>{setSelected(event.target.value);setType('');setError('');setMessage('')}},
+        h(Dropdown,{'aria-label':'科目',className:selected ? 'kd-select' : 'kd-select is-placeholder',value:selected,disabled:busy||!subjects.length,onChange:(event)=>{setSelected(event.target.value);setType('');setError('');setMessage('')}},
           h('option',{value:'',disabled:true},'选择一门科目'),
           ...subjects.map((item)=>h('option',{key:item.id,value:item.id},item.name)))),
       h('label',{className:'kd-field'},h('span',{className:'kd-field-label'},'年份'),
         h('input',{className:'kd-input',type:'number',min:1900,max:maxYear,step:1,placeholder:'例如 2025',value:year,disabled:busy,onChange:(event)=>setYear(event.target.value)})),
       h('label',{className:'kd-field'},h('span',{className:'kd-field-label'},'题型提示（选填）'),
-        h('select',{className:'kd-select',value:type,disabled:busy,onChange:(event)=>setType(event.target.value)},
+        h(Dropdown,{'aria-label':'题型提示（选填）',className:'kd-select',value:type,disabled:busy,onChange:(event)=>setType(event.target.value)},
           h('option',{value:''},'由模型识别'),
           ...(subject?.types || []).map((value)=>h('option',{key:value,value},typeName(value)))))),
     h('p',{className:'kd-meta'},'至少两个年份的可核对同题型真题才能用于难度校验。'),
     h('input',{type:'file',accept:STUDY_FILE_ACCEPT,ref:fileInput,hidden:true,onChange:onFile}),
     h('div',{className:'kd-actions'},
-      h(Btn,{variant:'primary',disabled:busy||!subject||!validYear,onClick:()=>fileInput.current?.click()},
+      h(Btn,{variant:'primary',disabled:busy||!subject||!validYear,onClick:event=>{ upload.current = event.currentTarget; fileInput.current?.click() }},
         h(Icon,{name:'upload'}),existing?'替换该年份真题':'导入真题')),
     busy ? h('p',{className:'kd-manage-feedback',role:'status'},'正在读取文件并让模型识别真题题型…') : null,
     error ? h('p',{className:'kd-manage-feedback is-error',role:'alert'},error) : null,
@@ -1774,7 +1931,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   }
 
   return {
-    Modal, Icon, Btn, EmptyState, Presence, NotificationBanner, CountdownLines, ExamDateSettings, UpdateCheck, SubjectNav, TabBar, MobileBar, SettingsModal, AboutPanel,
+    useDialogFocus, Modal, Icon, Btn, Dropdown, EmptyState, Presence, NotificationBanner, CountdownLines, ExamDateSettings, UpdateCheck, SubjectNav, TabBar, MobileBar, SettingsModal, AboutPanel,
     Markdown, QuestionPane, QuestionPreview, previewFadePosition, ListPane, ThreadPane, SubjectsModal, BanksModal, SyllabusesModal, PastPapersModal, BackupModal, AttemptModal, RevisionModal, ConfirmModal, PluginLogo,
   }
 }

@@ -1,3 +1,5 @@
+import { numeric } from './numeric.js'
+import { createDropdown } from './dropdown.js'
 import { exportConfig, EXPORT_LIMITS } from '../lib/question-export-config.js'
 import { formatDate } from './common.js'
 
@@ -23,6 +25,7 @@ const labelOf = (pairs, value) => pairs.find(([id]) => id === value)?.[1]
 const toggle = (array, value) => array.includes(value) ? array.filter((entry) => entry !== value) : [...array, value]
 
 export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview }) {
+  const Dropdown = createDropdown(React, window)
   const { createElement: h, useEffect, useId, useRef, useState } = React
   const useLayoutEffect = React.useLayoutEffect ?? useEffect
 
@@ -220,11 +223,11 @@ export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, Ques
       })))
     const select = (title, value, options, onChange) => h('label', { className: 'kd-field' },
       h('span', { className: 'kd-field-label' }, title),
-      h('select', { className: 'kd-select', 'aria-label': title, value, onChange: (event) => onChange(event.target.value) },
+      h(Dropdown, { className: 'kd-select', 'aria-label': title, value, onChange: (event) => onChange(event.target.value) },
         options.map(([key, label]) => h('option', { key, value: key }, label))))
     const number = (title, value, min, max, onChange) => h('label', { className: 'kd-field', key: title },
       h('span', { className: 'kd-field-label' }, title),
-      h('select', { className: 'kd-select', 'aria-label': title, value, onChange: (event) => onChange(Number(event.target.value)) },
+      h(Dropdown, { className: 'kd-select', 'aria-label': title, value, onChange: (event) => onChange(Number(event.target.value)) },
         Array.from({ length: max - min + 1 }, (_, index) => h('option', { key: index + min }, index + min))))
 
     if (!catalog || !config) return h(Modal, { embedded, title: '题目导出', onClose },
@@ -248,8 +251,12 @@ export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, Ques
               : shown.count > EXPORT_LIMITS.questions ? `已选 ${shown.count} 道，单次最多 ${EXPORT_LIMITS.questions} 道。` : ''
     const contentLabel = config.content === 'full' && !config.includeExplanation ? '题目＋答案' : labelOf(CONTENT, config.content)
     const formatLabel = labelOf(FORMATS, config.format)
-    const fileCount = shown?.count ? config.grouping === 'subject' ? shown.subjectCount : 1 : 0
-    const summary = shown ? `${shown.subjectCount} 门科目 · ${shown.count} 道题 · ${fileCount} 份 ${formatLabel}` : ''
+    // Preserve the previous digit slots during a request, without exposing
+    // stale counts to readers or using them for export validation.
+    const counts = preview?.data
+    const files = counts?.count ? config.grouping === 'subject' ? counts.subjectCount : 1 : 0
+    const fileCount = shown ? files : 0
+    const summary = counts ? `${counts.subjectCount} 门科目 · ${counts.count} 道题 · ${files} 份 ${formatLabel}` : ''
     const selected = new Set(config.selected)
     const matches = listed?.matchingIds || []
     const selectMatches = (invert) => {
@@ -269,7 +276,7 @@ export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, Ques
       h('button', { className: 'kd-btn kd-btn-default kd-export-disclosure', type: 'button', disabled: !subjects.length,
         'aria-expanded': typesOpen && Boolean(subjects.length), 'aria-controls': `${id}-types`,
         onClick: () => setTypesOpen((open) => !open) },
-      '题型筛选', h('span', { className: 'kd-meta' }, typeSummary ? `已筛选 ${typeSummary} 门科目` : '不限题型')),
+      '题型筛选', h('span', { className: 'kd-meta' }, typeSummary ? numeric(h, `已筛选 ${typeSummary} 门科目`) : '不限题型')),
       !subjects.length ? h('p', { className: 'kd-meta' }, '请先选择科目') : null,
       h('div', { id: `${id}-types`, hidden: !typesOpen || !subjects.length },
         h('div', { className: 'kd-row kd-export-toolbar' },
@@ -296,8 +303,8 @@ export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, Ques
         h(Btn, { small: true, disabled: !matches.length, onClick: () => selectMatches(false) }, '全选匹配题目'),
         h(Btn, { small: true, disabled: !matches.length, onClick: () => selectMatches(true) }, '反选匹配题目'),
         h(Btn, { small: true, disabled: !selected.size, onClick: () => update({ selected: [] }) }, '清空已选'),
-        h('span', { className: 'kd-meta', role: 'status' }, `已选 ${selected.size} 道`),
-        removedMessage ? h('span', { className: 'kd-meta', role: 'status' }, removedMessage) : null),
+        h('span', { className: 'kd-meta', role: 'status' }, numeric(h, `已选 ${selected.size} 道`, String(Math.max(matches.length, selected.size)).length)),
+        removedMessage ? h('span', { className: 'kd-meta', role: 'status' }, numeric(h, removedMessage)) : null),
       listed?.items?.length ? h('ul', { className: 'kd-export-items' }, listed.items.map((item) =>
         h('li', { key: item.id },
           check(h('span', { className: 'kd-export-item-copy' },
@@ -308,7 +315,7 @@ export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, Ques
         : h('p', { className: 'kd-meta' }, listed ? '没有符合条件的题目。' : '正在读取题目…'),
       listed?.totalPages > 1 ? h('div', { className: 'kd-row kd-export-toolbar' },
         h(Btn, { small: true, disabled: listed.page === 1, onClick: () => setSearch({ page: listed.page - 1 }) }, '上一页'),
-        h('span', { className: 'kd-meta' }, `${listed.page} / ${listed.totalPages}`),
+        h('span', { className: 'kd-meta' }, numeric(h, `${listed.page} / ${listed.totalPages}`, String(listed.totalPages).length)),
         h(Btn, { small: true, disabled: listed.page === listed.totalPages, onClick: () => setSearch({ page: listed.page + 1 }) }, '下一页')) : null
     ) : null
 
@@ -358,7 +365,7 @@ export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, Ques
       section('输出文件', radios('文件格式', 'format', FORMATS),
         radios('分组方式', 'grouping', GROUPING, { disabled: subjects.length < 2 }),
         h('div', { className: 'kd-export-destination' },
-          h('p', null, '预计文件数 ', shown ? fileCount : '核对中'),
+          h('p', null, '预计文件数 ', h('span', { hidden: !shown }, counts && numeric(h, files)), !shown ? '核对中' : null),
           h('p', { className: 'kd-export-path' }, '保存位置 ', h('strong', null, destination)),
           typeof directoryPicker?.pick === 'function' || customDirectory ? h('div', { className: 'kd-row kd-export-toolbar' },
             typeof directoryPicker?.pick === 'function' ? h(Btn, { small: true, onClick: pickDirectory }, '选择文件夹') : null,
@@ -420,7 +427,7 @@ export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, Ques
         ['分组', labelOf(GROUPING, config.grouping)], ['内容组合', contentLabel], ['文件数', `${fileCount} 份`],
         ['保存位置', destination]].map(([label, value]) => h('div', { key: label }, h('dt', null, label),
         h('dd', { className: label === '保存位置' ? 'kd-export-path' : undefined }, value)))),
-    removedMessage ? h('p', { className: 'kd-meta' }, removedMessage) : null,
+    removedMessage ? h('p', { className: 'kd-meta' }, numeric(h, removedMessage)) : null,
     h('p', { className: 'kd-meta' }, '含公网 HTTPS 图片的题目会在导出时读取图片。'))
       : showResults && completed ? h(Modal, {
         title: '导出结果', explicitClose: true, onClose: closeResults,
@@ -438,12 +445,12 @@ export function createQuestionExportPanel(React, { window, rpc, Btn, Modal, Ques
     const footerStatus = busy ? h('div', { key: 'status', className: 'kd-export-footer-summary', role: 'status',
       tabIndex: -1, ref: progressRef },
     job?.message || '准备导出',
-    job?.total ? h('span', { className: 'kd-meta' }, ` · 已生成 ${job.completed}/${job.total} 份`) : null)
+    job?.total ? h('span', { className: 'kd-meta' }, numeric(h, ` · 已生成 ${job.completed}/${job.total} 份`, String(job.total).length)) : null)
       : h('div', { key: 'status', className: 'kd-export-footer-summary' },
-        h('div', { role: 'status' }, empty || summary),
+        h('div', { role: 'status' }, h('span', { hidden: Boolean(empty) }, numeric(h, summary)), empty),
         !empty ? h('div', { className: 'kd-meta' }, contentLabel) : null,
         completed ? h('div', { className: 'kd-row kd-export-footer-result' },
-          h('span', { className: 'kd-meta', role: 'status' }, `已生成 ${job.completed} 份 · 失败 ${job.errors.length ? job.total - job.completed : 0} 份`),
+          h('span', { className: 'kd-meta', role: 'status' }, numeric(h, `已生成 ${job.completed} 份 · 失败 ${job.errors.length ? job.total - job.completed : 0} 份`)),
           h(Btn, { small: true, onClick: () => setShowResults(true) }, '查看结果')) : null)
 
     return h(Modal, {
