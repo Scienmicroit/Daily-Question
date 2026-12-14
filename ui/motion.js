@@ -2,6 +2,7 @@
 // Dialog triggers keep their layout slots while their outlines and labels travel.
 const expand = { duration: 400, easing: 'cubic-bezier(.34,1.2,.64,1)' }
 const collapse = { duration: 300, easing: 'ease-out' }
+const sectionCollapse = { ...collapse, duration: 100 }
 const controls = 'button,input,select,textarea,a[href],[tabindex],summary'
 const origins = new WeakMap()
 const flights = new WeakMap()
@@ -97,18 +98,9 @@ function moved(a, b) {
   return ['left', 'top', 'width', 'height'].some(key => Math.abs(a[key] - b[key]) > .1)
 }
 
-// Animate the outline in layout pixels beside the transformed surface. Putting
-// it inside the scaled/fading surface would squash the stroke at the button.
-function handoff(shell, entry, opening, timing, snapshot) {
-  const doc = shell.ownerDocument
-  const style = doc.defaultView.getComputedStyle(entry)
-  const frame = doc.createElement('div')
-  const action = !entry.closest('.kd-nav-actions,.kd-mobilebar')
-  const radius = doc.defaultView.getComputedStyle(shell).borderRadius
-  frame.className = 'kd-origin-frame' + (action ? ' is-action' : '')
-  if (entry.matches('.kd-btn-danger')) frame.style.setProperty('--kd-origin-color', 'var(--kd-state-error-primary)')
-  frame.inert = true
-  frame.setAttribute('aria-hidden', 'true')
+// Share the dialog's painted label without changing the source's visibility.
+function originLabel(entry, style) {
+  const doc = entry.ownerDocument
   const label = doc.createElement('span')
   label.className = 'kd-origin-label'
   const group = doc.createElement('span')
@@ -126,6 +118,22 @@ function handoff(shell, entry, opening, timing, snapshot) {
     tag.textContent = badge.textContent
     group.append(tag)
   }
+  return label
+}
+
+// Animate the outline in layout pixels beside the transformed surface. Putting
+// it inside the scaled/fading surface would squash the stroke at the button.
+function handoff(shell, entry, opening, timing, snapshot) {
+  const doc = shell.ownerDocument
+  const style = doc.defaultView.getComputedStyle(entry)
+  const frame = doc.createElement('div')
+  const action = !entry.closest('.kd-nav-actions,.kd-mobilebar')
+  const radius = doc.defaultView.getComputedStyle(shell).borderRadius
+  frame.className = 'kd-origin-frame' + (action ? ' is-action' : '')
+  if (entry.matches('.kd-btn-danger')) frame.style.setProperty('--kd-origin-color', 'var(--kd-state-error-primary)')
+  frame.inert = true
+  frame.setAttribute('aria-hidden', 'true')
+  const label = originLabel(entry, style)
   frame.append(label)
   shell.after(frame)
   shell.setAttribute('data-kd-handoff', '')
@@ -208,18 +216,19 @@ function panelFrame({ left, top, width, height }, style) {
 
 // Page navigation replaces its source DOM. Capture it only after the request
 // succeeds, while the original card and its scroll position are still live.
-export function panelSource(area, node, keepEntry = false) {
+export function panelSource(area, node, entry) {
   if (!node?.isConnected || !node.animate) return
   const view = node.ownerDocument.defaultView
   if (view.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const previous = flights.get(area)
-  const returning = previous?.returnTo === node && previous.frame.parentElement?.querySelector('.kd-panel-return')
-  const current = returning || (previous?.target === node && previous.frame)
-  const source = current || node
-  const box = current ? current.getBoundingClientRect() : visibleRect(node, { ignoreOpacity: keepEntry })
+  const current = (entry ? previous?.entry === entry : previous?.target === node) && previous.frame
+  const box = current ? current.getBoundingClientRect() : visibleRect(node, { ignoreOpacity: !!entry })
   if (!box) return
-  const origin = { box, style: surface(source) }
-  if (keepEntry) return { ...origin, entry: node, returnBox: previous?.frame.getBoundingClientRect(), reversing: !!returning }
+  const origin = { box, style: surface(current || node) }
+  if (entry) {
+    const label = current && current.querySelector('.kd-origin-label')
+    return { ...origin, entry, labelOpacity: label ? Number(view.getComputedStyle(label).opacity) : undefined }
+  }
 
   const bounds = node.getBoundingClientRect()
   const copy = node.cloneNode(true)
@@ -234,80 +243,40 @@ export function panelSource(area, node, keepEntry = false) {
   return { ...origin, copy, opacity: style.opacity }
 }
 
-// Carry the selected icon and title out of the navigation column before
-// growing vertically. Keep the original button in the tab and pointer order.
-function settingsLabel(frame, button, start) {
-  const view = button.ownerDocument.defaultView
-  const style = view.getComputedStyle(button)
-  const label = button.ownerDocument.createElement('span')
-  label.className = frame.classList.contains('kd-panel-return') ? 'kd-return-label' : 'kd-panel-label'
-  for (const child of button.childNodes) label.append(child.cloneNode(true))
-  Object.assign(label.style, {
-    height: start.height - 2 + 'px', paddingInline: style.paddingInlineStart,
-    font: style.font, fontWeight: 650, gap: style.gap,
-  })
+// The settings column is a stable measuring slot. Animate the live card
+// inside it like a dialog, with a separate unscaled border and fading label.
+function highlightSection(frame, origin, effects, opening, duration) {
+  const edge = { borderColor: 'var(--kd-brand-primary)',
+    boxShadow: '0 0 0 1px color-mix(in srgb,var(--kd-brand-primary) 25%,transparent), 0 10px 28px rgb(20 33 70 / 14%)' }
+  const timing = { duration, fill: 'both' }
+  const clear = { borderColor: 'transparent', boxShadow: 'none' }
+  effects.push(frame.animate(opening
+    ? [edge, { ...edge, offset: .72 }, clear]
+    : [clear, { ...edge, offset: .28 }, edge], timing))
+  const style = frame.ownerDocument.defaultView.getComputedStyle(origin.entry)
+  const label = originLabel(origin.entry, style)
+  label.firstElementChild.style.gap = style.gap
   frame.append(label)
-  return { label, style }
+  const opacity = origin.labelOpacity ?? (opening ? 1 : 0)
+  effects.push(label.animate(opening
+    ? [{ opacity }, { opacity: 0, offset: .34 }, { opacity: 0 }]
+    : [{ opacity }, { opacity, offset: .66 }, { opacity: 1 }], timing))
 }
 
-function settingsHandoff(frame, button, effects, reversing) {
-  const { label, style } = settingsLabel(frame, button, button.getBoundingClientRect())
-  if (reversing) label.style.display = 'none'
-  const accent = style.getPropertyValue('--kd-brand-primary').trim()
-  const fill = style.getPropertyValue('--kd-surface').trim()
-  const edge = { borderColor: accent, boxShadow: '0 0 0 1px ' + accent + ', 0 8px 24px rgb(61 86 229 / 14%)' }
-  effects.push(
-    button.animate([{ opacity: 0 }, { opacity: 0, offset: .82 }, { opacity: 1 }], { duration: expand.duration, fill: 'both' }),
-    label.animate([{ opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0 }], { duration: 175, fill: 'both' }),
-    frame.animate([{ backgroundColor: fill }, { backgroundColor: fill, offset: .46 }, { backgroundColor: 'transparent' }],
-      { duration: 155, fill: 'both' }),
-    frame.animate([edge, { ...edge, offset: .54 }, { borderColor: 'transparent', boxShadow: 'none' }],
-      { duration: expand.duration, fill: 'both' }),
-  )
+// Clear the fixed navigation early so the left side of the growing card
+// stays readable. Both the live surface and its border use the same boxes.
+function sectionPath(button, panel) {
+  return [.25, .5, .75].map(offset => ({
+    offset,
+    left: panel.left + (button.left - panel.left) * (1 - offset) ** 4,
+    top: button.top + (panel.top - button.top) * offset,
+    width: button.width + (panel.width - button.width) * offset,
+    height: button.height + (panel.height - button.height) * offset,
+  }))
 }
 
-// Return the previous section underneath the incoming one. The tab remains
-// interactive, so a rapid reversal can start from its current outline.
-function returnSection(layer, button, from, local, effects) {
-  const frame = layer.ownerDocument.createElement('div')
-  frame.className = 'kd-panel-return'
-  layer.prepend(frame)
-  const destination = () => {
-    const rect = visibleRect(button, { ignoreOpacity: true })
-    return rect && local(rect)
-  }
-  let end = destination() || center(from)
-  const { label, style } = settingsLabel(frame, button, end)
-  label.style.color = style.color
-  label.style.fontWeight = style.fontWeight
-  const edge = surface(button)
-  const arrival = box => panelFrame(box, { ...edge, opacity: box.width ? 1 : 0, borderWidth: box.width ? '1px' : '0px' })
-  const frames = [panelFrame(from, { ...edge, backgroundColor: 'var(--kd-surface)' }), arrival(end)]
-  if (end.width) frames.splice(1, 0, { ...panelFrame({ ...end, left: from.left,
-    width: Math.min(from.width, end.width * 1.25) }, edge), offset: .54 })
-  const path = frame.animate(frames, { ...collapse, fill: 'both' })
-  const hide = button.animate({ opacity: [0, 0] }, { duration: collapse.duration, fill: 'both' })
-  effects.push(path, hide, label.animate([{ opacity: 0, offset: .5 }, { opacity: 1 }], collapse))
-  path.onfinish = () => {
-    frame.remove()
-    hide.cancel()
-  }
-  return () => {
-    if (!frame.isConnected) return
-    const next = destination() || (end.width ? center(local(frame.getBoundingClientRect())) : end)
-    const progress = path.effect.getComputedTiming().progress ?? 0
-    if (moved(next, end) && progress < 1) {
-      path.effect.setKeyframes([
-        { ...panelFrame(local(frame.getBoundingClientRect()), surface(frame)), opacity: layer.ownerDocument.defaultView.getComputedStyle(frame).opacity, offset: progress },
-        { ...arrival(next), offset: 1 },
-      ])
-      end = next
-    }
-  }
-}
-
-// The real destination stays in flow while its border travels. This keeps
-// text, formulas and controls at their final size and preserves scroll metrics.
+// The slot stays in flow. Settings move the live card with its frame, while
+// question pages reveal the unscaled destination through the moving frame.
 export function transitionPanel(area, origin, target, opening, done = () => {}) {
   stopMotion(area)
   if (!origin || !area?.isConnected) return done()
@@ -316,13 +285,14 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
   if (media.matches) return done()
   const layer = area.ownerDocument.createElement('div')
   layer.className = 'kd-panel-layer' + (origin.entry ? ' is-settings' : '')
+  layer.dataset.phase = opening ? 'opening' : 'closing'
   layer.inert = true
   layer.setAttribute('aria-hidden', 'true')
   const frame = area.ownerDocument.createElement('div')
   frame.className = 'kd-panel-frame'
   layer.append(frame)
   area.after(layer)
-  const timing = opening ? expand : collapse
+  const timing = opening ? expand : origin.entry ? sectionCollapse : collapse
   // A second click in the nav must sample the active flight before cancelling.
   const focusRegion = origin.entry ? target : area
   const effects = []
@@ -342,7 +312,7 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
     cancel()
     done()
   }
-  flights.set(area, { frame, cancel, target, returnTo: origin.returnTo })
+  flights.set(area, { frame, cancel, target, entry: origin.entry })
   const local = box => {
     const parent = layer.getBoundingClientRect()
     const sx = layer.offsetWidth / parent.width, sy = layer.offsetHeight / parent.height
@@ -350,10 +320,12 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
       width: box.width * sx, height: box.height * sy }
   }
   const start = local(origin.box)
-  const endStyle = target ? surface(target) : origin.style
+  const card = origin.entry && target.firstElementChild
+  const destinationNode = card && !opening ? origin.entry : target
+  const endStyle = destinationNode ? surface(card && opening ? card : destinationNode) : origin.style
   let lost, path
   const destination = () => {
-    const box = visibleRect(target, { ignoreOpacity: true })
+    const box = visibleRect(destinationNode, { ignoreOpacity: true })
     if (box) {
       lost = null
       return local(box)
@@ -366,42 +338,42 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
     frame.append(origin.copy)
     effects.push(origin.copy.animate({ opacity: [origin.opacity, 0] }, { duration: opening ? 145 : 180, easing: 'ease-out', fill: 'both' }))
   }
-  // Reveal live content only inside the advancing edge. A fixed-size copy
-  // of the outgoing text fades first, so neither side stretches or reflows.
-  if (opening) endStyle.backgroundColor = 'transparent'
+  // For settings the surface is the card itself. The frame only paints the
+  // stroke so the edge stays one pixel wide even at the smallest scale.
+  if (opening || card) endStyle.backgroundColor = 'transparent'
   const outline = rect => panelFrame(rect, { ...endStyle, borderWidth: rect.width ? '1px' : '0px' })
-  const frames = [panelFrame(start, origin.style), outline(end)]
-  const exitOffset = .46
-  let exit
-  if (origin.entry && !origin.reversing) {
-    exit = { ...start, left: end.left, width: Math.min(end.width, start.width * 1.25) }
-    frames.splice(1, 0, { ...panelFrame(exit, origin.style), offset: exitOffset })
-  }
-  const followReturn = origin.returnTo && returnSection(layer, origin.returnTo,
-    origin.returnBox ? local(origin.returnBox) : end, local, effects)
+  const startStyle = card ? { ...origin.style, backgroundColor: 'transparent' } : origin.style
+  const frames = [panelFrame(start, startStyle), outline(end)]
+  const route = !card || !end.width ? [] : opening
+    ? sectionPath(start, end)
+    : sectionPath(end, start).reverse().map(rect => ({ ...rect, offset: 1 - rect.offset }))
+  frames.splice(1, 0, ...route.map(rect => panelFrame(rect, { offset: rect.offset })))
   path = frame.animate(frames, { ...timing, fill: 'both' })
-  if (origin.entry) settingsHandoff(frame, origin.entry, effects, origin.reversing)
-  effects.push(path, frame.animate([{ opacity: 1, offset: opening ? .6 : .46 }, { opacity: 0 }],
+  if (card) highlightSection(frame, origin, effects, opening, timing.duration)
+  effects.push(path)
+  if (!card) effects.push(frame.animate([{ opacity: 1, offset: opening ? .6 : .46 }, { opacity: 0 }],
     { duration: timing.duration, fill: 'both' }))
   let reveal
-  const inset = (rect, box) => {
+  const pose = (rect, box) => {
+    // While the card crosses the sidebar, clicks must reach the real buttons.
+    if (card) return { transform: transform(box, rect), opacity: rect.width ? 1 : 0,
+      pointerEvents: rect.left < box.left - 12 ? 'none' : 'auto' }
     const top = rect.top - box.top, left = rect.left - box.left
-    return 'inset(' + [top, box.width - rect.width - left, box.height - rect.height - top, left]
-      .map(n => n + 'px').join(' ') + ' round ' + endStyle.borderRadius + ')'
+    return { clipPath: 'inset(' + [top, box.width - rect.width - left, box.height - rect.height - top, left]
+      .map(n => n + 'px').join(' ') + ' round ' + endStyle.borderRadius + ')' }
   }
   if (target) {
     const box = local(target.getBoundingClientRect())
-    const clips = [{ clipPath: inset(start, box) }, { clipPath: inset(end, box) }]
-    if (exit) clips.splice(1, 0, { clipPath: inset(exit, box), offset: exitOffset })
-    reveal = target.animate(clips, { ...timing, fill: 'both' })
-    effects.push(reveal, target.animate({ opacity: [0, 1] }, {
-      delay: origin.entry ? 120 : opening ? 85 : 130, duration: opening ? 215 : 170, easing: 'ease', fill: 'both',
+    const middle = route.map(rect => ({ ...pose(rect, box), offset: rect.offset }))
+    reveal = (card || target).animate([pose(start, box), ...middle, pose(end, box)], { ...timing, fill: 'both' })
+    effects.push(reveal)
+    if (!card) effects.push(target.animate({ opacity: [0, 1] }, {
+      delay: opening ? 85 : 130, duration: opening ? 215 : 170, easing: 'ease', fill: 'both',
     }))
   }
 
   // Re-measure after formula rendering, list scroll restoration or resizing.
   function track() {
-    followReturn?.()
     const next = destination()
     const progress = path.effect.getComputedTiming().progress ?? 0
     if (moved(end, next) && progress < 1) {
@@ -409,8 +381,8 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
       if (reveal) {
         const box = local(target.getBoundingClientRect())
         reveal.effect.setKeyframes([
-          { clipPath: inset(current, box), offset: progress },
-          { clipPath: inset(next, box), offset: 1 },
+          { ...pose(current, box), offset: progress },
+          { ...pose(next, box), offset: 1 },
         ])
       }
       path.effect.setKeyframes([

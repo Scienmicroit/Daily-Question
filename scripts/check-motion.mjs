@@ -192,36 +192,116 @@ try {
   }
   const nav = dialog.locator('.kd-settings-option')
   const panel = dialog.locator('.kd-settings-content')
+  // A settings switch must leave all eight real buttons visible, stationary and clickable.
+  const navState = buttons => buttons.evaluateAll(nodes => nodes.map(button => {
+    const box = node => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return [x, y, width, height]
+    }
+    const label = document.createRange()
+    label.selectNodeContents(button.lastChild)
+    const { x, y } = label.getBoundingClientRect()
+    return [button.textContent, ...box(button), ...box(button.querySelector('svg')), x, y, getComputedStyle(button).opacity]
+  }))
+  const closing = dialog.locator('.kd-panel-layer.is-settings[data-phase=closing]')
+  const openingLayer = dialog.locator('.kd-panel-layer.is-settings[data-phase=opening]')
+  const navBaseline = await navState(nav)
+  assert.equal(navBaseline.length, 8)
   for (const i of [1, 2, 3, 5, 6, 7, 0, 4]) {
-    const oldLabel = await dialog.locator('.kd-settings-option[aria-current]').textContent()
+    const selected = dialog.locator('.kd-settings-option[aria-current]')
+    const previous = await selected.boundingBox()
+    const oldLabel = await selected.textContent()
+    const oldContent = await panel.locator('.kd-settings-card > :first-child').elementHandle()
     const button = nav.nth(i)
-    await button.click()
-    const travelling = dialog.locator('.kd-panel-layer.is-settings')
-    const returning = travelling.locator('.kd-panel-return')
-    assert.equal(await returning.textContent(), oldLabel)
-    assert.equal(await returning.evaluate(el => el.getAnimations()[0].effect.getTiming().duration), 300)
-    assert.equal(await travelling.locator('.kd-panel-label').textContent(), await button.textContent())
-    assert.equal(await travelling.locator('.kd-panel-label svg').count(), 1)
-    assert(await travelling.evaluate(layer => {
+    if (i === 1) {
+      await button.hover()
+      await page.mouse.down()
+      await page.waitForTimeout(100)
+      assert.deepEqual(await navState(nav), navBaseline)
+      await page.mouse.up()
+    } else await button.click()
+    // The real outgoing content and its border must complete the reverse
+    // path before the incoming section is even mounted.
+    const reverse = await closing.locator('.kd-panel-frame').evaluate(frame => {
+      const card = document.querySelector('.kd-settings-card')
+      const effects = [...frame.getAnimations({ subtree: true }), ...card.getAnimations()]
+      const widths = [0, 50, 100].map(ms => {
+        for (const a of effects) {
+          a.pause()
+          a.currentTime = ms
+        }
+        const box = card.getBoundingClientRect(), border = frame.getBoundingClientRect()
+        const error = Math.max(...['x', 'y', 'width', 'height'].map(k => Math.abs(box[k] - border[k])))
+        return { error, width: box.width }
+      })
+      for (const a of effects) a.currentTime = 50
+      const durations = effects.map(a => a.effect.getTiming().duration)
+      return { widths, durations, inert: card.inert, label: frame.textContent }
+    })
+    assert.deepEqual(reverse.durations, [100, 100, 100, 100]) // frame, stroke, label and live card
+    assert(reverse.inert)
+    assert.equal(reverse.label, oldLabel)
+    assert(reverse.widths.every(s => s.error < 1), JSON.stringify(reverse))
+    assert(reverse.widths[0].width > reverse.widths[1].width && reverse.widths[1].width > reverse.widths[2].width)
+    assert(await oldContent.evaluate(el => el.isConnected))
+    assert.equal(await openingLayer.count(), 0)
+    assert.deepEqual(await navState(nav), navBaseline)
+    await checkPath(closing, await panel.boundingBox(), previous, 100)
+    assert.equal(await openingLayer.locator('.kd-origin-label').textContent(), await button.textContent())
+    assert.equal(await oldContent.evaluate(el => el.isConnected), false)
+    await oldContent.dispose()
+    assert.equal(await openingLayer.locator('.kd-origin-label svg').count(), 1)
+    assert.equal(await openingLayer.locator('button').count(), 0)
+    const measurements = await openingLayer.evaluate(layer => {
       const frame = layer.querySelector('.kd-panel-frame')
-      const path = frame.getAnimations().find(a => a.effect.getKeyframes()[0].width)
-      const [start, exit, end] = path.effect.getKeyframes()
-      return layer.inert && exit.left === end.left && exit.height === start.height &&
-        parseInt(getComputedStyle(layer).zIndex) > parseInt(getComputedStyle(document.querySelector('.kd-settings-nav')).zIndex)
-    }))
+      const card = layer.previousElementSibling.querySelector('.kd-settings-card')
+      const title = card.querySelector('h2')
+      const selected = layer.previousElementSibling.querySelector('button[aria-current]')
+      const { x, y, width, height } = selected.getBoundingClientRect()
+      const path = card.getAnimations().find(a => a.effect.getKeyframes()[0].transform)
+      const label = frame.querySelector('.kd-origin-label')
+      const effects = [path, ...frame.getAnimations({ subtree: true })]
+      const levels = [selected.closest('nav'), card, frame]
+        .map(node => Number(getComputedStyle(node).zIndex))
+      const samples = [0, 20, 35, 50, 100, 165, 300, 400].map(ms => {
+        for (const a of effects) {
+          a.pause()
+          a.currentTime = ms
+        }
+        const box = card.getBoundingClientRect(), border = frame.getBoundingClientRect()
+        const error = Math.max(...['x', 'y', 'width', 'height'].map(k => Math.abs(box[k] - border[k])))
+        return { error, width: box.width, heading: title?.getBoundingClientRect().width,
+          opacity: +getComputedStyle(label).opacity,
+          clickable: selected.contains(document.elementFromPoint(x + width / 2, y + height / 2)) }
+      })
+      for (const a of effects) a.currentTime = 165
+      return { inert: layer.inert, levels, samples, duration: path.effect.getTiming().duration }
+    })
+    assert(measurements.inert)
+    assert(measurements.levels.every((z, i, levels) => !i || z > levels[i - 1]))
+    assert.equal(measurements.duration, 400)
+    const { samples } = measurements
+    assert(samples.every(s => s.clickable && s.error < 1), JSON.stringify(samples))
+    assert.equal(samples[0].opacity, 1)
+    assert.equal(samples[5].opacity, 0)
+    assert(samples[0].width < samples[1].width && samples[1].width < samples[5].width)
+    if (samples[0].heading) assert(samples[1].heading < samples[5].heading)
+    assert.deepEqual(await navState(nav), navBaseline)
     await checkPath(dialog, await button.boundingBox(), await panel.boundingBox(), 400)
+    assert.deepEqual(await navState(nav), navBaseline)
   }
   await nav.nth(4).click()
   assert.equal(await dialog.locator('.kd-panel-frame').count(), 0)
   await nav.nth(7).click()
-  const interrupted = await dialog.locator('.kd-panel-return').evaluate(el => {
-    const path = el.getAnimations()[0]
+  const interrupted = await closing.locator('.kd-panel-frame').evaluate(el => {
+    const path = el.getAnimations().find(a => a.effect.getKeyframes()[0].width)
     path.pause()
-    path.currentTime = 130
+    path.currentTime = 45
     const { x, y, width, height } = el.getBoundingClientRect()
     return { x, y, width, height }
   })
   await nav.nth(4).click()
+  assert.deepEqual(await navState(nav), navBaseline)
   await checkPath(dialog, interrupted, await panel.boundingBox(), 400)
   const controls = dialog.locator('.kd-clock-settings')
   const clockSwitch = controls.getByRole('switch', { name: '显示实时倒计时' })
@@ -782,6 +862,7 @@ try {
     await checkOrigin(entry, false)
     assert(await focused(entry))
   }
+  const saved = await pending.isChecked()
   await pending.click()
   for (const entry of [sectionButtons.nth(1), settings.locator('.kd-stats-heading button')]) {
     await entry.click()
@@ -789,12 +870,18 @@ try {
   }
   await sectionButtons.nth(1).click()
   await confirmation.getByRole('button', { name: '放弃更改' }).click()
-  await absent(confirmation)
+  // Reversing an in-flight return must not bring back a discarded draft.
+  await failure.waitForFunction(() => document.querySelector('.kd-panel-layer[data-phase=closing]'))
+  assert.equal(await confirmation.count(), 0)
   const switchTo = async i => {
     await sectionButtons.nth(i).click()
-    await absent(settings.locator('.kd-panel-frame'))
+    const incoming = settings.locator('.kd-panel-layer[data-phase=opening]')
+    await failure.waitForFunction(() => document.querySelector('.kd-panel-layer[data-phase=opening]'))
+    await absent(incoming)
   }
-  await absent(settings.locator('.kd-panel-frame'))
+  await switchTo(0)
+  assert.equal(await pending.isChecked(), saved, '重新展开时不应恢复已放弃的修改')
+  await switchTo(1)
   const deleteBank = settings.locator('[data-motion-id="delete-bank-sample"]')
   await deleteBank.click()
   await cancelNested(deleteBank)
@@ -967,8 +1054,11 @@ try {
   await buttons.nth(1).click()
   assert.equal(await practice.locator('.kd-panel-frame').count(), 0)
   await practice.emulateMedia({ reducedMotion: 'no-preference' })
+  const narrow = await navState(buttons)
   await buttons.nth(4).click()
   await buttons.nth(7).click()
+  assert.deepEqual(await navState(buttons), narrow)
+  await practice.waitForFunction(() => document.querySelector('.kd-panel-layer[data-phase=opening]'))
   await checkPath(practice, await buttons.nth(7).boundingBox(), await practice.locator('.kd-settings-content').boundingBox(), 400)
   assert.equal(await buttons.nth(7).getAttribute('aria-current'), 'page')
   await practice.close()

@@ -105,6 +105,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
     const [favoritePending, setFavoritePending] = useState(null)
     const statsTrigger = useRef(null)
     const subjectsDirty = useRef(false)
+    const discardedDrafts = useRef(0)
     const [focusedQuestionId, setFocusedQuestionId] = useState(null)
     const pageRef = useRef(null)
     const fullScreenRequest = useRef(null)
@@ -1224,6 +1225,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
     const hasThread = subjectVisible && view === 'detail' && question && !localRedo
       && question.answerState === 'revealed'
     const finishSettingsNavigation = (destination) => {
+      // A quick reversal can reuse the returning editor before it unmounts.
+      if (modal.afterDiscard) discardedDrafts.current++
       subjectsDirty.current = false
       setModal(destination === 'close' ? null : { kind: destination })
     }
@@ -1257,7 +1260,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
       }
       switch (modal.kind) {
         case 'subjects':
-          return panelBoot && h(SubjectsModal, { ...embedded, boot: panelBoot, key: modal.edit || 0,
+          return panelBoot && h(SubjectsModal, { ...embedded, boot: panelBoot, key: discardedDrafts.current + '-' + (modal.edit || 0),
             onClose: resetSubjectsEditor, onDone: saveSubjects, onDirtyChange: reportSubjectsDirty, onNotify: notify })
         case 'banks':
           return panelBoot && h(BanksModal, {

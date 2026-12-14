@@ -585,16 +585,18 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
   transition:background-color .16s, border-color .16s, color .16s, box-shadow .18s,
     transform .18s var(--kd-motion-out); }
 .kd-btn:active:not(:disabled), .kd-iconbtn:active:not(:disabled), .kd-tab:active:not(:disabled) { transform:scale(.97); }
-.kd-option:active:not(:disabled), .kd-nav-item:active, .kd-settings-option:active:not(:disabled) {
+.kd-option:active:not(:disabled), .kd-nav-item:active {
   transform:translateY(1px); transition-duration:.08s; }
 @media (hover:hover) and (pointer:fine) {
   .kd-list-row:hover, .kd-option:hover:not(:disabled) { box-shadow:0 3px 12px rgb(20 33 70 / 6%); }
 }
 .kd-view { animation:kd-content-in .18s var(--kd-motion-out) both; }
 .kd-panel-layer { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:clip; }
-.kd-panel-layer.is-settings { z-index:3; }
-.kd-panel-label, .kd-return-label { display:flex; align-items:center; white-space:nowrap; color:var(--kd-brand-primary); }
-.kd-panel-frame, .kd-panel-return { position:absolute; border:1px solid; overflow:clip; }
+/* The live card and its unscaled stroke both travel above the fixed nav. */
+.kd-panel-layer.is-settings { z-index:auto; }
+.kd-settings-layout:has(+ .kd-panel-layer.is-settings) .kd-settings-card { z-index:4; overflow:clip; }
+.kd-panel-layer.is-settings .kd-panel-frame { z-index:5; }
+.kd-panel-frame { position:absolute; border:1px solid; overflow:clip; }
 .kd-panel-copy { position:absolute; border:1px solid transparent; }
 .kd-presence { display:contents; }
 .kd-modal, .kd-fullscreen, .kd-thread, .kd-bulkbar, .kd-preview-tooltip { transform-origin:0 0; }
@@ -621,8 +623,8 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
   color:var(--kd-brand-primary); font-weight:650; }
 .kd-settings-option:focus-visible { outline:2px solid var(--kd-brand-primary); outline-offset:-2px; }
 .kd-settings-option:disabled { opacity:.55; cursor:default; }
-.kd-settings-content, .kd-settings-section { min-width:0; min-height:0; display:flex; flex-direction:column; }
-.kd-settings-content { border:1px solid var(--kd-border-l1); border-radius:14px; background:var(--kd-surface); }
+.kd-settings-content, .kd-settings-card, .kd-settings-section { min-width:0; min-height:0; display:flex; flex-direction:column; }
+.kd-settings-card { flex:1; transform-origin:0 0; border:1px solid var(--kd-border-l1); border-radius:14px; background:var(--kd-surface); }
 .kd-settings-section { flex:1; }
 .kd-settings-section > .kd-modal-head, .kd-settings-section > .kd-modal-foot { flex:none; }
 .kd-settings-section > .kd-modal-head { padding-block:14px; flex-wrap:wrap; }

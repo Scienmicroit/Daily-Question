@@ -752,16 +752,18 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
   transition:background-color .16s, border-color .16s, color .16s, box-shadow .18s,
     transform .18s var(--kd-motion-out); }
 .kd-btn:active:not(:disabled), .kd-iconbtn:active:not(:disabled), .kd-tab:active:not(:disabled) { transform:scale(.97); }
-.kd-option:active:not(:disabled), .kd-nav-item:active, .kd-settings-option:active:not(:disabled) {
+.kd-option:active:not(:disabled), .kd-nav-item:active {
   transform:translateY(1px); transition-duration:.08s; }
 @media (hover:hover) and (pointer:fine) {
   .kd-list-row:hover, .kd-option:hover:not(:disabled) { box-shadow:0 3px 12px rgb(20 33 70 / 6%); }
 }
 .kd-view { animation:kd-content-in .18s var(--kd-motion-out) both; }
 .kd-panel-layer { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:clip; }
-.kd-panel-layer.is-settings { z-index:3; }
-.kd-panel-label, .kd-return-label { display:flex; align-items:center; white-space:nowrap; color:var(--kd-brand-primary); }
-.kd-panel-frame, .kd-panel-return { position:absolute; border:1px solid; overflow:clip; }
+/* The live card and its unscaled stroke both travel above the fixed nav. */
+.kd-panel-layer.is-settings { z-index:auto; }
+.kd-settings-layout:has(+ .kd-panel-layer.is-settings) .kd-settings-card { z-index:4; overflow:clip; }
+.kd-panel-layer.is-settings .kd-panel-frame { z-index:5; }
+.kd-panel-frame { position:absolute; border:1px solid; overflow:clip; }
 .kd-panel-copy { position:absolute; border:1px solid transparent; }
 .kd-presence { display:contents; }
 .kd-modal, .kd-fullscreen, .kd-thread, .kd-bulkbar, .kd-preview-tooltip { transform-origin:0 0; }
@@ -788,8 +790,8 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
   color:var(--kd-brand-primary); font-weight:650; }
 .kd-settings-option:focus-visible { outline:2px solid var(--kd-brand-primary); outline-offset:-2px; }
 .kd-settings-option:disabled { opacity:.55; cursor:default; }
-.kd-settings-content, .kd-settings-section { min-width:0; min-height:0; display:flex; flex-direction:column; }
-.kd-settings-content { border:1px solid var(--kd-border-l1); border-radius:14px; background:var(--kd-surface); }
+.kd-settings-content, .kd-settings-card, .kd-settings-section { min-width:0; min-height:0; display:flex; flex-direction:column; }
+.kd-settings-card { flex:1; transform-origin:0 0; border:1px solid var(--kd-border-l1); border-radius:14px; background:var(--kd-surface); }
 .kd-settings-section { flex:1; }
 .kd-settings-section > .kd-modal-head, .kd-settings-section > .kd-modal-foot { flex:none; }
 .kd-settings-section > .kd-modal-head { padding-block:14px; flex-wrap:wrap; }
@@ -10717,6 +10719,7 @@ ${lines[index]}`;
   // ui/motion.js
   var expand = { duration: 400, easing: "cubic-bezier(.34,1.2,.64,1)" };
   var collapse = { duration: 300, easing: "ease-out" };
+  var sectionCollapse = { ...collapse, duration: 100 };
   var controls = "button,input,select,textarea,a[href],[tabindex],summary";
   var origins = /* @__PURE__ */ new WeakMap();
   var flights = /* @__PURE__ */ new WeakMap();
@@ -10809,16 +10812,8 @@ ${lines[index]}`;
     return ["left", "top", "width", "height"].some((key) => Math.abs(a[key] - b[key]) > 0.1);
   }
   __name(moved, "moved");
-  function handoff(shell, entry, opening, timing, snapshot) {
-    const doc = shell.ownerDocument;
-    const style2 = doc.defaultView.getComputedStyle(entry);
-    const frame = doc.createElement("div");
-    const action = !entry.closest(".kd-nav-actions,.kd-mobilebar");
-    const radius = doc.defaultView.getComputedStyle(shell).borderRadius;
-    frame.className = "kd-origin-frame" + (action ? " is-action" : "");
-    if (entry.matches(".kd-btn-danger")) frame.style.setProperty("--kd-origin-color", "var(--kd-state-error-primary)");
-    frame.inert = true;
-    frame.setAttribute("aria-hidden", "true");
+  function originLabel(entry, style2) {
+    const doc = entry.ownerDocument;
     const label = doc.createElement("span");
     label.className = "kd-origin-label";
     const group = doc.createElement("span");
@@ -10839,6 +10834,20 @@ ${lines[index]}`;
       tag.textContent = badge.textContent;
       group.append(tag);
     }
+    return label;
+  }
+  __name(originLabel, "originLabel");
+  function handoff(shell, entry, opening, timing, snapshot) {
+    const doc = shell.ownerDocument;
+    const style2 = doc.defaultView.getComputedStyle(entry);
+    const frame = doc.createElement("div");
+    const action = !entry.closest(".kd-nav-actions,.kd-mobilebar");
+    const radius = doc.defaultView.getComputedStyle(shell).borderRadius;
+    frame.className = "kd-origin-frame" + (action ? " is-action" : "");
+    if (entry.matches(".kd-btn-danger")) frame.style.setProperty("--kd-origin-color", "var(--kd-state-error-primary)");
+    frame.inert = true;
+    frame.setAttribute("aria-hidden", "true");
+    const label = originLabel(entry, style2);
     frame.append(label);
     shell.after(frame);
     shell.setAttribute("data-kd-handoff", "");
@@ -10919,18 +10928,19 @@ ${lines[index]}`;
     return { left: left + "px", top: top + "px", width: width + "px", height: height + "px", ...style2 };
   }
   __name(panelFrame, "panelFrame");
-  function panelSource(area, node, keepEntry = false) {
+  function panelSource(area, node, entry) {
     if (!node?.isConnected || !node.animate) return;
     const view = node.ownerDocument.defaultView;
     if (view.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const previous = flights.get(area);
-    const returning = previous?.returnTo === node && previous.frame.parentElement?.querySelector(".kd-panel-return");
-    const current = returning || previous?.target === node && previous.frame;
-    const source = current || node;
-    const box = current ? current.getBoundingClientRect() : visibleRect(node, { ignoreOpacity: keepEntry });
+    const current = (entry ? previous?.entry === entry : previous?.target === node) && previous.frame;
+    const box = current ? current.getBoundingClientRect() : visibleRect(node, { ignoreOpacity: !!entry });
     if (!box) return;
-    const origin = { box, style: surface(source) };
-    if (keepEntry) return { ...origin, entry: node, returnBox: previous?.frame.getBoundingClientRect(), reversing: !!returning };
+    const origin = { box, style: surface(current || node) };
+    if (entry) {
+      const label = current && current.querySelector(".kd-origin-label");
+      return { ...origin, entry, labelOpacity: label ? Number(view.getComputedStyle(label).opacity) : void 0 };
+    }
     const bounds = node.getBoundingClientRect();
     const copy = node.cloneNode(true);
     copy.className = "kd-panel-copy";
@@ -10947,84 +10957,32 @@ ${lines[index]}`;
     return { ...origin, copy, opacity: style2.opacity };
   }
   __name(panelSource, "panelSource");
-  function settingsLabel(frame, button, start) {
-    const view = button.ownerDocument.defaultView;
-    const style2 = view.getComputedStyle(button);
-    const label = button.ownerDocument.createElement("span");
-    label.className = frame.classList.contains("kd-panel-return") ? "kd-return-label" : "kd-panel-label";
-    for (const child of button.childNodes) label.append(child.cloneNode(true));
-    Object.assign(label.style, {
-      height: start.height - 2 + "px",
-      paddingInline: style2.paddingInlineStart,
-      font: style2.font,
-      fontWeight: 650,
-      gap: style2.gap
-    });
+  function highlightSection(frame, origin, effects, opening, duration) {
+    const edge = {
+      borderColor: "var(--kd-brand-primary)",
+      boxShadow: "0 0 0 1px color-mix(in srgb,var(--kd-brand-primary) 25%,transparent), 0 10px 28px rgb(20 33 70 / 14%)"
+    };
+    const timing = { duration, fill: "both" };
+    const clear = { borderColor: "transparent", boxShadow: "none" };
+    effects.push(frame.animate(opening ? [edge, { ...edge, offset: 0.72 }, clear] : [clear, { ...edge, offset: 0.28 }, edge], timing));
+    const style2 = frame.ownerDocument.defaultView.getComputedStyle(origin.entry);
+    const label = originLabel(origin.entry, style2);
+    label.firstElementChild.style.gap = style2.gap;
     frame.append(label);
-    return { label, style: style2 };
+    const opacity = origin.labelOpacity ?? (opening ? 1 : 0);
+    effects.push(label.animate(opening ? [{ opacity }, { opacity: 0, offset: 0.34 }, { opacity: 0 }] : [{ opacity }, { opacity, offset: 0.66 }, { opacity: 1 }], timing));
   }
-  __name(settingsLabel, "settingsLabel");
-  function settingsHandoff(frame, button, effects, reversing) {
-    const { label, style: style2 } = settingsLabel(frame, button, button.getBoundingClientRect());
-    if (reversing) label.style.display = "none";
-    const accent = style2.getPropertyValue("--kd-brand-primary").trim();
-    const fill = style2.getPropertyValue("--kd-surface").trim();
-    const edge = { borderColor: accent, boxShadow: "0 0 0 1px " + accent + ", 0 8px 24px rgb(61 86 229 / 14%)" };
-    effects.push(
-      button.animate([{ opacity: 0 }, { opacity: 0, offset: 0.82 }, { opacity: 1 }], { duration: expand.duration, fill: "both" }),
-      label.animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 175, fill: "both" }),
-      frame.animate(
-        [{ backgroundColor: fill }, { backgroundColor: fill, offset: 0.46 }, { backgroundColor: "transparent" }],
-        { duration: 155, fill: "both" }
-      ),
-      frame.animate(
-        [edge, { ...edge, offset: 0.54 }, { borderColor: "transparent", boxShadow: "none" }],
-        { duration: expand.duration, fill: "both" }
-      )
-    );
+  __name(highlightSection, "highlightSection");
+  function sectionPath(button, panel) {
+    return [0.25, 0.5, 0.75].map((offset) => ({
+      offset,
+      left: panel.left + (button.left - panel.left) * (1 - offset) ** 4,
+      top: button.top + (panel.top - button.top) * offset,
+      width: button.width + (panel.width - button.width) * offset,
+      height: button.height + (panel.height - button.height) * offset
+    }));
   }
-  __name(settingsHandoff, "settingsHandoff");
-  function returnSection(layer, button, from, local, effects) {
-    const frame = layer.ownerDocument.createElement("div");
-    frame.className = "kd-panel-return";
-    layer.prepend(frame);
-    const destination = /* @__PURE__ */ __name(() => {
-      const rect = visibleRect(button, { ignoreOpacity: true });
-      return rect && local(rect);
-    }, "destination");
-    let end = destination() || center(from);
-    const { label, style: style2 } = settingsLabel(frame, button, end);
-    label.style.color = style2.color;
-    label.style.fontWeight = style2.fontWeight;
-    const edge = surface(button);
-    const arrival = /* @__PURE__ */ __name((box) => panelFrame(box, { ...edge, opacity: box.width ? 1 : 0, borderWidth: box.width ? "1px" : "0px" }), "arrival");
-    const frames = [panelFrame(from, { ...edge, backgroundColor: "var(--kd-surface)" }), arrival(end)];
-    if (end.width) frames.splice(1, 0, { ...panelFrame({
-      ...end,
-      left: from.left,
-      width: Math.min(from.width, end.width * 1.25)
-    }, edge), offset: 0.54 });
-    const path = frame.animate(frames, { ...collapse, fill: "both" });
-    const hide = button.animate({ opacity: [0, 0] }, { duration: collapse.duration, fill: "both" });
-    effects.push(path, hide, label.animate([{ opacity: 0, offset: 0.5 }, { opacity: 1 }], collapse));
-    path.onfinish = () => {
-      frame.remove();
-      hide.cancel();
-    };
-    return () => {
-      if (!frame.isConnected) return;
-      const next = destination() || (end.width ? center(local(frame.getBoundingClientRect())) : end);
-      const progress = path.effect.getComputedTiming().progress ?? 0;
-      if (moved(next, end) && progress < 1) {
-        path.effect.setKeyframes([
-          { ...panelFrame(local(frame.getBoundingClientRect()), surface(frame)), opacity: layer.ownerDocument.defaultView.getComputedStyle(frame).opacity, offset: progress },
-          { ...arrival(next), offset: 1 }
-        ]);
-        end = next;
-      }
-    };
-  }
-  __name(returnSection, "returnSection");
+  __name(sectionPath, "sectionPath");
   function transitionPanel(area, origin, target, opening, done = () => {
   }) {
     stopMotion(area);
@@ -11034,13 +10992,14 @@ ${lines[index]}`;
     if (media.matches) return done();
     const layer = area.ownerDocument.createElement("div");
     layer.className = "kd-panel-layer" + (origin.entry ? " is-settings" : "");
+    layer.dataset.phase = opening ? "opening" : "closing";
     layer.inert = true;
     layer.setAttribute("aria-hidden", "true");
     const frame = area.ownerDocument.createElement("div");
     frame.className = "kd-panel-frame";
     layer.append(frame);
     area.after(layer);
-    const timing = opening ? expand : collapse;
+    const timing = opening ? expand : origin.entry ? sectionCollapse : collapse;
     const focusRegion = origin.entry ? target : area;
     const effects = [];
     let timer, raf;
@@ -11061,7 +11020,7 @@ ${lines[index]}`;
       done();
     }
     __name(finish2, "finish");
-    flights.set(area, { frame, cancel, target, returnTo: origin.returnTo });
+    flights.set(area, { frame, cancel, target, entry: origin.entry });
     const local = /* @__PURE__ */ __name((box) => {
       const parent = layer.getBoundingClientRect();
       const sx = layer.offsetWidth / parent.width, sy = layer.offsetHeight / parent.height;
@@ -11073,10 +11032,12 @@ ${lines[index]}`;
       };
     }, "local");
     const start = local(origin.box);
-    const endStyle = target ? surface(target) : origin.style;
+    const card = origin.entry && target.firstElementChild;
+    const destinationNode = card && !opening ? origin.entry : target;
+    const endStyle = destinationNode ? surface(card && opening ? card : destinationNode) : origin.style;
     let lost, path;
     const destination = /* @__PURE__ */ __name(() => {
-      const box = visibleRect(target, { ignoreOpacity: true });
+      const box = visibleRect(destinationNode, { ignoreOpacity: true });
       if (box) {
         lost = null;
         return local(box);
@@ -11089,47 +11050,42 @@ ${lines[index]}`;
       frame.append(origin.copy);
       effects.push(origin.copy.animate({ opacity: [origin.opacity, 0] }, { duration: opening ? 145 : 180, easing: "ease-out", fill: "both" }));
     }
-    if (opening) endStyle.backgroundColor = "transparent";
+    if (opening || card) endStyle.backgroundColor = "transparent";
     const outline = /* @__PURE__ */ __name((rect) => panelFrame(rect, { ...endStyle, borderWidth: rect.width ? "1px" : "0px" }), "outline");
-    const frames = [panelFrame(start, origin.style), outline(end)];
-    const exitOffset = 0.46;
-    let exit;
-    if (origin.entry && !origin.reversing) {
-      exit = { ...start, left: end.left, width: Math.min(end.width, start.width * 1.25) };
-      frames.splice(1, 0, { ...panelFrame(exit, origin.style), offset: exitOffset });
-    }
-    const followReturn = origin.returnTo && returnSection(
-      layer,
-      origin.returnTo,
-      origin.returnBox ? local(origin.returnBox) : end,
-      local,
-      effects
-    );
+    const startStyle = card ? { ...origin.style, backgroundColor: "transparent" } : origin.style;
+    const frames = [panelFrame(start, startStyle), outline(end)];
+    const route = !card || !end.width ? [] : opening ? sectionPath(start, end) : sectionPath(end, start).reverse().map((rect) => ({ ...rect, offset: 1 - rect.offset }));
+    frames.splice(1, 0, ...route.map((rect) => panelFrame(rect, { offset: rect.offset })));
     path = frame.animate(frames, { ...timing, fill: "both" });
-    if (origin.entry) settingsHandoff(frame, origin.entry, effects, origin.reversing);
-    effects.push(path, frame.animate(
+    if (card) highlightSection(frame, origin, effects, opening, timing.duration);
+    effects.push(path);
+    if (!card) effects.push(frame.animate(
       [{ opacity: 1, offset: opening ? 0.6 : 0.46 }, { opacity: 0 }],
       { duration: timing.duration, fill: "both" }
     ));
     let reveal;
-    const inset = /* @__PURE__ */ __name((rect, box) => {
+    const pose = /* @__PURE__ */ __name((rect, box) => {
+      if (card) return {
+        transform: transform(box, rect),
+        opacity: rect.width ? 1 : 0,
+        pointerEvents: rect.left < box.left - 12 ? "none" : "auto"
+      };
       const top = rect.top - box.top, left = rect.left - box.left;
-      return "inset(" + [top, box.width - rect.width - left, box.height - rect.height - top, left].map((n) => n + "px").join(" ") + " round " + endStyle.borderRadius + ")";
-    }, "inset");
+      return { clipPath: "inset(" + [top, box.width - rect.width - left, box.height - rect.height - top, left].map((n) => n + "px").join(" ") + " round " + endStyle.borderRadius + ")" };
+    }, "pose");
     if (target) {
       const box = local(target.getBoundingClientRect());
-      const clips = [{ clipPath: inset(start, box) }, { clipPath: inset(end, box) }];
-      if (exit) clips.splice(1, 0, { clipPath: inset(exit, box), offset: exitOffset });
-      reveal = target.animate(clips, { ...timing, fill: "both" });
-      effects.push(reveal, target.animate({ opacity: [0, 1] }, {
-        delay: origin.entry ? 120 : opening ? 85 : 130,
+      const middle = route.map((rect) => ({ ...pose(rect, box), offset: rect.offset }));
+      reveal = (card || target).animate([pose(start, box), ...middle, pose(end, box)], { ...timing, fill: "both" });
+      effects.push(reveal);
+      if (!card) effects.push(target.animate({ opacity: [0, 1] }, {
+        delay: opening ? 85 : 130,
         duration: opening ? 215 : 170,
         easing: "ease",
         fill: "both"
       }));
     }
     function track() {
-      followReturn?.();
       const next = destination();
       const progress = path.effect.getComputedTiming().progress ?? 0;
       if (moved(end, next) && progress < 1) {
@@ -11137,8 +11093,8 @@ ${lines[index]}`;
         if (reveal) {
           const box = local(target.getBoundingClientRect());
           reveal.effect.setKeyframes([
-            { clipPath: inset(current, box), offset: progress },
-            { clipPath: inset(next, box), offset: 1 }
+            { ...pose(current, box), offset: progress },
+            { ...pose(next, box), offset: 1 }
           ]);
         }
         path.effect.setKeyframes([
@@ -12346,21 +12302,33 @@ ${lines[index]}`;
     function SettingsModal({ active, ready, locked, dialog, leaveTo, onDialogExit, onPick, onClose, children }) {
       const focus = useDialogFocus(!locked && !dialog ? onClose : void 0);
       const panel = useRef(null);
-      const previous = useRef(active);
+      const [displayed, setDisplayed] = useState(active);
+      const returning = displayed !== active;
+      const retained = useRef(children);
+      const requested = useRef(active);
+      const needsOpen = useRef(false);
       useLayoutEffect(() => {
         const area = panel.current.parentElement;
         return () => stopMotion(area);
       }, []);
       useLayoutEffect(() => {
-        if (previous.current === active) return;
+        requested.current = active;
+        if (!returning) retained.current = children;
+      }, [active, children, returning]);
+      useLayoutEffect(() => {
+        if (!returning && !needsOpen.current) return;
         const content = panel.current;
         const area = content.parentElement;
-        const button = area.querySelector(".kd-settings-option[aria-current]");
-        const origin = panelSource(area, button, true);
-        if (origin) origin.returnTo = area.querySelector('[data-section="' + previous.current + '"]');
-        previous.current = active;
-        transitionPanel(area, origin, content, true);
-      }, [active]);
+        const button = area.querySelector('[data-section="' + displayed + '"]');
+        needsOpen.current = returning;
+        content.style.visibility = "";
+        const origin = panelSource(area, returning ? content.firstElementChild : button, button);
+        transitionPanel(area, origin, content, !returning, () => {
+          if (!returning) return;
+          content.style.visibility = "hidden";
+          setDisplayed(requested.current);
+        });
+      }, [displayed, returning]);
       const sections = [
         ["subjects", T.manageSubjects, "subjects"],
         ["banks", T.manageBanks, "book"],
@@ -12403,7 +12371,15 @@ ${lines[index]}`;
               }, "onClick")
             }, h2(Icon, { name: icon }), label))
           ),
-          h2("div", { ref: panel, className: "kd-settings-content" }, children)
+          h2(
+            "div",
+            { ref: panel, className: "kd-settings-content" },
+            h2(
+              "div",
+              { className: "kd-settings-card", inert: returning ? inert : void 0 },
+              returning ? retained.current : children
+            )
+          )
         )
       );
     }
@@ -16118,6 +16094,7 @@ ${lines[index]}`;
       const [favoritePending, setFavoritePending] = useState(null);
       const statsTrigger = useRef(null);
       const subjectsDirty = useRef(false);
+      const discardedDrafts = useRef(0);
       const [focusedQuestionId, setFocusedQuestionId] = useState(null);
       const pageRef = useRef(null);
       const fullScreenRequest = useRef(null);
@@ -17326,6 +17303,7 @@ ${lines[index]}`;
       }, "pickTab");
       const hasThread = subjectVisible && view === "detail" && question && !localRedo && question.answerState === "revealed";
       const finishSettingsNavigation = /* @__PURE__ */ __name((destination) => {
+        if (modal.afterDiscard) discardedDrafts.current++;
         subjectsDirty.current = false;
         setModal(destination === "close" ? null : { kind: destination });
       }, "finishSettingsNavigation");
@@ -17369,7 +17347,7 @@ ${lines[index]}`;
             return panelBoot && h2(SubjectsModal, {
               ...embedded,
               boot: panelBoot,
-              key: modal.edit || 0,
+              key: discardedDrafts.current + "-" + (modal.edit || 0),
               onClose: resetSubjectsEditor,
               onDone: saveSubjects,
               onDirtyChange: reportSubjectsDirty,

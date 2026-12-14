@@ -414,21 +414,37 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   function SettingsModal({ active, ready, locked, dialog, leaveTo, onDialogExit, onPick, onClose, children }) {
     const focus = useDialogFocus(!locked && !dialog ? onClose : undefined)
     const panel = useRef(null)
-    const previous = useRef(active)
+    // Keep the outgoing subtree mounted until the card reaches its own button.
+    // Further picks during the return only change which section opens next.
+    const [displayed, setDisplayed] = useState(active)
+    const returning = displayed !== active
+    const retained = useRef(children)
+    const requested = useRef(active)
+    const needsOpen = useRef(false)
     useLayoutEffect(() => {
       const area = panel.current.parentElement
       return () => stopMotion(area)
     }, [])
     useLayoutEffect(() => {
-      if (previous.current === active) return
+      requested.current = active
+      if (!returning) retained.current = children
+    }, [active, children, returning])
+    useLayoutEffect(() => {
+      if (!returning && !needsOpen.current) return
       const content = panel.current
       const area = content.parentElement
-      const button = area.querySelector('.kd-settings-option[aria-current]')
-      const origin = panelSource(area, button, true)
-      if (origin) origin.returnTo = area.querySelector('[data-section="' + previous.current + '"]')
-      previous.current = active
-      transitionPanel(area, origin, content, true)
-    }, [active])
+      const button = area.querySelector('[data-section="' + displayed + '"]')
+      needsOpen.current = returning
+      content.style.visibility = ''
+      const origin = panelSource(area, returning ? content.firstElementChild : button, button)
+      transitionPanel(area, origin, content, !returning, () => {
+        if (!returning) return
+        // Cancelling the finished transform restores the full-size card.
+        // Hide it until React commits the next section, even on a slow render.
+        content.style.visibility = 'hidden'
+        setDisplayed(requested.current)
+      })
+    }, [displayed, returning])
     const sections = [
       ['subjects', T.manageSubjects, 'subjects'],
       ['banks', T.manageBanks, 'book'],
@@ -454,7 +470,9 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
             disabled: locked || (!ready && !['backup', 'about'].includes(id)),
             onClick: () => { if (active !== id) onPick(id) },
           }, h(Icon, { name: icon }), label))),
-        h('div', { ref: panel, className: 'kd-settings-content' }, children)))
+        h('div', { ref: panel, className: 'kd-settings-content' },
+          h('div', { className: 'kd-settings-card', inert: returning ? inert : undefined },
+            returning ? retained.current : children))))
   }
 
   function AboutPanel({ currentVersion }) {
