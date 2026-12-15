@@ -818,7 +818,7 @@ check('全屏设置标题左侧提供返回按钮', settingsHeaderButtons.length
   && settingsNav.children[0].children[0].children[0] === settingsBack && closeRequested)
 const sectionButtons = []
 walk(settingsNav, (node) => { if (node.props.className === 'kd-settings-option') sectionButtons.push(node) })
-check('设置左侧按顺序列出管理功能和关于', sectionButtons.map(textOf).join() === '科目管理,题库管理,大纲管理,真题管理,考研日期,题目导出,备份与恢复,关于')
+check('设置左侧按顺序列出管理功能和关于', sectionButtons.map(textOf).join() === '科目管理,题库管理,大纲管理,真题管理,考研日期,题目导出,备份与恢复,动效,关于')
 for (const [entry, label, expected] of [
   [resolve(components.SubjectNav({ boot: archivedBoot })), '记忆与建议', '薄弱点'],
   [resolve(components.MobileBar({ boot: archivedBoot })), '记忆与建议', '归并建议'],

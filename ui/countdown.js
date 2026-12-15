@@ -2,7 +2,7 @@ import { updateDigits } from './numeric.js'
 import { settingSwitch } from './common.js'
 
 const STORAGE = 'daily-question.countdown.v1'
-const MODES = [['segments', '七段数显'], ['plain', '普通数字']]
+const MODES = [['segments', '七段数显'], ['plain', '普通数显']]
 const SCROLL = [['down', '滚动'], ['none', '跳变']]
 const UNITS = ['天', '时', '分', '秒']
 
@@ -81,7 +81,7 @@ export function createExamClock(React, window, useMediaQuery) {
       BARS.map((d, i) => h('path', { key: i, d, opacity: SEGMENTS[digit].includes('abcdefg'[i]) ? 1 : .065 })))
   }
 
-  return function ExamClock({ target, preferences }) {
+  return function ExamClock({ target, preferences, reduced }) {
     const { mode, scroll } = preferences
     const reduce = useMediaQuery('(prefers-reduced-motion: reduce)')
     const [now, setNow] = useState(Date.now)
@@ -105,7 +105,7 @@ export function createExamClock(React, window, useMediaQuery) {
     }, [target.at])
 
     const values = clockParts(target.at, now)
-    const rolling = mode === 'plain' && scroll === 'down' && !reduce
+    const rolling = mode === 'plain' && scroll === 'down' && !reduce && !reduced
     const face = useRef(null)
     const digits = values.join('')
     useLayoutEffect(() => {

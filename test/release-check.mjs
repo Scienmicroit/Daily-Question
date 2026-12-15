@@ -45,24 +45,24 @@ for (const target of [...Object.values(pkg.exports), pkg.dsh.bundle.patch, pkg.i
   assert(suffix === undefined ? files.includes(`package/${prefix}`)
     : files.some((name) => name.startsWith(`package/${prefix}`) && name.endsWith(suffix)), `安装包缺少入口：${target}`)
 }
-for(const file of files) {
-  const content=spawnSync('tar',['-xOf',archive,file],{maxBuffer:8*1024*1024})
-  assert.equal(content.status,0)
-  assert.deepEqual(content.stdout,await fs.readFile(file.slice(8)),file+'与当前源码不一致')
-}
 for (const file of [
   'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json', 'locale/zh.json',
   'lib/pdf-worker.js', 'lib/generation-history.js', 'lib/references.js', 'lib/reference-cache.js', 'lib/updates.js',
   'README.md', 'CHANGELOG.md', 'LICENSE', 'vendor/refractor/LICENSE', 'vendor/mathjax/LICENSE',
   'vendor/mathjax/tex-svg.js', 'vendor/mathjax/a11y/assistive-mml.js',
   'vendor/mathjax/input/tex/extensions/ams.js', 'vendor/mathjax/newcm/svg/dynamic/latin.js',
-  'vendor/harmonyos-sans/HarmonyOS_Sans_SC_Regular.ttf', 'vendor/harmonyos-sans/LICENSE.txt',
+  'vendor/lxgw-wenkai/LXGWWenKai-Regular.ttf', 'vendor/lxgw-wenkai/OFL.txt',
 ]) assert(files.includes(`package/${file}`), `安装包缺少文件：${file}`)
 for(const file of ['lib/research.js','lib/reference-reader.js','lib/reference-sources.js']) assert(!files.includes('package/'+file))
 const root=await fs.mkdtemp(path.join(os.tmpdir(),'dq-release-check-'))
 try {
   assert.equal(spawnSync('tar',['-xf',archive,'-C',root]).status,0)
   const packageRoot=path.join(root,'package')
+  // Compare the extracted files directly, including fonts larger than the subprocess buffer.
+  for (const file of files) {
+    const source = file.slice('package/'.length)
+    assert.deepEqual(await fs.readFile(path.join(root, file)), await fs.readFile(source), file+'与当前源码不一致')
+  }
   await fs.cp('test',path.join(packageRoot,'test'),{recursive:true})
   await fs.cp('ui',path.join(packageRoot,'ui'),{recursive:true})
   const packed=JSON.parse(await fs.readFile(path.join(packageRoot,'package.json'),'utf8'))

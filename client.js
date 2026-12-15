@@ -135,12 +135,12 @@ var DailyQuestionClient = (() => {
     return React.version?.startsWith("18.") ? "" : true;
   }
   __name(inertAttribute, "inertAttribute");
-  function settingSwitch(h2, label, checked, onChange) {
+  function settingSwitch(h2, label, checked, onChange, disabled = false) {
     return h2(
       "label",
       { className: "kd-switch" },
       h2("span", null, label),
-      h2("input", { type: "checkbox", role: "switch", checked, onChange: /* @__PURE__ */ __name((event) => onChange(event.target.checked), "onChange") }),
+      h2("input", { type: "checkbox", role: "switch", checked, disabled, onChange: /* @__PURE__ */ __name((event) => onChange(event.target.checked), "onChange") }),
       h2(
         "span",
         { className: "kd-switch-thumb", "aria-hidden": true },
@@ -167,8 +167,8 @@ var DailyQuestionClient = (() => {
   // ui/styles.js
   var CSS = `
 @font-face {
-  font-family:"DQ HarmonyOS Sans SC";
-  src:url("/api/daily-question/vendor/harmonyos-sans-sc-regular-v1.ttf") format("truetype");
+  font-family:"DQ LXGW WenKai";
+  src:url("/api/daily-question/vendor/lxgw-wenkai-regular-v1.530.ttf") format("truetype");
   font-style:normal; font-weight:400; font-display:swap;
 }
 .kd-page {
@@ -185,15 +185,14 @@ var DailyQuestionClient = (() => {
   --kd-state-error-primary:#db3144;
   --kd-state-warn-primary:#95702b;
   --kd-state-idle-primary:#85918b;
-  --kd-sans-font:"DQ HarmonyOS Sans SC", "HarmonyOS Sans SC", system-ui, sans-serif;
-  --kd-display-font:Baskerville, Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC", STZhongsong, SimSun, serif;
+  --kd-ui-font:"DQ LXGW WenKai", "LXGW WenKai", "霞鹜文楷", system-ui, sans-serif;
   --kd-question-font:"Times New Roman", SimSun, "宋体", "Songti SC", "Noto Serif CJK SC", serif;
   --kd-code-font:ui-monospace,monospace;
   --kd-motion-out:cubic-bezier(.2,.75,.25,1);
   --kd-glass:color-mix(in srgb,var(--kd-surface) 88%,transparent);
   --kd-glass-edge:color-mix(in srgb,var(--kd-surface) 64%,transparent);
   --kd-ink:var(--kd-label-primary); --kd-surface:var(--kd-bg-base);
-  font-family:var(--kd-sans-font);
+  font-family:var(--kd-ui-font);
   isolation:isolate; height:100%; min-height:0; display:flex; flex-direction:column; position:relative;
   background:color-mix(in srgb, var(--kd-brand-primary) 2%, var(--kd-surface)); color: var(--kd-label-primary);
   font-size:14px; line-height:1.65; -webkit-font-smoothing:antialiased; box-sizing:border-box; }
@@ -203,9 +202,9 @@ var DailyQuestionClient = (() => {
 .kd-page :where(button,input,select,textarea) { font-family:inherit; }
 .kd-page :focus-visible { outline:2px solid var(--kd-brand-primary); outline-offset:2px; }
 .kd-title, .kd-stats-heading h1, .kd-modal-title, .kd-memory-subject-card > h2, .kd-about-brand h3 {
-  font-family:var(--kd-display-font); font-weight:700; letter-spacing:.035em; }
+  font-family:var(--kd-ui-font); font-weight:700; letter-spacing:.035em; }
 .kd-cd-primary, .kd-cd-days, .kd-stats-metric strong {
-  font-family:var(--kd-display-font); font-variant-numeric:lining-nums tabular-nums; }
+  font-family:var(--kd-ui-font); font-variant-numeric:lining-nums tabular-nums; }
 .kd-practice-screen { display:flex; flex:1; min-height:0; flex-direction:column; }
 .kd-fullscreen { position:absolute; inset:0; z-index:65; display:flex; flex-direction:column;
   background:color-mix(in srgb, var(--kd-brand-primary) 3%, var(--kd-surface)); }
@@ -329,12 +328,12 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-clock::after { content:""; position:absolute; top:0; bottom:0; right:0; width:1px; background:var(--kd-border-l2); }
 .kd-clock-face:has(.kd-clock-approx) { padding-inline-start:.76em; }
 .kd-clock-face { display:flex; align-items:flex-start; color:var(--kd-brand-primary); font-variant-numeric:tabular-nums;
-  font-family:var(--kd-sans-font);
+  font-family:var(--kd-ui-font);
   font-size:min(10.6cqi,36px); font-weight:400; line-height:1.16; }
 .kd-clock-part { display:grid; justify-items:center; gap:2px; }
 .kd-clock-digits { position:relative; display:flex; }
 .kd-clock-approx { position:absolute; right:calc(100% + .22em); top:50%; transform:translateY(-50%);
-  font:400 .61em/1 var(--kd-display-font); }
+  font:400 .61em/1 var(--kd-ui-font); }
 .kd-clock-digit { display:grid; place-items:center; width:.64em; height:1.16em; }
 .kd-clock-digit > span { grid-area:1/1; display:grid; place-items:center; width:100%; height:100%; }
 .kd-number { display:inline-block; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -355,7 +354,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 /* Keep a font baseline even in a host using quirks mode. */
 .kd-clock-face:not(:has(svg)) .kd-clock-colon::after { content:"\\200b"; }
 .kd-clock-face:has(svg) .kd-clock-colon { display:grid; place-items:center; }
-.kd-cd-number, .kd-cd-days strong { font-family:var(--kd-sans-font); }
+.kd-cd-number, .kd-cd-days strong { font-family:var(--kd-ui-font); }
 .kd-cd-lines { min-width:0; flex:0 1 auto; display:flex; flex-direction:column; align-items:flex-end;
   gap:2px; text-align:right; }
 .kd-cd-primary, .kd-cd-days { font-size:21px; font-weight:400; color:var(--kd-brand-primary); line-height:1.3; }
@@ -757,7 +756,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 @media (hover:hover) and (pointer:fine) {
   .kd-list-row:hover, .kd-option:hover:not(:disabled) { box-shadow:0 3px 12px rgb(20 33 70 / 6%); }
 }
-.kd-view { animation:kd-content-in .18s var(--kd-motion-out) both; }
+.kd-view { animation:kd-content-in calc(180ms / var(--kd-speed,1)) var(--kd-motion-out) both; }
 .kd-panel-layer { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:clip; }
 /* The live card and its unscaled stroke both travel above the fixed nav. */
 .kd-panel-layer.is-settings { z-index:auto; }
@@ -811,7 +810,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-about-brand p { margin:0; color:var(--kd-label-secondary); line-height:1.65; }
 .kd-about-github { text-decoration:none; }
 .kd-update { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px 24px;
-  width:min(100%,640px); padding:14px 16px; border:1px solid var(--kd-border-l1); border-radius:12px; background:var(--kd-bg-base); }
+  width:100%; padding:14px 16px; border:1px solid var(--kd-border-l1); border-radius:12px; background:var(--kd-bg-base); }
 .kd-update-info { min-width:0; overflow-wrap:anywhere; }
 .kd-update-version { font-size:16px; }
 .kd-update-version strong { font-weight:650; font-variant-numeric:tabular-nums; }
@@ -901,7 +900,8 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-manage-card { padding:12px 14px; border:1px solid var(--kd-border-l1); border-radius:10px; background:var(--kd-bg-base); }
 .kd-manage-card + .kd-manage-card { margin-top:8px; }
 .kd-manage-card.is-enabled { border-color:color-mix(in srgb,var(--kd-brand-primary) 28%,var(--kd-border-l1)); }
-.kd-exam-settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px; }
+.kd-exam-settings { display:flex; flex-wrap:wrap; gap:12px; }
+.kd-exam-card { flex:1 1 260px; }
 .kd-exam-settings > .kd-exam-card { min-width:0; margin:0; padding:16px 18px; }
 .kd-exam-card h3, .kd-exam-year > span { margin:0; font-size:14px; font-weight:650; }
 .kd-exam-year { display:grid; justify-items:start; gap:8px; }
@@ -935,7 +935,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-exam-date { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; margin-top:8px;
   font-size:16px; font-weight:650; color:var(--kd-label-primary); font-variant-numeric:tabular-nums; }
 .kd-exam-date time { white-space:nowrap; }
-.kd-clock-settings, .kd-exam-verification { grid-column:1 / -1; }
+.kd-clock-settings, .kd-exam-verification { flex-basis:100%; }
 .kd-exam-evidence { margin-top:10px; gap:4px 16px; overflow-wrap:anywhere; }
 .kd-manage-file { display:flex; align-items:center; flex-wrap:wrap; gap:10px 12px; }
 .kd-manage-file-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:9px;
@@ -1033,6 +1033,30 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 @container kd-header (max-width: 320px) {
   .kd-header-top:has(.kd-clock) .kd-brand { display:none; }
 }
+.kd-motion-options { display:grid; gap:16px; }
+.kd-motion-groups { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); }
+.kd-motion-group { min-width:0; border:1px solid var(--kd-border-l1); border-radius:14px; padding:12px 16px; }
+.kd-motion-group .kd-switch { min-height:40px; }
+.kd-motion-group .kd-switch + .kd-switch { border-top:1px solid var(--kd-border-l1); }
+.kd-motion-group .kd-switch:has(:disabled) { opacity:.7; cursor:default; }
+.kd-motion-line { display:flex; align-items:center; justify-content:space-between; font-weight:600; }
+.kd-motion-hint { color:var(--kd-label-secondary); font-size:13px; line-height:1.6; font-weight:400; }
+.kd-motion-value { font-size:19px; color:var(--kd-brand-primary); font-variant-numeric:tabular-nums; }
+.kd-speed { position:relative; display:grid; align-items:center; height:44px; }
+.kd-speed input { appearance:none; position:absolute; inset:0; margin:0; padding:0; border:0;
+  width:100%; height:100%; opacity:0; touch-action:pan-y; cursor:pointer; }
+.kd-speed input::-webkit-slider-thumb { appearance:none; width:20px; height:20px; }
+.kd-speed input::-moz-range-thumb { width:20px; height:20px; border:none; }
+.kd-speed-rail { margin:0 10px; height:6px; background:var(--kd-border-l1); border-radius:8px; pointer-events:none; }
+.kd-speed-fill { position:relative; height:100%; background:var(--kd-brand-primary); border-radius:inherit; }
+.kd-speed-fill::after { content:''; position:absolute; right:-10px; top:-7px; box-sizing:border-box; width:20px; height:20px;
+  background:white; border:2px solid var(--kd-brand-primary); border-radius:50%; box-shadow:0 1px 4px #152d3933;
+  transition:transform 220ms cubic-bezier(.2,1.6,.4,1); }
+.kd-speed input:active + .kd-speed-rail .kd-speed-fill::after { transform:scale(1.25); transition:transform 100ms ease-out; }
+.kd-speed input:focus-visible + .kd-speed-rail .kd-speed-fill::after { outline:2px solid var(--kd-brand-primary); outline-offset:3px; }
+.kd-page[data-motion-off~="cardOpen"] .kd-view { animation:none; }
+.kd-page[data-reduce-motion] *:not(.kd-switch *),
+.kd-page[data-reduce-motion] *::before, .kd-page[data-reduce-motion] *::after { animation:none !important; transition:none !important; }
 @media (prefers-reduced-motion: reduce) {
   .kd-page *, .kd-page *::before, .kd-page *::after { transition:none !important; animation:none !important; }
 }
@@ -10373,6 +10397,48 @@ ${lines[index]}`;
   }
   __name(createMarkdown, "createMarkdown");
 
+  // ui/motion-policy.js
+  var motionDefaults = { reduced: false, cardOpen: true, cardClose: true, menuOpen: true, menuClose: true, speed: 1 };
+  var storageKey = "daily-question.motion.v1";
+  function loadMotion(window) {
+    const result = { ...motionDefaults };
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(storageKey));
+      for (const key of Object.keys(result)) {
+        if (typeof result[key] === "boolean" && typeof saved?.[key] === "boolean") result[key] = saved[key];
+      }
+      if (Number.isFinite(saved?.speed) && saved.speed >= 0.5 && saved.speed <= 2) result.speed = Math.round(saved.speed * 20) / 20;
+    } catch {
+    }
+    return result;
+  }
+  __name(loadMotion, "loadMotion");
+  function saveMotion(window, value) {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(value));
+    } catch {
+    }
+  }
+  __name(saveMotion, "saveMotion");
+  function motionPolicy(node, action) {
+    const page = node.closest?.(".kd-page");
+    const media = node.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion: reduce)");
+    const disabled = action && page?.dataset.motionOff?.split(" ").includes(action);
+    return {
+      reduced: media.matches || !!page?.hasAttribute("data-reduce-motion") || disabled,
+      scale: 1 / (Number(page?.dataset.motionSpeed) || 1),
+      watch(finish2) {
+        media.addEventListener("change", finish2);
+        page?.addEventListener("kd-reduce-motion", finish2);
+      },
+      unwatch(finish2) {
+        media.removeEventListener("change", finish2);
+        page?.removeEventListener("kd-reduce-motion", finish2);
+      }
+    };
+  }
+  __name(motionPolicy, "motionPolicy");
+
   // ui/numeric.js
   var readings = /* @__PURE__ */ new WeakMap();
   var tracks = /* @__PURE__ */ new WeakMap();
@@ -10425,24 +10491,26 @@ ${lines[index]}`;
     const track = tracks.get(slot);
     if (!track) return;
     tracks.delete(slot);
-    track.media.removeEventListener("change", track.complete);
+    track.policy.unwatch(track.complete);
     for (const effect of track.effects) effect.cancel();
     slot.firstElementChild?.replaceChildren();
   }
   __name(finish, "finish");
-  function roll(slot, previous, next, sign, timing, media) {
+  function roll(slot, previous, next, sign, timing, policy, dragging) {
     const live = slot.lastElementChild;
     const ghosts = slot.firstElementChild;
     const view = slot.ownerDocument.defaultView;
     const faces = /* @__PURE__ */ new Map();
-    if (tracks.has(slot)) {
+    const track = tracks.get(slot);
+    if (dragging && track?.scrubDirection === sign && track.effects[0].effect.getComputedTiming().progress < 0.4 && ![...ghosts.children].some((face) => face.dataset.glyph === next)) return;
+    if (track) {
       for (const face of [...ghosts.children, live]) {
         const digit = face === live ? previous : face.dataset.glyph;
         const style2 = view.getComputedStyle(face);
         const matrix = new view.DOMMatrixReadOnly(style2.transform === "none" ? void 0 : style2.transform);
         const em = parseFloat(style2.fontSize) || 1;
         const blur = parseFloat(style2.filter.slice(5)) || 0;
-        if (digit && (+style2.opacity > 0 || digit === next)) {
+        if (digit && (+style2.opacity > (dragging ? 1e-3 : 0) || digit === next)) {
           faces.set(digit, [0, -sign * matrix.m42 / em, matrix.a, Number(style2.opacity), blur / em]);
         }
       }
@@ -10464,21 +10532,21 @@ ${lines[index]}`;
     const complete = /* @__PURE__ */ __name(() => {
       if (tracks.get(slot)?.effects === effects) finish(slot);
     }, "complete");
-    tracks.set(slot, { effects, complete, media });
-    media.addEventListener("change", complete);
+    tracks.set(slot, { effects, complete, policy, scrubDirection: dragging ? sign : void 0 });
+    policy.watch(complete);
     effects[0].onfinish = complete;
     effects[0].oncancel = complete;
   }
   __name(roll, "roll");
-  function updateDigits(root, value, direction) {
+  function updateDigits(root, value, direction, dragging = false) {
     if (!root?.animate) return;
     const before = readings.get(root);
     if (before?.value === value) return;
-    const media = root.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion: reduce)");
+    const policy = motionPolicy(root);
     const changed = [];
     const places = /* @__PURE__ */ new Map();
     const slots = [...root.querySelectorAll("[data-place]")];
-    const reset = !before || media.matches || before.places.size !== slots.length || slots.some((slot) => !before.places.has(slot.dataset.place)) || !root.getClientRects().length;
+    const reset = !before || policy.reduced || before.places.size !== slots.length || slots.some((slot) => !before.places.has(slot.dataset.place)) || !root.getClientRects().length;
     for (const slot of slots) {
       const key = slot.dataset.place;
       const previous = before?.places.get(key) || "";
@@ -10490,7 +10558,7 @@ ${lines[index]}`;
     readings.set(root, { value, places });
     if (!changed.length) return;
     const sign = direction ?? (Number(value) > Number(before.value) ? 1 : -1);
-    const spreadFrames = changed.length === 1 ? 0 : changed.length === 2 ? 7 : 10;
+    const spreadFrames = dragging ? Math.min(2, changed.length - 1) : changed.length === 1 ? 0 : changed.length === 2 ? 7 : 10;
     const spread = spreadFrames * 1e3 / 60;
     changed.forEach(({ slot, previous, next }, i) => {
       const delay = spread && !tracks.has(slot) ? spread * i / (changed.length - 1) : 0;
@@ -10499,13 +10567,14 @@ ${lines[index]}`;
         previous,
         next,
         sign,
-        { duration: digitDuration, delay, endDelay: spread - delay, easing: "linear", fill: "both" },
-        media
+        { duration: dragging ? 150 : digitDuration, delay, endDelay: spread - delay, easing: "linear", fill: "both" },
+        policy,
+        dragging
       );
     });
   }
   __name(updateDigits, "updateDigits");
-  function numeric(h2, value, width = 0, calendar = false) {
+  function numeric(h2, value, width = 0, calendar = false, dragging = false) {
     if (value == null) return value;
     const text = String(value);
     if (!/\d/.test(text)) return text;
@@ -10529,7 +10598,7 @@ ${lines[index]}`;
         {
           key: i,
           className: "kd-number",
-          ref: calendar ? void 0 : (node) => updateDigits(node, part)
+          ref: calendar ? void 0 : (node) => updateDigits(node, part, void 0, dragging)
         },
         places(field, -field.length),
         fraction && ".",
@@ -10542,7 +10611,7 @@ ${lines[index]}`;
 
   // ui/countdown.js
   var STORAGE = "daily-question.countdown.v1";
-  var MODES = [["segments", "七段数显"], ["plain", "普通数字"]];
+  var MODES = [["segments", "七段数显"], ["plain", "普通数显"]];
   var SCROLL = [["down", "滚动"], ["none", "跳变"]];
   var UNITS = ["天", "时", "分", "秒"];
   function loadClock(window) {
@@ -10637,7 +10706,7 @@ ${lines[index]}`;
       );
     }
     __name(Digital, "Digital");
-    return /* @__PURE__ */ __name(function ExamClock({ target, preferences }) {
+    return /* @__PURE__ */ __name(function ExamClock({ target, preferences, reduced }) {
       const { mode, scroll } = preferences;
       const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
       const [now, setNow] = useState(Date.now);
@@ -10660,7 +10729,7 @@ ${lines[index]}`;
         };
       }, [target.at]);
       const values = clockParts(target.at, now);
-      const rolling = mode === "plain" && scroll === "down" && !reduce;
+      const rolling = mode === "plain" && scroll === "down" && !reduce && !reduced;
       const face = useRef(null);
       const digits = values.join("");
       useLayoutEffect(() => {
@@ -10892,10 +10961,10 @@ ${lines[index]}`;
   __name(stopMotion, "stopMotion");
   function slideNotice(slot, opening, done) {
     const view = slot.ownerDocument.defaultView;
-    const media = view.matchMedia("(prefers-reduced-motion: reduce)");
+    const policy = motionPolicy(slot);
     const from = flights.get(slot)?.progress() ?? (opening ? 0 : 1);
     stopMotion(slot);
-    if (media.matches || !slot.animate) return done();
+    if (policy.reduced || !slot.animate) return done();
     const timing = opening ? expand : collapse;
     const animation = slot.animate({
       gridTemplateRows: [from + "fr", opening ? "1fr" : "0fr"]
@@ -10904,7 +10973,7 @@ ${lines[index]}`;
     function cancel() {
       flights.delete(slot);
       view.clearTimeout(timer);
-      media.removeEventListener("change", finish2);
+      policy.unwatch(finish2);
       animation.cancel();
     }
     __name(cancel, "cancel");
@@ -10915,7 +10984,7 @@ ${lines[index]}`;
     }
     __name(finish2, "finish");
     flights.set(slot, { cancel, progress: /* @__PURE__ */ __name(() => Math.min(1, animation.effect.getComputedTiming().progress ?? from), "progress") });
-    media.addEventListener("change", finish2);
+    policy.watch(finish2);
     animation.onfinish = finish2;
   }
   __name(slideNotice, "slideNotice");
@@ -10931,7 +11000,7 @@ ${lines[index]}`;
   function panelSource(area, node, entry) {
     if (!node?.isConnected || !node.animate) return;
     const view = node.ownerDocument.defaultView;
-    if (view.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (motionPolicy(node).reduced) return;
     const previous = flights.get(area);
     const current = (entry ? previous?.entry === entry : previous?.target === node) && previous.frame;
     const box = current ? current.getBoundingClientRect() : visibleRect(node, { ignoreOpacity: !!entry });
@@ -10988,8 +11057,9 @@ ${lines[index]}`;
     stopMotion(area);
     if (!origin || !area?.isConnected) return done();
     const view = area.ownerDocument.defaultView;
-    const media = view.matchMedia("(prefers-reduced-motion: reduce)");
-    if (media.matches) return done();
+    const policy = motionPolicy(area, opening ? "cardOpen" : "cardClose");
+    const { scale } = policy;
+    if (policy.reduced) return done();
     const layer = area.ownerDocument.createElement("div");
     layer.className = "kd-panel-layer" + (origin.entry ? " is-settings" : "");
     layer.dataset.phase = opening ? "opening" : "closing";
@@ -10999,7 +11069,8 @@ ${lines[index]}`;
     frame.className = "kd-panel-frame";
     layer.append(frame);
     area.after(layer);
-    const timing = opening ? expand : origin.entry ? sectionCollapse : collapse;
+    const base = opening ? expand : origin.entry ? sectionCollapse : collapse;
+    const timing = { ...base, duration: base.duration * scale };
     const focusRegion = origin.entry ? target : area;
     const effects = [];
     let timer, raf;
@@ -11008,7 +11079,7 @@ ${lines[index]}`;
       flights.delete(area);
       view.clearTimeout(timer);
       view.cancelAnimationFrame(raf);
-      media.removeEventListener("change", finish2);
+      policy.unwatch(finish2);
       focusRegion.removeEventListener("focusin", finish2);
       for (const effect of effects) effect.cancel();
       layer.remove();
@@ -11048,7 +11119,7 @@ ${lines[index]}`;
     if (opening && !end.width) return finish2();
     if (origin.copy) {
       frame.append(origin.copy);
-      effects.push(origin.copy.animate({ opacity: [origin.opacity, 0] }, { duration: opening ? 145 : 180, easing: "ease-out", fill: "both" }));
+      effects.push(origin.copy.animate({ opacity: [origin.opacity, 0] }, { duration: (opening ? 145 : 180) * scale, easing: "ease-out", fill: "both" }));
     }
     if (opening || card) endStyle.backgroundColor = "transparent";
     const outline = /* @__PURE__ */ __name((rect) => panelFrame(rect, { ...endStyle, borderWidth: rect.width ? "1px" : "0px" }), "outline");
@@ -11079,8 +11150,8 @@ ${lines[index]}`;
       reveal = (card || target).animate([pose(start, box), ...middle, pose(end, box)], { ...timing, fill: "both" });
       effects.push(reveal);
       if (!card) effects.push(target.animate({ opacity: [0, 1] }, {
-        delay: opening ? 85 : 130,
-        duration: opening ? 215 : 170,
+        delay: (opening ? 85 : 130) * scale,
+        duration: (opening ? 215 : 170) * scale,
         easing: "ease",
         fill: "both"
       }));
@@ -11109,7 +11180,7 @@ ${lines[index]}`;
     path.onfinish = finish2;
     raf = view.requestAnimationFrame(track);
     timer = view.setTimeout(finish2, timing.duration + 80);
-    media.addEventListener("change", finish2);
+    policy.watch(finish2);
     focusRegion.addEventListener("focusin", finish2);
     return cancel;
   }
@@ -11117,7 +11188,9 @@ ${lines[index]}`;
   function move(shell, source, opening, done = () => {
   }) {
     const view = shell.ownerDocument.defaultView;
-    const media = view.matchMedia("(prefers-reduced-motion: reduce)");
+    const kind = source.menu || source.descendant ? "menu" : "card";
+    const policy = motionPolicy(shell, kind + (opening ? "Open" : "Close"));
+    const { scale } = policy;
     const chevron = Array.from(source.strokes || [], (stroke, i) => {
       const from = view.getComputedStyle(stroke).rotate;
       const to = (i === 0 ? 35 : -35) * (opening ? -1 : 1) + "deg";
@@ -11127,8 +11200,9 @@ ${lines[index]}`;
     const mask = shell.parentElement?.matches(".kd-overlay") ? shell.parentElement : null;
     const background = mask && view.getComputedStyle(mask).backgroundColor;
     mask?.classList.toggle("is-open", opening);
-    if (media.matches || !shell.animate) {
+    if (policy.reduced || !shell.animate) {
       stopMotion(shell);
+      if (source.descendant) shell.style.visibility = "hidden";
       return done();
     }
     const previous = flights.get(shell);
@@ -11149,7 +11223,8 @@ ${lines[index]}`;
     let anchor = opening ? source.initial || source.rect() : source.rect();
     if (opening && !anchor || !base.width || !base.height) return done();
     anchor ??= center(before);
-    const timing = opening ? expand : collapse;
+    const preset = opening ? expand : collapse;
+    const timing = { ...preset, duration: preset.duration * scale };
     const deadline = view.performance.now() + timing.duration;
     const effects = chevron.map(({ stroke, from, to }) => stroke.animate({ rotate: [from, to] }, { duration: timing.duration, easing: "ease-in-out", fill: "both" }));
     const entry = shell.matches("[aria-modal=true]") && source.button?.();
@@ -11166,7 +11241,7 @@ ${lines[index]}`;
       flights.delete(shell);
       view.cancelAnimationFrame(frame);
       view.clearTimeout(timer);
-      media.removeEventListener("change", finish2);
+      policy.unwatch(finish2);
       fade?.cancel();
       path?.cancel();
       for (const effect of effects) effect.cancel();
@@ -11182,7 +11257,7 @@ ${lines[index]}`;
     flights.set(shell, { cancel, get outline() {
       return outline;
     } });
-    media.addEventListener("change", finish2);
+    policy.watch(finish2);
     function travel(from, layout, duration) {
       const options = { duration, easing: timing.easing, fill: "both" };
       path = shell.animate([
@@ -11234,25 +11309,25 @@ ${lines[index]}`;
       ], { ...timing, fill: "both" });
       path.onfinish = finish2;
       effects.push(menu.content.animate({ opacity: [contentOpacity, opening ? 1 : 0] }, {
-        duration: opening ? 240 : 120,
+        duration: (opening ? 240 : 120) * scale,
         easing: opening ? "ease" : "ease-out",
-        delay: fresh ? 90 : 0,
+        delay: fresh ? 90 * scale : 0,
         fill: "both"
       }));
       frame = view.requestAnimationFrame(followMenu);
     } else {
       travel(fresh ? anchor : before, base, timing.duration);
-      if (!opening && !outline) fadeTo(0, source.descendant ? 210 : timing.duration);
+      if (!opening && !outline) fadeTo(0, source.descendant ? 210 * scale : timing.duration);
       if (opening && (!outline || +opacity < 1)) effects.push(shell.animate([
         { opacity: fresh ? 0.15 : opacity },
         { opacity: 1 }
-      ], { duration: 200, fill: "both" }));
+      ], { duration: 200 * scale, fill: "both" }));
     }
     if (mask) {
       effects.push(mask.animate([
         { backgroundColor: background },
         { backgroundColor: view.getComputedStyle(mask).backgroundColor }
-      ], { duration: 200, fill: "both" }));
+      ], { duration: 200 * scale, fill: "both" }));
     }
     if (!opening && !menu) {
       let track = function() {
@@ -11295,10 +11370,10 @@ ${lines[index]}`;
         if (!box.width || !box.height) continue;
         effects.push(child.animate(
           [{ transform: current }, { transform: transform(box, before) }],
-          { ...collapse, fill: "both" }
+          { ...timing, fill: "both" }
         ), child.animate(
           [{ opacity: alpha }, { opacity: 0 }],
-          { duration: 210, fill: "both" }
+          { duration: 210 * scale, fill: "both" }
         ));
       }
       let layout = base;
@@ -12337,6 +12412,7 @@ ${lines[index]}`;
         ["exam-date", "考研日期", "calendar"],
         ["question-export", "题目导出", "upload"],
         ["backup", "备份与恢复", "backup"],
+        ["motion", "动效", "spark"],
         ["about", "关于", "info"]
       ];
       const trigger = !dialog ? null : leaveTo === "close" ? focus.ref.current?.querySelector(".kd-stats-heading button") : panel.current?.parentElement.querySelector('[data-section="' + leaveTo + '"]');
@@ -12365,7 +12441,7 @@ ${lines[index]}`;
               className: "kd-settings-option",
               "data-section": id,
               "aria-current": active === id ? "page" : void 0,
-              disabled: locked || !ready && !["backup", "about"].includes(id),
+              disabled: locked || !ready && !["backup", "motion", "about"].includes(id),
               onClick: /* @__PURE__ */ __name(() => {
                 if (active !== id) onPick(id);
               }, "onClick")
@@ -12414,7 +12490,7 @@ ${lines[index]}`;
             "Github"
           ),
           h2(UpdateCheck, { currentVersion }),
-          h2("p", { className: "kd-meta" }, "界面使用 HarmonyOS Sans SC 字体，© 2021 Huawei Device Co., Ltd.")
+          h2("p", { className: "kd-meta" }, "界面使用霞鹜文楷（LXGW WenKai），按 SIL OFL 1.1 授权。")
         )
       );
     }
@@ -14629,6 +14705,105 @@ ${lines[index]}`;
   }
   __name(createComponents, "createComponents");
 
+  // ui/motion-settings.js
+  function createMotionSettings(React, window, useMediaQuery, { Modal, Btn }) {
+    const { createElement: h2, useRef, useLayoutEffect } = React;
+    return /* @__PURE__ */ __name(function MotionSettings({ value, onChange }) {
+      const system = useMediaQuery("(prefers-reduced-motion: reduce)");
+      const reduced = system || value.reduced;
+      const fill = useRef(null);
+      const pointer = useRef(null);
+      const dragging = useRef(false);
+      const change = /* @__PURE__ */ __name((key, next) => onChange({ ...value, [key]: next }), "change");
+      const toggle2 = /* @__PURE__ */ __name((key, label) => settingSwitch(h2, label, value[key], (next) => change(key, next)), "toggle");
+      useLayoutEffect(() => {
+        const bar = fill.current;
+        const target = (value.speed - 0.5) / 1.5 * 100 + "%";
+        if (!reduced && bar.style.width === target) return;
+        const from = bar.style.width && window.getComputedStyle(bar).width;
+        for (const effect of bar.getAnimations()) effect.cancel();
+        bar.style.width = target;
+        if (from && !reduced && !dragging.current && from !== window.getComputedStyle(bar).width) {
+          bar.animate(
+            [{ width: from }, { width: bar.style.width }],
+            { duration: 300, easing: "cubic-bezier(.2,.75,.25,1)" }
+          );
+        }
+      }, [value.speed, reduced]);
+      function release() {
+        pointer.current = null;
+        dragging.current = false;
+      }
+      __name(release, "release");
+      const speed = value.speed.toFixed(2);
+      return h2(
+        Modal,
+        {
+          embedded: true,
+          title: "动效",
+          headerActions: h2(Btn, { variant: "ghost", small: true, onClick: /* @__PURE__ */ __name(() => onChange(motionDefaults), "onClick") }, "恢复默认")
+        },
+        h2(
+          "div",
+          { className: "kd-motion-options" },
+          h2(
+            "div",
+            { className: "kd-motion-group" },
+            settingSwitch(h2, "减少动效", reduced, (next) => change("reduced", next), system),
+            h2("div", { className: "kd-motion-hint" }, system ? "系统已开启减少动效。关闭系统选项后，将恢复本页偏好。" : "开启后，卡片、菜单和数字直接切换，保留下方设置。")
+          ),
+          h2(
+            "div",
+            { className: "kd-motion-groups" },
+            h2("div", { className: "kd-motion-group" }, toggle2("cardOpen", "卡片展开"), toggle2("cardClose", "卡片收回")),
+            h2("div", { className: "kd-motion-group" }, toggle2("menuOpen", "下拉菜单展开"), toggle2("menuClose", "下拉菜单收回"))
+          ),
+          h2(
+            "div",
+            { className: "kd-motion-group" },
+            h2(
+              "div",
+              { className: "kd-motion-line" },
+              "动效速度",
+              h2("span", { className: "kd-motion-value", "aria-hidden": true }, numeric(h2, speed, 0, false, dragging.current), "×")
+            ),
+            h2(
+              "div",
+              { className: "kd-speed" },
+              h2("input", {
+                type: "range",
+                min: 0.5,
+                max: 2,
+                step: 0.05,
+                value: value.speed,
+                "aria-label": "动效速度",
+                "aria-valuetext": speed + " 倍",
+                onPointerDown: /* @__PURE__ */ __name((event) => {
+                  if (!event.isPrimary || event.button !== 0) return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  pointer.current = event.clientX;
+                }, "onPointerDown"),
+                onPointerMove: /* @__PURE__ */ __name((event) => {
+                  if (!event.isPrimary || pointer.current == null || dragging.current || Math.abs(event.clientX - pointer.current) < 2) return;
+                  dragging.current = true;
+                  for (const effect of fill.current.getAnimations()) effect.cancel();
+                }, "onPointerMove"),
+                onLostPointerCapture: release,
+                onPointerUp: release,
+                onPointerCancel: release,
+                onChange: /* @__PURE__ */ __name((event) => change("speed", event.target.valueAsNumber), "onChange")
+              }),
+              h2("div", { className: "kd-speed-rail" }, h2("div", { className: "kd-speed-fill", ref: fill }))
+            ),
+            h2("div", { className: "kd-motion-line kd-motion-hint" }, h2("span", null, "0.5×"), h2("span", null, "2×")),
+            h2("div", { className: "kd-motion-hint" }, "仅调整卡片和下拉菜单的开合速度，1× 为默认速度。")
+          )
+        )
+      );
+    }, "MotionSettings");
+  }
+  __name(createMotionSettings, "createMotionSettings");
+
   // ui/study-stats.js
   var PERIODS = { week: "近七天", month: "近一个月", halfYear: "近半年", year: "近一年" };
   function accuracy({ correct, wrong }) {
@@ -15966,7 +16141,7 @@ ${lines[index]}`;
   __name(createQuestionExportPanel, "createQuestionExportPanel");
 
   // ui/page.js
-  var SETTINGS_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers", "exam-date", "question-export", "backup", "about"]);
+  var SETTINGS_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers", "exam-date", "question-export", "backup", "motion", "about"]);
   var MANAGEMENT_SECTIONS = /* @__PURE__ */ new Set(["subjects", "banks", "syllabuses", "past-papers"]);
   var MAX_NOTIFICATIONS = 3;
   var LIST_ROW_SELECTOR = ".kd-list-row[data-question-id]";
@@ -16008,6 +16183,7 @@ ${lines[index]}`;
     } = components;
     const StudyStatsPage = createStudyStatsPage(React, { window, rpc, Btn, Icon, useDialogFocus: components.useDialogFocus });
     const StudyMemoryPage = createStudyMemoryPage(React, { window, rpc, Btn, Icon, useDialogFocus: components.useDialogFocus });
+    const MotionSettings = createMotionSettings(React, window, useMediaQuery, components);
     const ExamClock = createExamClock(React, window, useMediaQuery);
     const QuestionExportPanel = createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview });
     function watchDayChange(snapshot, onSnapshot, load = () => rpc("bootstrap", { practiceOnly: true })) {
@@ -17031,6 +17207,15 @@ ${lines[index]}`;
         }
       }, "selectAllQuestions");
       const narrow = useMediaQuery("(max-width: 1180px)");
+      const [motion, setMotion] = useState(() => loadMotion(window));
+      function changeMotion(next) {
+        setMotion(next);
+        saveMotion(window, next);
+      }
+      __name(changeMotion, "changeMotion");
+      useScrollEffect(() => {
+        if (motion.reduced) pageRef.current?.dispatchEvent(new window.Event("kd-reduce-motion"));
+      }, [motion.reduced]);
       const noSubjects = !boot?.settings?.subjects?.length;
       const mainContent = (() => {
         if (error) {
@@ -17419,6 +17604,8 @@ ${lines[index]}`;
               if (warning) window.alert(warning);
               window.location.reload();
             }, "onRestored") });
+          case "motion":
+            return h2(MotionSettings, { value: motion, onChange: changeMotion });
           case "about":
             return h2(AboutPanel, { currentVersion: boot?.pluginVersion });
         }
@@ -17443,6 +17630,10 @@ ${lines[index]}`;
         {
           ref: pageRef,
           className: questionFocused ? "kd-page is-question-focus" : "kd-page",
+          "data-reduce-motion": motion.reduced ? "" : void 0,
+          "data-motion-off": Object.keys(motion).filter((key) => motion[key] === false && key !== "reduced").join(" "),
+          "data-motion-speed": motion.speed,
+          style: { "--kd-speed": motion.speed },
           "data-code-platform": codePlatform,
           onClickCapture: rememberTrigger,
           onKeyDown: /* @__PURE__ */ __name((event) => {
@@ -17478,7 +17669,7 @@ ${lines[index]}`;
                   boot?.today ? h2("div", { className: "kd-sub" }, numeric(h2, formatDate(boot.today), 0, true)) : null
                 )
               ),
-              target ? h2(ExamClock, { target, preferences: clock }) : null,
+              target ? h2(ExamClock, { target, preferences: clock, reduced: motion.reduced }) : null,
               boot ? h2(CountdownLines, { countdown: boot.countdown }) : null
             )
           ),

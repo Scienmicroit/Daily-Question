@@ -1,3 +1,5 @@
+import { motionPolicy } from './motion-policy.js'
+
 // Anchorback Motion MOT-001 / MOT-002. All measurements are viewport rectangles.
 // Dialog triggers keep their layout slots while their outlines and labels travel.
 const expand = { duration: 400, easing: 'cubic-bezier(.34,1.2,.64,1)' }
@@ -177,10 +179,10 @@ export function stopMotion(shell) {
 // banner slides across its lower edge and the notices above move with it.
 export function slideNotice(slot, opening, done) {
   const view = slot.ownerDocument.defaultView
-  const media = view.matchMedia('(prefers-reduced-motion: reduce)')
+  const policy = motionPolicy(slot)
   const from = flights.get(slot)?.progress() ?? (opening ? 0 : 1)
   stopMotion(slot)
-  if (media.matches || !slot.animate) return done()
+  if (policy.reduced || !slot.animate) return done()
 
   const timing = opening ? expand : collapse
   const animation = slot.animate({
@@ -190,7 +192,7 @@ export function slideNotice(slot, opening, done) {
   function cancel() {
     flights.delete(slot)
     view.clearTimeout(timer)
-    media.removeEventListener('change', finish)
+    policy.unwatch(finish)
     animation.cancel()
   }
   function finish() {
@@ -199,7 +201,7 @@ export function slideNotice(slot, opening, done) {
     done()
   }
   flights.set(slot, { cancel, progress: () => Math.min(1, animation.effect.getComputedTiming().progress ?? from) })
-  media.addEventListener('change', finish)
+  policy.watch(finish)
   animation.onfinish = finish
 }
 
@@ -219,7 +221,7 @@ function panelFrame({ left, top, width, height }, style) {
 export function panelSource(area, node, entry) {
   if (!node?.isConnected || !node.animate) return
   const view = node.ownerDocument.defaultView
-  if (view.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (motionPolicy(node).reduced) return
   const previous = flights.get(area)
   const current = (entry ? previous?.entry === entry : previous?.target === node) && previous.frame
   const box = current ? current.getBoundingClientRect() : visibleRect(node, { ignoreOpacity: !!entry })
@@ -281,8 +283,9 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
   stopMotion(area)
   if (!origin || !area?.isConnected) return done()
   const view = area.ownerDocument.defaultView
-  const media = view.matchMedia('(prefers-reduced-motion: reduce)')
-  if (media.matches) return done()
+  const policy = motionPolicy(area, opening ? 'cardOpen' : 'cardClose')
+  const { scale } = policy
+  if (policy.reduced) return done()
   const layer = area.ownerDocument.createElement('div')
   layer.className = 'kd-panel-layer' + (origin.entry ? ' is-settings' : '')
   layer.dataset.phase = opening ? 'opening' : 'closing'
@@ -292,7 +295,8 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
   frame.className = 'kd-panel-frame'
   layer.append(frame)
   area.after(layer)
-  const timing = opening ? expand : origin.entry ? sectionCollapse : collapse
+  const base = opening ? expand : origin.entry ? sectionCollapse : collapse
+  const timing = { ...base, duration: base.duration * scale }
   // A second click in the nav must sample the active flight before cancelling.
   const focusRegion = origin.entry ? target : area
   const effects = []
@@ -302,7 +306,7 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
     flights.delete(area)
     view.clearTimeout(timer)
     view.cancelAnimationFrame(raf)
-    media.removeEventListener('change', finish)
+    policy.unwatch(finish)
     focusRegion.removeEventListener('focusin', finish)
     for (const effect of effects) effect.cancel()
     layer.remove()
@@ -336,7 +340,7 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
   if (opening && !end.width) return finish()
   if (origin.copy) {
     frame.append(origin.copy)
-    effects.push(origin.copy.animate({ opacity: [origin.opacity, 0] }, { duration: opening ? 145 : 180, easing: 'ease-out', fill: 'both' }))
+    effects.push(origin.copy.animate({ opacity: [origin.opacity, 0] }, { duration: (opening ? 145 : 180) * scale, easing: 'ease-out', fill: 'both' }))
   }
   // For settings the surface is the card itself. The frame only paints the
   // stroke so the edge stays one pixel wide even at the smallest scale.
@@ -368,7 +372,7 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
     reveal = (card || target).animate([pose(start, box), ...middle, pose(end, box)], { ...timing, fill: 'both' })
     effects.push(reveal)
     if (!card) effects.push(target.animate({ opacity: [0, 1] }, {
-      delay: opening ? 85 : 130, duration: opening ? 215 : 170, easing: 'ease', fill: 'both',
+      delay: (opening ? 85 : 130) * scale, duration: (opening ? 215 : 170) * scale, easing: 'ease', fill: 'both',
     }))
   }
 
@@ -396,14 +400,16 @@ export function transitionPanel(area, origin, target, opening, done = () => {}) 
   path.onfinish = finish
   raf = view.requestAnimationFrame(track)
   timer = view.setTimeout(finish, timing.duration + 80)
-  media.addEventListener('change', finish)
+  policy.watch(finish)
   focusRegion.addEventListener('focusin', finish)
   return cancel
 }
 
 export function move(shell, source, opening, done = () => {}) {
   const view = shell.ownerDocument.defaultView
-  const media = view.matchMedia('(prefers-reduced-motion: reduce)')
+  const kind = source.menu || source.descendant ? 'menu' : 'card'
+  const policy = motionPolicy(shell, kind + (opening ? 'Open' : 'Close'))
+  const { scale } = policy
   // Sample both strokes before cancelling an interrupted transition.
   const chevron = Array.from(source.strokes || [], (stroke, i) => {
     const from = view.getComputedStyle(stroke).rotate
@@ -416,8 +422,9 @@ export function move(shell, source, opening, done = () => {}) {
   const mask = shell.parentElement?.matches('.kd-overlay') ? shell.parentElement : null
   const background = mask && view.getComputedStyle(mask).backgroundColor
   mask?.classList.toggle('is-open', opening)
-  if (media.matches || !shell.animate) {
+  if (policy.reduced || !shell.animate) {
     stopMotion(shell)
+    if (source.descendant) shell.style.visibility = 'hidden'
     return done()
   }
   const previous = flights.get(shell)
@@ -439,7 +446,8 @@ export function move(shell, source, opening, done = () => {}) {
   // measuring through the original deadline in case an entrance returns.
   anchor ??= center(before)
 
-  const timing = opening ? expand : collapse
+  const preset = opening ? expand : collapse
+  const timing = { ...preset, duration: preset.duration * scale }
   const deadline = view.performance.now() + timing.duration
   const effects = chevron.map(({ stroke, from, to }) =>
     stroke.animate({ rotate: [from, to] }, { duration: timing.duration, easing: 'ease-in-out', fill: 'both' }))
@@ -457,7 +465,7 @@ export function move(shell, source, opening, done = () => {}) {
     flights.delete(shell)
     view.cancelAnimationFrame(frame)
     view.clearTimeout(timer)
-    media.removeEventListener('change', finish)
+    policy.unwatch(finish)
     fade?.cancel()
     path?.cancel()
     for (const effect of effects) effect.cancel()
@@ -469,7 +477,7 @@ export function move(shell, source, opening, done = () => {}) {
     done()
   }
   flights.set(shell, { cancel, get outline() { return outline } })
-  media.addEventListener('change', finish)
+  policy.watch(finish)
   function travel(from, layout, duration) {
     const options = { duration, easing: timing.easing, fill: 'both' }
     path = shell.animate([
@@ -495,8 +503,8 @@ export function move(shell, source, opening, done = () => {}) {
     ], { ...timing, fill: 'both' })
     path.onfinish = finish
     effects.push(menu.content.animate({ opacity: [contentOpacity, opening ? 1 : 0] }, {
-      duration: opening ? 240 : 120, easing: opening ? 'ease' : 'ease-out',
-      delay: fresh ? 90 : 0, fill: 'both',
+      duration: (opening ? 240 : 120) * scale, easing: opening ? 'ease' : 'ease-out',
+      delay: fresh ? 90 * scale : 0, fill: 'both',
     }))
     // Redirect from the displayed frame without restarting the clock or arrow.
     function followMenu() {
@@ -523,13 +531,13 @@ export function move(shell, source, opening, done = () => {}) {
     frame = view.requestAnimationFrame(followMenu)
   } else {
     travel(fresh ? anchor : before, base, timing.duration)
-    if (!opening && !outline) fadeTo(0, source.descendant ? 210 : timing.duration)
+    if (!opening && !outline) fadeTo(0, source.descendant ? 210 * scale : timing.duration)
     if (opening && (!outline || +opacity < 1)) effects.push(shell.animate([{ opacity: fresh ? 0.15 : opacity },
-      { opacity: 1 }], { duration: 200, fill: 'both' }))
+      { opacity: 1 }], { duration: 200 * scale, fill: 'both' }))
   }
   if (mask) {
     effects.push(mask.animate([{ backgroundColor: background },
-      { backgroundColor: view.getComputedStyle(mask).backgroundColor }], { duration: 200, fill: 'both' }))
+      { backgroundColor: view.getComputedStyle(mask).backgroundColor }], { duration: 200 * scale, fill: 'both' }))
   }
   if (!opening && !menu) {
     // Top-layer listboxes do not inherit their dialog's transform. They follow
@@ -545,8 +553,8 @@ export function move(shell, source, opening, done = () => {}) {
       const box = child.getBoundingClientRect()
       if (!box.width || !box.height) continue
       effects.push(child.animate([{ transform: current }, { transform: transform(box, before) }],
-        { ...collapse, fill: 'both' }), child.animate([{ opacity: alpha }, { opacity: 0 }],
-        { duration: 210, fill: 'both' }))
+        { ...timing, fill: 'both' }), child.animate([{ opacity: alpha }, { opacity: 0 }],
+        { duration: 210 * scale, fill: 'both' }))
     }
     let layout = base
     function track() {

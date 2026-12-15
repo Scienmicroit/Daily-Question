@@ -107,10 +107,10 @@ export function inertAttribute(React) {
   return React.version?.startsWith('18.') ? '' : true
 }
 
-export function settingSwitch(h, label, checked, onChange) {
+export function settingSwitch(h, label, checked, onChange, disabled = false) {
   return h('label', { className: 'kd-switch' },
     h('span', null, label),
-    h('input', { type: 'checkbox', role: 'switch', checked, onChange: event => onChange(event.target.checked) }),
+    h('input', { type: 'checkbox', role: 'switch', checked, disabled, onChange: event => onChange(event.target.checked) }),
     h('span', { className: 'kd-switch-thumb', 'aria-hidden': true },
       h('svg', { width: 15, height: 15, viewBox: '0 0 18 18', fill: 'none', stroke: 'currentColor',
         strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' },

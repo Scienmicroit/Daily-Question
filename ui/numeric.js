@@ -1,3 +1,5 @@
+import { motionPolicy } from './motion-policy.js'
+
 // MOT-003. The last child of each place is its current glyph. Earlier
 // generations are paint only, and never contribute to the accessible value.
 const readings = new WeakMap()
@@ -58,24 +60,29 @@ function finish(slot) {
   const track = tracks.get(slot)
   if (!track) return
   tracks.delete(slot)
-  track.media.removeEventListener('change', track.complete)
+  track.policy.unwatch(track.complete)
   for (const effect of track.effects) effect.cancel()
   slot.firstElementChild?.replaceChildren()
 }
 
-function roll(slot, previous, next, sign, timing, media) {
+function roll(slot, previous, next, sign, timing, policy, dragging) {
   const live = slot.lastElementChild
   const ghosts = slot.firstElementChild
   const view = slot.ownerDocument.defaultView
   const faces = new Map()
-  if (tracks.has(slot)) {
+  // During rapid scrubbing React has already replaced the live digit. Let it
+  // finish the same entrance unless a ghost must reverse back into place.
+  const track = tracks.get(slot)
+  if (dragging && track?.scrubDirection === sign && track.effects[0].effect.getComputedTiming().progress < .4 &&
+      ![...ghosts.children].some(face => face.dataset.glyph === next)) return
+  if (track) {
     for (const face of [...ghosts.children, live]) {
       const digit = face === live ? previous : face.dataset.glyph
       const style = view.getComputedStyle(face)
       const matrix = new view.DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform)
       const em = parseFloat(style.fontSize) || 1
       const blur = parseFloat(style.filter.slice(5)) || 0
-      if (digit && (+style.opacity > 0 || digit === next)) {
+      if (digit && (+style.opacity > (dragging ? .001 : 0) || digit === next)) {
         faces.set(digit, [0, -sign * matrix.m42 / em, matrix.a, Number(style.opacity), blur / em])
       }
     }
@@ -97,22 +104,22 @@ function roll(slot, previous, next, sign, timing, media) {
   const complete = () => {
     if (tracks.get(slot)?.effects === effects) finish(slot)
   }
-  tracks.set(slot, { effects, complete, media })
-  media.addEventListener('change', complete)
+  tracks.set(slot, { effects, complete, policy, scrubDirection: dragging ? sign : undefined })
+  policy.watch(complete)
   effects[0].onfinish = complete
   effects[0].oncancel = complete
 }
 
-export function updateDigits(root, value, direction) {
+export function updateDigits(root, value, direction, dragging = false) {
   if (!root?.animate) return
   const before = readings.get(root)
   if (before?.value === value) return
-  const media = root.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)')
+  const policy = motionPolicy(root)
   const changed = []
   const places = new Map()
   const slots = [...root.querySelectorAll('[data-place]')]
   // Reserved blank places can roll in and out. A new layout must settle immediately.
-  const reset = !before || media.matches || before.places.size !== slots.length ||
+  const reset = !before || policy.reduced || before.places.size !== slots.length ||
     slots.some(slot => !before.places.has(slot.dataset.place)) || !root.getClientRects().length
   for (const slot of slots) {
     const key = slot.dataset.place
@@ -125,18 +132,18 @@ export function updateDigits(root, value, direction) {
   readings.set(root, { value, places })
   if (!changed.length) return
   const sign = direction ?? (Number(value) > Number(before.value) ? 1 : -1)
-  const spreadFrames = changed.length === 1 ? 0 : changed.length === 2 ? 7 : 10
+  const spreadFrames = dragging ? Math.min(2, changed.length - 1) : changed.length === 1 ? 0 : changed.length === 2 ? 7 : 10
   const spread = spreadFrames * 1000 / 60
   changed.forEach(({ slot, previous, next }, i) => {
     const delay = spread && !tracks.has(slot) ? spread * i / (changed.length - 1) : 0
     roll(slot, previous, next, sign,
-      { duration: digitDuration, delay, endDelay: spread - delay, easing: 'linear', fill: 'both' }, media)
+      { duration: dragging ? 150 : digitDuration, delay, endDelay: spread - delay, easing: 'linear', fill: 'both' }, policy, dragging)
   })
 }
 
 // Keep punctuation and units in the text flow. Each independent count has
 // its own direction. Calendar fields use one comparison across year/month/day.
-export function numeric(h, value, width = 0, calendar = false) {
+export function numeric(h, value, width = 0, calendar = false, dragging = false) {
   if (value == null) return value
   const text = String(value)
   if (!/\d/.test(text)) return text
@@ -152,7 +159,7 @@ export function numeric(h, value, width = 0, calendar = false) {
         h('span', { className: 'kd-ghosts', 'aria-hidden': true }), h('span', null, char.trim()))
     })
     return h('span', { key: i, className: 'kd-number',
-      ref: calendar ? undefined : node => updateDigits(node, part) },
+      ref: calendar ? undefined : node => updateDigits(node, part, undefined, dragging) },
       places(field, -field.length), fraction && '.', fraction && places(fraction, 0))
   })
   return h('span', { className: 'kd-reading', ref: calendar ? node => updateDigits(node, digits) : undefined }, content)

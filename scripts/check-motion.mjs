@@ -192,7 +192,7 @@ try {
   }
   const nav = dialog.locator('.kd-settings-option')
   const panel = dialog.locator('.kd-settings-content')
-  // A settings switch must leave all eight real buttons visible, stationary and clickable.
+  // A settings switch must leave all nine real buttons visible, stationary and clickable.
   const navState = buttons => buttons.evaluateAll(nodes => nodes.map(button => {
     const box = node => {
       const { x, y, width, height } = node.getBoundingClientRect()
@@ -206,8 +206,8 @@ try {
   const closing = dialog.locator('.kd-panel-layer.is-settings[data-phase=closing]')
   const openingLayer = dialog.locator('.kd-panel-layer.is-settings[data-phase=opening]')
   const navBaseline = await navState(nav)
-  assert.equal(navBaseline.length, 8)
-  for (const i of [1, 2, 3, 5, 6, 7, 0, 4]) {
+  assert.equal(navBaseline.length, 9)
+  for (const i of [1, 2, 3, 5, 6, 7, 8, 0, 4]) {
     const selected = dialog.locator('.kd-settings-option[aria-current]')
     const previous = await selected.boundingBox()
     const oldLabel = await selected.textContent()
@@ -368,7 +368,13 @@ try {
   const scrollMode = controls.getByRole('combobox', { name: '数字变化方式' })
   assert.equal(await controls.getByRole('button').count(), 2)
   assert.equal(await scrollMode.count(), 0)
-  await controls.getByRole('button', { name: '普通数字' }).click()
+  await controls.getByRole('button', { name: '普通数显', exact: true }).click()
+  const digitStyle = await clock.locator('.kd-clock-digit').first().evaluate(el => {
+    const { fontFamily, fontVariantNumeric } = getComputedStyle(el)
+    return { fontFamily, fontVariantNumeric }
+  })
+  assert.match(digitStyle.fontFamily, /DQ LXGW WenKai/)
+  assert.equal(digitStyle.fontVariantNumeric, 'tabular-nums')
   assert.equal(await clock.locator('svg').count(), 0)
   assert.equal(await scrollMode.textContent(), '跳变')
   assert.equal(await clock.locator('.kd-clock-old').count(), 0)
@@ -1061,6 +1067,150 @@ try {
   await practice.waitForFunction(() => document.querySelector('.kd-panel-layer[data-phase=opening]'))
   await checkPath(practice, await buttons.nth(7).boundingBox(), await practice.locator('.kd-settings-content').boundingBox(), 400)
   assert.equal(await buttons.nth(7).getAttribute('aria-current'), 'page')
+  await checkMotionSettings(practice)
+  async function checkMotionSettings(view) {
+    const speed = view.getByRole('slider', { name: '动效速度' })
+    const fill = view.locator('.kd-speed-fill')
+    const toggle = name => view.getByRole('switch', { name, exact: true })
+    const reset = view.getByRole('button', { name: '恢复默认', exact: true })
+    const settings = view.locator('[data-section="motion"]')
+    const exam = view.locator('[data-section="exam-date"]')
+    const layers = view.locator('.kd-panel-layer')
+    const duration = node => node.evaluate(el => el.getAnimations()[0]?.effect.getTiming().duration || 0)
+    const switches = () => view.locator('.kd-motion-options input[role=switch]').evaluateAll(nodes => nodes.map(n => n.checked))
+    assert.deepEqual(await switches(), [false, true, true, true, true])
+    assert.equal(await speed.inputValue(), '1')
+    assert(await view.locator('.kd-motion-options').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    await speed.click({ position: { x: 4, y: 20 } })
+    assert.equal(await speed.inputValue(), '0.5')
+    assert.equal(await duration(fill), 300)
+    await speed.press('End')
+    assert.equal(await speed.getAttribute('aria-valuetext'), '2.00 倍')
+    assert.equal(await duration(fill), 300)
+    await fill.evaluate(el => { const a = el.getAnimations()[0]; a.pause(); a.currentTime = 60 })
+    const sampled = await fill.evaluate(el => el.getBoundingClientRect().width)
+    await speed.press('Home')
+    const first = await fill.evaluate(el => el.getAnimations()[0].effect.getKeyframes()[0].width)
+    assert(Math.abs(parseFloat(first) - sampled) < 1)
+    await settled(fill)
+    await view.locator('.kd-motion-value').evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)))
+    await speed.scrollIntoViewIfNeeded()
+    const rect = await speed.boundingBox()
+    const y = rect.y + rect.height / 2
+    await view.mouse.move(rect.x + 10, y)
+    await view.mouse.down()
+    const feedback = () => fill.evaluate(el => getComputedStyle(el, '::after').transitionDuration)
+    assert.equal(await feedback(), '0.1s')
+    await view.mouse.move(rect.x + 10 + .7 * (rect.width - 20), y)
+    assert.equal(await speed.inputValue(), '1.55')
+    assert.equal(await duration(fill), 0)
+    const digits = view.locator('.kd-motion-value')
+    const delays = await digits.evaluate(el => [...el.querySelectorAll('.kd-place > :last-child')].map(n => {
+      const t = n.getAnimations()[0]?.effect.getTiming()
+      return t ? [t.duration, Math.round(t.delay * 60 / 1000)] : null
+    }))
+    assert.deepEqual(delays, [[150, 0], null, [150, 1]])
+    await view.mouse.move(rect.x + 10 + .3 * (rect.width - 20), y)
+    await view.mouse.up()
+    assert.equal(await feedback(), '0.22s')
+    assert.equal(await speed.inputValue(), '0.95')
+    await reset.click()
+    assert.equal(await duration(fill), 300)
+    await toggle('减少动效').click()
+    await speed.press('End')
+    assert.equal(await feedback(), '0s')
+    assert.equal(await duration(fill), 0)
+    assert.equal(await digits.evaluate(el => el.getAnimations({ subtree: true }).length), 0)
+    await exam.click()
+    assert.equal(await layers.count(), 0)
+    await settings.click()
+    await toggle('减少动效').click()
+    await toggle('卡片展开').click()
+    await toggle('下拉菜单收回').click()
+    await view.setViewportSize({ width: 1280, height: 800 })
+    await exam.click()
+    assert.equal(await duration(view.locator('.kd-panel-frame')), 50)
+    await absent(layers)
+    const controls = view.locator('.kd-clock-settings')
+    await controls.getByRole('switch', { name: '显示实时倒计时' }).check()
+    await controls.getByRole('button', { name: '普通数显', exact: true }).click()
+    const combo = controls.getByRole('combobox', { name: '数字变化方式' })
+    const menu = controls.locator('.kd-dropdown-list')
+    await combo.click()
+    assert.equal(await duration(menu), 200)
+    await settled(menu)
+    await combo.press('Escape')
+    assert.equal(await duration(menu), 0)
+    assert(await focused(combo))
+    await settings.click()
+    await absent(layers)
+    for (const name of ['卡片展开', '卡片收回', '下拉菜单收回', '下拉菜单展开']) await toggle(name).click()
+    await exam.click()
+    assert.equal(await duration(view.locator('.kd-panel-frame')), 200)
+    await absent(layers)
+    await combo.click()
+    assert.equal(await duration(menu), 0)
+    await combo.press('Escape')
+    assert.equal(await duration(menu), 150)
+    await settled(menu)
+    await settings.click()
+    await absent(layers)
+    await view.reload()
+    await view.addScriptTag({ content: outputFiles[0].text })
+    await view.locator('.kd-nav').getByRole('button', { name: '设置' }).click()
+    await settled(view.locator('.kd-fullscreen'))
+    await settings.click()
+    await absent(layers)
+    assert.deepEqual(await switches(), [false, true, false, false, true])
+    assert.equal(await speed.inputValue(), '2')
+    await view.emulateMedia({ reducedMotion: 'reduce' })
+    await view.locator('.kd-motion-options input[role=switch]:disabled').waitFor()
+    assert(await toggle('减少动效').isDisabled())
+    await speed.press('Home')
+    assert.equal(await duration(fill), 0)
+    await view.emulateMedia({ reducedMotion: 'no-preference' })
+    await view.locator('.kd-motion-options input[role=switch]:disabled').waitFor({ state: 'detached' })
+    await reset.click()
+    assert.deepEqual(await switches(), [false, true, true, true, true])
+    assert.equal(await speed.inputValue(), '1')
+  }
+  // Resize the mounted settings panel. Each row must fill the body's content
+  // width, including the two cards above the full-width countdown.
+  await practice.emulateMedia({ reducedMotion: 'reduce' })
+  for (const [section, selector] of [
+    ['about', '.kd-update'], ['motion', '.kd-motion-group'], ['exam-date', '.kd-exam-card'],
+  ]) {
+    await practice.locator('[data-section="' + section + '"]').click()
+    const body = practice.locator('.kd-settings-section > .kd-modal-body')
+    await body.locator(selector).first().waitFor()
+    for (const width of [390, 1190, 1600, 600]) {
+      await practice.setViewportSize({ width, height: 850 })
+      const layout = await body.evaluate((el, selector) => {
+        const style = getComputedStyle(el)
+        const left = el.getBoundingClientRect().left + el.clientLeft
+        const start = left + parseFloat(style.paddingLeft)
+        const end = left + el.clientWidth - parseFloat(style.paddingRight)
+        const rows = new Map()
+        for (const card of el.querySelectorAll(selector)) {
+          const box = card.getBoundingClientRect()
+          if (!rows.has(box.top)) rows.set(box.top, [])
+          rows.get(box.top).push(box)
+        }
+        return {
+          overflow: el.scrollWidth - el.clientWidth,
+          columns: [...rows.values()].map(row => row.length),
+          aligned: [...rows.values()].every(row => Math.abs(row[0].left - start) < 1 &&
+            Math.abs(row.at(-1).right - end) < 1 && Math.abs(row[0].width - row.at(-1).width) < 1),
+        }
+      }, selector)
+      const context = section + ' at ' + width + 'px: ' + JSON.stringify(layout)
+      assert(layout.aligned && layout.overflow <= 1, context)
+      if (section !== 'about') {
+        assert.deepEqual(layout.columns, width <= 600 ? [1, 1, 1, 1] :
+          section === 'motion' ? [1, 2, 1] : [2, 1, 1], context)
+      }
+    }
+  }
   await practice.close()
   assert.deepEqual(errors, [])
   console.log('Anchorback Motion browser checks passed')

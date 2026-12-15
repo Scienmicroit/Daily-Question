@@ -1,3 +1,5 @@
+import { createMotionSettings } from './motion-settings.js'
+import { loadMotion, saveMotion } from './motion-policy.js'
 import { numeric } from './numeric.js'
 import { panelSource, rememberTrigger, transitionPanel } from './motion.js'
 import { T, formatDate, newAttemptId, inertAttribute } from './common.js'
@@ -8,7 +10,7 @@ import { createStudyMemoryPage } from './study-memory.js'
 import { createExamClock, examStart, loadClock, saveClock } from './countdown.js'
 import { createQuestionExportPanel } from './question-export.js'
 
-const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'exam-date', 'question-export', 'backup', 'about'])
+const SETTINGS_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers', 'exam-date', 'question-export', 'backup', 'motion', 'about'])
 const MANAGEMENT_SECTIONS = new Set(['subjects', 'banks', 'syllabuses', 'past-papers'])
 const MAX_NOTIFICATIONS = 3
 const LIST_ROW_SELECTOR = '.kd-list-row[data-question-id]'
@@ -27,6 +29,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
   } = components
   const StudyStatsPage = createStudyStatsPage(React, { window, rpc, Btn, Icon, useDialogFocus: components.useDialogFocus })
   const StudyMemoryPage = createStudyMemoryPage(React, { window, rpc, Btn, Icon, useDialogFocus: components.useDialogFocus })
+  const MotionSettings = createMotionSettings(React, window, useMediaQuery, components)
   const ExamClock = createExamClock(React, window, useMediaQuery)
   const QuestionExportPanel = createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview })
 
@@ -1017,6 +1020,14 @@ export function createPage(React, { window, rpc, components, styleState }) {
       finally{if(isCurrent())setBusy(current=>current==='selection'?'':current)}
     }
     const narrow = useMediaQuery('(max-width: 1180px)')
+    const [motion, setMotion] = useState(() => loadMotion(window))
+    function changeMotion(next) {
+      setMotion(next)
+      saveMotion(window, next)
+    }
+    useScrollEffect(() => {
+      if (motion.reduced) pageRef.current?.dispatchEvent(new window.Event('kd-reduce-motion'))
+    }, [motion.reduced])
     const noSubjects = !boot?.settings?.subjects?.length
 
     const mainContent = (() => {
@@ -1307,6 +1318,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
             if (warning) window.alert(warning)
             window.location.reload()
           } })
+        case 'motion':
+          return h(MotionSettings, { value: motion, onChange: changeMotion })
         case 'about':
           return h(AboutPanel, { currentVersion: boot?.pluginVersion })
       }
@@ -1327,6 +1340,9 @@ export function createPage(React, { window, rpc, components, styleState }) {
     }
     const target = useMemo(() => clock.enabled ? examStart(boot?.countdown) : null, [clock.enabled, boot?.countdown])
     return h('div', { ref: pageRef, className: questionFocused ? 'kd-page is-question-focus' : 'kd-page',
+      'data-reduce-motion': motion.reduced ? '' : undefined,
+      'data-motion-off': Object.keys(motion).filter(key => motion[key] === false && key !== 'reduced').join(' '),
+      'data-motion-speed': motion.speed, style: { '--kd-speed': motion.speed },
       'data-code-platform': codePlatform, onClickCapture: rememberTrigger,
       onKeyDown: event => {
         if (event.key !== 'Escape' || event.repeat || event.nativeEvent?.isComposing || modal || studyPage || questionFocused) return
@@ -1348,7 +1364,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
             h('div', { style: { minWidth: 0 } },
               h('h1', { className: 'kd-title' }, T.title),
               boot?.today ? h('div', { className: 'kd-sub' }, numeric(h, formatDate(boot.today), 0, true)) : null)),
-          target ? h(ExamClock, { target, preferences: clock }) : null,
+          target ? h(ExamClock, { target, preferences: clock, reduced: motion.reduced }) : null,
           boot ? h(CountdownLines, { countdown: boot.countdown }) : null)),
       boot ? h(MobileBar, {
         boot,

@@ -60,7 +60,7 @@ for (const asset of ['tex-svg.js', 'a11y/assistive-mml.js', 'newcm/svg/dynamic/a
   assert(head.headers.get('content-length') > 0)
   assert.equal(await head.text(), '')
 }
-const fontUrl = 'http://localhost/api/daily-question/vendor/harmonyos-sans-sc-regular-v1.ttf'
+const fontUrl = 'http://localhost/api/daily-question/vendor/lxgw-wenkai-regular-v1.530.ttf'
 const fontRoute = registrations.get(new URL(fontUrl).pathname)
 const fontHead = await fontRoute.fetch(new Request(fontUrl, { method: 'HEAD' }))
 assert.equal(fontHead.status, 200)
