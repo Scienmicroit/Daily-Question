@@ -3,20 +3,17 @@ import { settingSwitch } from './common.js'
 
 const STORAGE = 'daily-question.countdown.v1'
 const MODES = [['segments', '七段数显'], ['plain', '普通数显']]
-const SCROLL = [['down', '滚动'], ['none', '跳变']]
 const UNITS = ['天', '时', '分', '秒']
 
 export function loadClock(window) {
   let saved
   try { saved = JSON.parse(window.localStorage.getItem(STORAGE)) } catch { /* Storage may be disabled. */ }
-  // Both legacy rolling directions now use the countdown's downward motion.
   if (saved?.mode === 'roll') return {
-    enabled: saved.enabled !== false, mode: 'plain', scroll: 'down',
+    enabled: saved.enabled !== false, mode: 'plain',
   }
   return {
     enabled: saved?.enabled !== false,
     mode: MODES.some(([id]) => id === saved?.mode) ? saved.mode : 'segments',
-    scroll: ['up', 'down'].includes(saved?.scroll) ? 'down' : 'none',
   }
 }
 
@@ -44,33 +41,40 @@ export function examStart(countdown) {
 
 export function clockParts(at, now) {
   const total = Math.max(0, Math.ceil((at - now) / 1000))
-  return [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60]
-    .map((value, i) => String(value).padStart(i === 0 ? 3 : 2, '0'))
+  const parts = [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60]
+  // Only trim leading empty units. Seconds remain visible at the deadline.
+  const first = parts.findIndex((value, i) => value > 0 || i === parts.length - 1)
+  return parts.map((value, i) => i === 0 ? String(value) : String(value).padStart(2, '0')).slice(first)
 }
 
 // Conventional a–g order, clockwise from the top with the middle bar last.
 const SEGMENTS = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg']
 const BARS = ['M3 2H17', 'M18 3V17', 'M18 19V33', 'M17 34H3', 'M2 33V19', 'M2 17V3', 'M3 18H17']
 
-export function createClockSettings(React, Dropdown) {
+export function createClockSettings(React) {
   const h = React.createElement
   return function ClockSettings({ preferences = {}, onChange }) {
-    const { enabled = true, mode = 'segments', scroll = 'none' } = preferences
+    const { enabled = true, mode = 'segments' } = preferences
     return h('section', { className: 'kd-exam-card kd-manage-card kd-clock-settings', 'aria-label': '实时倒计时' },
       settingSwitch(h, '显示实时倒计时', enabled, value => onChange({ enabled: value })),
       enabled ? h('div', { className: 'kd-clock-controls' },
         h('div', { className: 'kd-clock-modes', role: 'group', 'aria-label': '倒计时显示方式' },
           MODES.map(([id, label]) => h('button', {
             key: id, type: 'button', 'aria-pressed': mode === id, onClick: () => onChange({ mode: id }),
-          }, label))),
-        mode === 'plain' ? h(Dropdown, {
-          className: 'kd-select kd-clock-scroll', 'aria-label': '数字变化方式', value: scroll,
-          onChange: event => onChange({ scroll: event.target.value }),
-        }, SCROLL.map(([id, label]) => h('option', { key: id, value: id }, label))) : null) : null,
+          }, label)))) : null,
       h('p', { className: 'kd-meta' }, enabled
         ? '首页倒计时精确到秒。未公布具体场次时，暂按北京时间 08:30 开考估算。'
         : '首页仍显示目标日期和剩余天数。'))
   }
+}
+
+// Recreate the outgoing seven-segment glyph with the same geometry as the live one.
+function drawSegmentGhost(face, live, digit) {
+  const svg = live.firstElementChild.cloneNode(true)
+  Array.from(svg.children).forEach((path, i) => {
+    path.setAttribute('opacity', SEGMENTS[digit].includes('abcdefg'[i]) ? 1 : .065)
+  })
+  face.append(svg)
 }
 
 export function createExamClock(React, window, useMediaQuery) {
@@ -82,7 +86,7 @@ export function createExamClock(React, window, useMediaQuery) {
   }
 
   return function ExamClock({ target, preferences, reduced }) {
-    const { mode, scroll } = preferences
+    const { mode } = preferences
     const reduce = useMediaQuery('(prefers-reduced-motion: reduce)')
     const [now, setNow] = useState(Date.now)
     useEffect(() => {
@@ -105,26 +109,26 @@ export function createExamClock(React, window, useMediaQuery) {
     }, [target.at])
 
     const values = clockParts(target.at, now)
-    const rolling = mode === 'plain' && scroll === 'down' && !reduce && !reduced
+    const units = UNITS.slice(-values.length)
+    const rolling = !reduce && !reduced
     const face = useRef(null)
     const digits = values.join('')
     useLayoutEffect(() => {
-      if (rolling) updateDigits(face.current, digits, -1)
-    }, [digits, rolling])
+      if (rolling) updateDigits(face.current, digits, -1, mode === 'segments' ? drawSegmentGhost : undefined)
+    }, [digits, rolling, mode])
     const hint = (target.estimated ? '预计' : '') + '初试首场 · 北京时间 ' + target.time
     return h('section', { className: 'kd-clock', 'aria-label': '初试实时倒计时' },
-      h('div', { key: rolling ? scroll : mode, ref: face, className: 'kd-clock-face', role: 'timer', title: hint, 'aria-live': 'off',
-        'aria-label': hint + '，剩余' + values.map((v, i) => Number(v) + UNITS[i]).join('') },
-      values.map((value, i) => h(React.Fragment, { key: i },
+      h('div', { key: mode + rolling, ref: face, className: 'kd-clock-face', role: 'timer', title: hint, 'aria-live': 'off',
+        'aria-label': hint + '，剩余' + values.map((v, i) => Number(v) + units[i]).join('') },
+      values.map((value, i) => h(React.Fragment, { key: units[i] },
         i ? h('span', { className: 'kd-clock-colon', 'aria-hidden': true }) : null,
         h('span', { className: 'kd-clock-part', 'aria-hidden': true },
           h('span', { className: 'kd-clock-digits' },
             !i && target.estimated ? h('span', { className: 'kd-clock-approx' }, '约') : null,
             ...Array.from(value, (digit, index) => h('span', { className: 'kd-clock-digit', key: value.length - index,
-              'data-place': rolling ? index - value.length - (3 - i) * 2 : undefined },
-              mode === 'segments' ? h(Digital, { digit })
-                : rolling ? h(React.Fragment, null,
-                  h('span', { className: 'kd-clock-old' }), h('span', null, digit)) : digit))),
-          h('span', { className: 'kd-clock-unit' }, UNITS[i]))))))
+              'data-place': rolling ? index - value.length - (values.length - 1 - i) * 2 : undefined },
+              rolling ? h('span', { className: 'kd-clock-old' }) : null,
+              h('span', { 'data-digit': digit }, mode === 'segments' ? h(Digital, { digit }) : digit)))),
+          h('span', { className: 'kd-clock-unit' }, units[i]))))))
   }
 }

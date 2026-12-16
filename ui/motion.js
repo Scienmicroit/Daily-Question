@@ -13,7 +13,7 @@ export function rememberTrigger(event) {
   const control = event.target.closest(controls)
   if (!control || control.type === 'file') return
   const scope = control.closest('[aria-modal=true],.kd-page')
-  if (scope) origins.set(scope, { control, rect: visibleRect(control) })
+  if (scope) origins.set(scope, control)
 }
 
 export function visibleRect(node, { ignoreOpacity = false } = {}) {
@@ -47,10 +47,7 @@ function signature(node) {
 
 export function sourceFor(shell, explicit) {
   const scope = shell.parentElement.closest('[aria-modal=true],.kd-page')
-  const saved = origins.get(scope)
-  const original = explicit || saved?.control || shell.ownerDocument.activeElement
-  // The desktop thread changes the width of the main column in the opening commit.
-  const initial = original === saved?.control && shell.matches('.kd-thread') ? saved.rect : null
+  const original = explicit || origins.get(scope) || shell.ownerDocument.activeElement
   const label = signature(original)
   const region = original?.closest('.kd-thread,.kd-modal-foot,.kd-modal-body,.kd-settings-nav,.kd-main,.kd-nav,.kd-mobilebar')
   const nearby = '.kd-thread-head button,.kd-modal-head button,.kd-tab.is-active,.kd-nav-item.is-active,.kd-mobilebar .kd-select'
@@ -66,7 +63,7 @@ export function sourceFor(shell, explicit) {
       || candidates(region, nearby).find(visibleRect) || candidates(scope, fallback).find(visibleRect)
   }
   return {
-    initial: initial || (scope?.contains(original) && visibleRect(original)),
+    initial: scope?.contains(original) && visibleRect(original),
     element: resolve,
     // A fallback location may guide the return, but never takes over the
     // trigger's label or hides an unrelated button in the background.
@@ -178,7 +175,6 @@ export function stopMotion(shell) {
 // The stack is bottom-aligned. Vary only the clipped slot so the full-size
 // banner slides across its lower edge and the notices above move with it.
 export function slideNotice(slot, opening, done) {
-  const view = slot.ownerDocument.defaultView
   const policy = motionPolicy(slot)
   const from = flights.get(slot)?.progress() ?? (opening ? 0 : 1)
   stopMotion(slot)
@@ -188,7 +184,30 @@ export function slideNotice(slot, opening, done) {
   const animation = slot.animate({
     gridTemplateRows: [from + 'fr', opening ? '1fr' : '0fr'],
   }, { ...timing, fill: 'both' })
-  const timer = view.setTimeout(finish, timing.duration + 80)
+  watchSlide(slot, animation, timing.duration, policy, from, opening, done)
+}
+
+// The fixed-width pane slides in from the right. On desktop its margin
+// also gives the main column its space back at the same rate.
+export function slideThread(node, source, opening, done = () => {}) {
+  const policy = motionPolicy(node)
+  const from = flights.get(node)?.progress() ?? (opening ? 0 : 1)
+  stopMotion(node)
+  if (policy.reduced || !node.animate) return done()
+  const timing = opening ? { ...expand, easing: 'cubic-bezier(.2,.75,.25,1)' } : collapse
+  const duration = timing.duration * policy.scale
+  const margin = amount => 'calc(' + (amount - 1) + ' * var(--kd-pane-width))'
+  const animation = node.animate({ marginRight: [margin(from), margin(opening ? 1 : 0)] },
+    { duration, easing: timing.easing, fill: 'both' })
+  watchSlide(node, animation, duration, policy, from, opening, () => {
+    if (!opening) node.style.visibility = 'hidden'
+    done()
+  })
+}
+
+function watchSlide(slot, animation, duration, policy, from, opening, done) {
+  const view = slot.ownerDocument.defaultView
+  const timer = view.setTimeout(finish, duration + 80)
   function cancel() {
     flights.delete(slot)
     view.clearTimeout(timer)
@@ -200,7 +219,10 @@ export function slideNotice(slot, opening, done) {
     cancel()
     done()
   }
-  flights.set(slot, { cancel, progress: () => Math.min(1, animation.effect.getComputedTiming().progress ?? from) })
+  flights.set(slot, { cancel, progress: () => {
+    const progress = animation.effect.getComputedTiming().progress ?? 0
+    return from + ((opening ? 1 : 0) - from) * progress
+  } })
   policy.watch(finish)
   animation.onfinish = finish
 }

@@ -1,3 +1,5 @@
+import { loadMotion, motionDefaults, saveMotion } from '../ui/motion-policy.js'
+import { snapIndex } from '../ui/motion-settings.js'
 import assert from 'node:assert/strict'
 import { computeCountdown, OFFICIAL_EXAM_DATES } from '../lib/exam-dates.js'
 import { examStart, clockParts, loadClock, saveClock } from '../ui/countdown.js'
@@ -13,20 +15,28 @@ for (const input of [undefined, {}, { targetDate: '2027-02-29' }, { ...official,
   assert.equal(examStart(input), null)
 }
 
-assert.deepEqual(clockParts(at, at - 86400000 * 1000), ['1000', '00', '00', '00'])
-assert.deepEqual(clockParts(at, at - 86400000), ['001', '00', '00', '00'])
-assert.deepEqual(clockParts(at, at - 86399000), ['000', '23', '59', '59'])
-assert.deepEqual(clockParts(at, at - 60000), ['000', '00', '01', '00'])
-assert.deepEqual(clockParts(at, at - 1), ['000', '00', '00', '01'])
-assert.deepEqual(clockParts(at, at), ['000', '00', '00', '00'])
-assert.deepEqual(clockParts(at, at + 1000), ['000', '00', '00', '00'])
+for (const [seconds, expected] of [
+  [1000 * 86400, ['1000', '00', '00', '00']],
+  [12 * 86400, ['12', '00', '00', '00']],
+  [2 * 86400 + 13 * 3600 + 7 * 60 + 24, ['2', '13', '07', '24']],
+  [86400, ['1', '00', '00', '00']],
+  [86399, ['23', '59', '59']],
+  [3607, ['01', '00', '07']],
+  [3600, ['01', '00', '00']],
+  [3599, ['59', '59']],
+  [60, ['01', '00']],
+  [59, ['59']],
+  [.001, ['01']],
+  [0, ['00']],
+  [-1, ['00']],
+]) assert.deepEqual(clockParts(at, at - seconds * 1000), expected)
 
-const defaults = { enabled: true, mode: 'segments', scroll: 'none' }
+const defaults = { enabled: true, mode: 'segments' }
 const window = { localStorage: { getItem(key) { return this[key] }, setItem(key, value) { this[key] = value } } }
 assert.deepEqual(loadClock(window), defaults)
 saveClock(window, { mode: 'invalid', enabled: 'false', scroll: 'other' })
 assert.deepEqual(loadClock(window), defaults)
-const prefs = { enabled: false, mode: 'plain', scroll: 'down' }
+const prefs = { enabled: false, mode: 'plain' }
 saveClock(window, { enabled: false, mode: 'roll', direction: 'down' })
 assert.deepEqual(loadClock(window), prefs)
 saveClock(window, { enabled: false, mode: 'roll', direction: 'up' })
@@ -34,7 +44,7 @@ assert.deepEqual(loadClock(window), prefs)
 saveClock(window, { ...prefs, scroll: 'up' })
 assert.deepEqual(loadClock(window), prefs)
 saveClock(window, { ...prefs, scroll: 'none' })
-assert.deepEqual(loadClock(window), { ...prefs, scroll: 'none' })
+assert.deepEqual(loadClock(window), prefs, '旧倒计时开关不再覆盖全局数字动效')
 saveClock(window, { enabled: true, mode: 'plain', direction: 'up' })
 assert.deepEqual(loadClock(window), { ...defaults, mode: 'plain' })
 saveClock(window, prefs)
@@ -42,3 +52,18 @@ assert.deepEqual(loadClock(window), prefs)
 const blocked = { get localStorage() { throw new Error('blocked') } }
 saveClock(blocked, prefs)
 assert.deepEqual(loadClock(blocked), defaults)
+
+assert.deepEqual(loadMotion(window), motionDefaults)
+saveMotion(window, { ...motionDefaults, reduced: true, numbers: false, speed: 1.35 })
+assert.deepEqual(loadMotion(window), { ...motionDefaults, reduced: true, numbers: false, speed: 1.35 })
+saveMotion(window, { speed: 2, menuClose: false })
+assert.deepEqual(loadMotion(window), { ...motionDefaults, speed: 2, menuClose: false })
+assert.deepEqual(loadMotion(blocked), motionDefaults)
+assert.equal(snapIndex(10, 10.69), 10)
+assert.equal(snapIndex(10, 10.7), 11)
+assert.equal(snapIndex(11, 10.31), 11)
+assert.equal(snapIndex(11, 10.3), 10)
+assert.equal(snapIndex(10, 28.75), 29)
+assert.equal(snapIndex(29, 3.6), 4)
+assert.equal(snapIndex(10, 99), 30)
+assert.equal(snapIndex(10, -1), 0)

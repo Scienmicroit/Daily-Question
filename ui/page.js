@@ -33,6 +33,35 @@ export function createPage(React, { window, rpc, components, styleState }) {
   const ExamClock = createExamClock(React, window, useMediaQuery)
   const QuestionExportPanel = createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview })
 
+  function elapsedLabel(seconds) {
+    const minutes = seconds >= 60 ? Math.floor(seconds / 60) + ' 分 ' : ''
+    return h('span', { className: 'kd-generation-elapsed', role: 'timer' },
+      numeric(h, '本阶段已用 ' + minutes + seconds % 60 + ' 秒', 2, true))
+  }
+
+  // A new stage remounts this clock. Polls within the stage only update the meter.
+  function StageElapsed({ initialMs }) {
+    const [origin] = useState(() => Date.now() - initialMs)
+    const [seconds, setSeconds] = useState(() => Math.floor(initialMs / 1000))
+    useEffect(() => {
+      let timer
+      const tick = () => {
+        window.clearTimeout(timer)
+        if (window.document.hidden) return
+        const elapsed = Math.max(0, Date.now() - origin)
+        setSeconds(Math.floor(elapsed / 1000))
+        timer = window.setTimeout(tick, 1000 - elapsed % 1000)
+      }
+      tick()
+      window.document.addEventListener('visibilitychange', tick)
+      return () => {
+        window.clearTimeout(timer)
+        window.document.removeEventListener('visibilitychange', tick)
+      }
+    }, [origin])
+    return elapsedLabel(seconds)
+  }
+
   function watchDayChange(snapshot, onSnapshot, load = () => rpc('bootstrap', { practiceOnly: true })) {
     let timer, stopped = false, checking = false
     const schedule = (retry = false) => {
@@ -1028,6 +1057,9 @@ export function createPage(React, { window, rpc, components, styleState }) {
     useScrollEffect(() => {
       if (motion.reduced) pageRef.current?.dispatchEvent(new window.Event('kd-reduce-motion'))
     }, [motion.reduced])
+    useScrollEffect(() => {
+      if (!motion.numbers) pageRef.current?.dispatchEvent(new window.Event('kd-stop-numbers'))
+    }, [motion.numbers])
     const noSubjects = !boot?.settings?.subjects?.length
 
     const mainContent = (() => {
@@ -1059,12 +1091,12 @@ export function createPage(React, { window, rpc, components, styleState }) {
       }
       if (!subjectVisible) return null
       if (busy === 'daily-complete' || (busy === 'daily' && !question && (!fail || dailyProgress))) {
-        const { percent = 0, label = '正在连接出题服务', elapsedSeconds, modelState } = dailyProgress || {}
+        const { percent = 0, label = '正在连接出题服务', startedAt, elapsedMs, elapsedSeconds, modelState } = dailyProgress || {}
         const completed = busy === 'daily-complete'
         const value = completed ? 100 : percent
-        const elapsed = Number.isInteger(elapsedSeconds)
-          ? `${elapsedSeconds >= 60 ? `${Math.floor(elapsedSeconds / 60)} 分 ` : ''}${elapsedSeconds % 60} 秒`
-          : ''
+        const elapsed = Number.isFinite(startedAt) && Number.isFinite(elapsedMs)
+          ? h(StageElapsed, { key: startedAt, initialMs: elapsedMs })
+          : Number.isInteger(elapsedSeconds) ? elapsedLabel(elapsedSeconds) : null
         return h('div', { className: 'kd-loading kd-generation' },
           h('div', { className: 'kd-generation-title', role: completed ? 'status' : undefined },
             completed ? '出题完成' : T.generating),
@@ -1075,7 +1107,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
             h('progress', { value, max: 100, 'aria-label': '出题阶段进度' }),
             !completed && (elapsed || modelState) ? h('div', { className: 'kd-generation-details kd-meta' },
               modelState ? h('span', { role: 'status' }, modelState === 'receiving' ? '正在接收模型输出' : '等待模型返回') : null,
-              elapsed ? h('span', { className: 'kd-generation-elapsed' }, numeric(h, `本阶段已用 ${elapsed}`, 2, true)) : null) : null),
+              elapsed) : null),
           progressRequest !== null && progressUnavailable === progressRequest ? h('div', { className: 'kd-meta', role: 'status' },
             '暂时无法读取出题进度，正在重试。') : null,
           completed ? null : h(Btn, { variant: 'ghost', onClick: () => cancelWork('daily') }, '取消生成'))
@@ -1364,7 +1396,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
             h('div', { style: { minWidth: 0 } },
               h('h1', { className: 'kd-title' }, T.title),
               boot?.today ? h('div', { className: 'kd-sub' }, numeric(h, formatDate(boot.today), 0, true)) : null)),
-          target ? h(ExamClock, { target, preferences: clock, reduced: motion.reduced }) : null,
+          target ? h(ExamClock, { target, preferences: clock, reduced: motion.reduced || !motion.numbers }) : null,
           boot ? h(CountdownLines, { countdown: boot.countdown }) : null)),
       boot ? h(MobileBar, {
         boot,

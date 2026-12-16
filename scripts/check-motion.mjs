@@ -125,7 +125,9 @@ try {
 
   const clock = page.locator('.kd-clock')
   await clock.getByRole('timer').waitFor()
-  assert.equal(await clock.locator('svg').count(), 9)
+  assert.equal(await clock.locator('svg').count(), 4)
+  assert.deepEqual(await clock.locator('.kd-clock-unit').allTextContents(), ['分', '秒'])
+  assert.equal(await clock.locator('.kd-clock-colon').count(), 1)
   assert.equal(await clock.locator('button,select').count(), 0)
   assert.equal(await clock.evaluate(el => getComputedStyle(el, '::after').width), '1px')
   const sample = await page.evaluate(() => {
@@ -365,9 +367,9 @@ try {
   await settledSwitch()
   await checkSwitch(true)
 
-  const scrollMode = controls.getByRole('combobox', { name: '数字变化方式' })
+  const yearButton = dialog.getByRole('combobox', { name: '考研年份' })
   assert.equal(await controls.getByRole('button').count(), 2)
-  assert.equal(await scrollMode.count(), 0)
+  assert.equal(await controls.getByRole('combobox').count(), 0)
   await controls.getByRole('button', { name: '普通数显', exact: true }).click()
   const digitStyle = await clock.locator('.kd-clock-digit').first().evaluate(el => {
     const { fontFamily, fontVariantNumeric } = getComputedStyle(el)
@@ -376,18 +378,18 @@ try {
   assert.match(digitStyle.fontFamily, /DQ LXGW WenKai/)
   assert.equal(digitStyle.fontVariantNumeric, 'tabular-nums')
   assert.equal(await clock.locator('svg').count(), 0)
-  assert.equal(await scrollMode.textContent(), '跳变')
-  assert.equal(await clock.locator('.kd-clock-old').count(), 0)
+  assert.equal(await controls.getByRole('combobox').count(), 0)
+  assert.equal(await clock.locator('.kd-clock-old').count(), 4)
   // Inspect the same real control with room below and with only room above.
   const viewport = page.viewportSize()
-  const dropdown = controls.locator('.kd-dropdown-list')
+  const dropdown = dialog.locator('.kd-exam-year .kd-dropdown-list')
   for (const above of [false, true]) {
     if (above) {
-      const box = await scrollMode.boundingBox()
+      const box = await yearButton.boundingBox()
       await page.setViewportSize({ width: viewport.width, height: Math.ceil(box.y + box.height + 70) })
     }
-    await scrollMode.click()
-    const sample = await scrollMode.evaluate(button => {
+    await yearButton.click()
+    const sample = await yearButton.evaluate(button => {
       const list = document.getElementById(button.getAttribute('aria-controls'))
       const path = list.getAnimations()[0]
       const rect = node => {
@@ -413,7 +415,7 @@ try {
     assert(first[3] < mid[3] && mid[3] < last[3])
     assert(first[4] < mid[4] && mid[4] < last[4])
     assert(above ? last[1] < mid[1] && mid[1] < first[1] : last[1] > mid[1] && mid[1] > first[1])
-    await scrollMode.click()
+    await yearButton.click()
     const returning = await dropdown.evaluate(list => {
       const path = list.getAnimations()[0]
       path.pause()
@@ -437,26 +439,26 @@ try {
       path.finish()
     })
     await dropdown.waitFor({ state: 'hidden' })
-    await scrollMode.evaluate(button => button.style.removeProperty('translate'))
-    assert.equal(await scrollMode.textContent(), '跳变')
-    assert(await focused(scrollMode))
+    await yearButton.evaluate(button => button.style.removeProperty('translate'))
+    assert.equal(await yearButton.textContent(), '2028 考研')
+    assert(await focused(yearButton))
   }
   await page.setViewportSize(viewport)
-  await checkChevron(scrollMode)
-  await scrollMode.click()
-  await checkChevron(scrollMode, true)
-  const options = controls.getByRole('option')
-  assert.deepEqual(await options.allTextContents(), ['滚动', '跳变'])
-  await controls.getByRole('option', { name: '滚动', exact: true }).click()
-  await checkChevron(scrollMode, true)
-  await controls.locator('.kd-dropdown-layer:popover-open').waitFor({ state: 'detached' })
-  assert.equal(await scrollMode.textContent(), '滚动')
+  await checkChevron(yearButton)
+  await yearButton.click()
+  await checkChevron(yearButton, true)
+  const options = dialog.getByRole('option')
+  assert.deepEqual(await options.allTextContents(), ['2027 考研', '2028 考研', '2029 考研'])
+  await options.nth(1).click()
+  await checkChevron(yearButton, true)
+  await dialog.locator('.kd-exam-year .kd-dropdown-layer:popover-open').waitFor({ state: 'detached' })
+  assert.equal(await yearButton.textContent(), '2028 考研')
   await escape()
   await absent(dialog)
   assert.equal(await clock.locator('button,select').count(), 0)
   await clock.locator('.kd-clock-old').first().waitFor({ state: 'attached' })
 
-  // 10:00 → 09:59. The unchanged day and hour stay sharp and still.
+  // 10:00 → 09:59. Only minutes and seconds remain.
   await page.clock.setFixedTime(new Date(tenMinutesLeft + 1000))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await page.waitForFunction(() => document.querySelector('[role=timer]').ariaLabel.includes('9分59秒'))
@@ -464,7 +466,7 @@ try {
     nodes.flatMap((node, index) => node.getAnimations().map(({ effect }) => ({
       index, ...effect.getTiming(), keys: effect.getKeyframes(),
     }))))
-  assert.deepEqual(incoming.map(item => item.index), [5, 6, 7, 8])
+  assert.deepEqual(incoming.map(item => item.index), [0, 1, 2, 3])
   for (const [i, { delay, duration, endDelay, easing, keys }] of incoming.entries()) {
     assert.equal(duration, 600)
     assert.equal(easing, 'linear')
@@ -736,7 +738,7 @@ try {
       await toggle.click()
       await clock.waitFor()
       assert.equal(await clock.locator('.kd-clock-old').count(), 0)
-      assert.equal(await scrollMode.textContent(), '滚动')
+      assert.equal(await controls.getByRole('combobox').count(), 0)
       assert.equal(await clock.evaluate(el => getComputedStyle(el, '::after').height), '1px')
       const year = dialog.getByRole('combobox', { name: '考研年份' })
       await year.click()
@@ -1078,7 +1080,7 @@ try {
     const layers = view.locator('.kd-panel-layer')
     const duration = node => node.evaluate(el => el.getAnimations()[0]?.effect.getTiming().duration || 0)
     const switches = () => view.locator('.kd-motion-options input[role=switch]').evaluateAll(nodes => nodes.map(n => n.checked))
-    assert.deepEqual(await switches(), [false, true, true, true, true])
+    assert.deepEqual(await switches(), [false, true, true, true, true, true])
     assert.equal(await speed.inputValue(), '1')
     assert(await view.locator('.kd-motion-options').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
     await speed.click({ position: { x: 4, y: 20 } })
@@ -1103,28 +1105,33 @@ try {
     assert.equal(await feedback(), '0.1s')
     await view.mouse.move(rect.x + 10 + .7 * (rect.width - 20), y)
     assert.equal(await speed.inputValue(), '1.55')
-    assert.equal(await duration(fill), 0)
+    assert.equal(await duration(fill), 100)
+    assert.equal(await view.locator('.kd-speed-ticks > span').count(), 31)
     const digits = view.locator('.kd-motion-value')
     const delays = await digits.evaluate(el => [...el.querySelectorAll('.kd-place > :last-child')].map(n => {
       const t = n.getAnimations()[0]?.effect.getTiming()
-      return t ? [t.duration, Math.round(t.delay * 60 / 1000)] : null
+      return t ? [Math.round(t.duration * 1.55), Math.round(t.delay * 1.55 * 60 / 1000)] : null
     }))
-    assert.deepEqual(delays, [[150, 0], null, [150, 1]])
+    assert.deepEqual(delays, [[600, 0], null, [600, 7]])
     await view.mouse.move(rect.x + 10 + .3 * (rect.width - 20), y)
     await view.mouse.up()
     assert.equal(await feedback(), '0.22s')
     assert.equal(await speed.inputValue(), '0.95')
     await reset.click()
     assert.equal(await duration(fill), 300)
-    await toggle('减少动效').click()
+    await toggle('数字滚动').click()
     await speed.press('End')
-    assert.equal(await feedback(), '0s')
-    assert.equal(await duration(fill), 0)
     assert.equal(await digits.evaluate(el => el.getAnimations({ subtree: true }).length), 0)
+    await toggle('减少动效').click()
+    assert.equal(await speed.count(), 0)
+    assert.deepEqual(await switches(), [true])
     await exam.click()
     assert.equal(await layers.count(), 0)
     await settings.click()
     await toggle('减少动效').click()
+    assert.equal(await speed.inputValue(), '2')
+    assert.equal(await toggle('数字滚动').isChecked(), false)
+    await toggle('数字滚动').click()
     await toggle('卡片展开').click()
     await toggle('下拉菜单收回').click()
     await view.setViewportSize({ width: 1280, height: 800 })
@@ -1134,8 +1141,9 @@ try {
     const controls = view.locator('.kd-clock-settings')
     await controls.getByRole('switch', { name: '显示实时倒计时' }).check()
     await controls.getByRole('button', { name: '普通数显', exact: true }).click()
-    const combo = controls.getByRole('combobox', { name: '数字变化方式' })
-    const menu = controls.locator('.kd-dropdown-list')
+    assert.equal(await controls.getByRole('combobox').count(), 0)
+    const combo = view.getByRole('combobox', { name: '考研年份' })
+    const menu = view.locator('.kd-exam-year .kd-dropdown-list')
     await combo.click()
     assert.equal(await duration(menu), 200)
     await settled(menu)
@@ -1161,26 +1169,27 @@ try {
     await settled(view.locator('.kd-fullscreen'))
     await settings.click()
     await absent(layers)
-    assert.deepEqual(await switches(), [false, true, false, false, true])
+    assert.deepEqual(await switches(), [false, true, false, false, true, true])
     assert.equal(await speed.inputValue(), '2')
     await view.emulateMedia({ reducedMotion: 'reduce' })
     await view.locator('.kd-motion-options input[role=switch]:disabled').waitFor()
     assert(await toggle('减少动效').isDisabled())
-    await speed.press('Home')
-    assert.equal(await duration(fill), 0)
+    assert.equal(await speed.count(), 0)
+    assert.deepEqual(await switches(), [true])
     await view.emulateMedia({ reducedMotion: 'no-preference' })
     await view.locator('.kd-motion-options input[role=switch]:disabled').waitFor({ state: 'detached' })
     await reset.click()
-    assert.deepEqual(await switches(), [false, true, true, true, true])
+    assert.deepEqual(await switches(), [false, true, true, true, true, true])
     assert.equal(await speed.inputValue(), '1')
   }
+  await practice.emulateMedia({ reducedMotion: 'no-preference' })
   // Resize the mounted settings panel. Each row must fill the body's content
   // width, including the two cards above the full-width countdown.
-  await practice.emulateMedia({ reducedMotion: 'reduce' })
   for (const [section, selector] of [
     ['about', '.kd-update'], ['motion', '.kd-motion-group'], ['exam-date', '.kd-exam-card'],
   ]) {
     await practice.locator('[data-section="' + section + '"]').click()
+    await absent(practice.locator('.kd-panel-layer'))
     const body = practice.locator('.kd-settings-section > .kd-modal-body')
     await body.locator(selector).first().waitFor()
     for (const width of [390, 1190, 1600, 600]) {
@@ -1206,11 +1215,92 @@ try {
       const context = section + ' at ' + width + 'px: ' + JSON.stringify(layout)
       assert(layout.aligned && layout.overflow <= 1, context)
       if (section !== 'about') {
-        assert.deepEqual(layout.columns, width <= 600 ? [1, 1, 1, 1] :
-          section === 'motion' ? [1, 2, 1] : [2, 1, 1], context)
+        assert.deepEqual(layout.columns, section === 'motion' ? (width <= 600 ? [1, 1, 1, 1, 1] : [1, 2, 1, 1]) :
+          (width <= 600 ? [1, 1, 1, 1] : [2, 1, 1]), context)
       }
     }
   }
+  // Exercise the same global setting on the seven-segment clock and its text equivalent.
+  await practice.reload()
+  await practice.setViewportSize({ width: 1320, height: 800 })
+  await practice.clock.setFixedTime(new Date(tenMinutesLeft))
+  await practice.evaluate(() => {
+    window.cards = [{ id: 'answered', type: 'single', stem: '题目', answerState: 'revealed', answer: 'A', explanation: '解析' }]
+  })
+  await practice.addScriptTag({ content: outputFiles[0].text })
+  const digitFace = practice.locator('.kd-clock-face')
+  await digitFace.waitFor()
+  const settingsButton = practice.locator('.kd-nav').getByRole('button', { name: '设置' })
+  const rollingSwitch = practice.getByRole('switch', { name: '数字滚动' })
+  const rate = practice.getByRole('slider', { name: '动效速度' })
+  await settingsButton.click()
+  await settled(practice.locator('.kd-fullscreen'))
+  await practice.locator('[data-section=exam-date]').click()
+  await absent(practice.locator('.kd-panel-layer'))
+  await practice.getByRole('button', { name: '七段数显' }).click()
+  assert.equal(await digitFace.locator('svg').count(), 4)
+  await practice.locator('[data-section=motion]').click()
+  await absent(practice.locator('.kd-panel-layer'))
+  await rate.press('End')
+  const advance = async seconds => {
+    await practice.clock.setFixedTime(new Date(tenMinutesLeft + seconds * 1000))
+    await practice.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await practice.waitForFunction(seconds => document.querySelector('.kd-clock-face').ariaLabel.endsWith((60 - seconds) + '秒'), seconds)
+    return digitFace.evaluate(el => el.getAnimations({ subtree: true }).map(a => a.effect.getTiming().duration))
+  }
+  assert.deepEqual(await advance(1), Array(8).fill(300))
+  assert.equal(await digitFace.locator('.kd-clock-old svg').count(), 4)
+  await rollingSwitch.click()
+  assert.deepEqual(await advance(2), [])
+  await rollingSwitch.click()
+  await rate.press('Home')
+  assert.deepEqual(await advance(3), [1200, 1200])
+  await practice.locator('[data-section=exam-date]').click()
+  await absent(practice.locator('.kd-panel-layer'))
+  await practice.getByRole('button', { name: '普通数显' }).click()
+  assert.deepEqual(await advance(4), [1200, 1200])
+  await practice.locator('[data-section=motion]').click()
+  await absent(practice.locator('.kd-panel-layer'))
+  await rollingSwitch.click()
+  assert.deepEqual(await advance(5), [])
+  await practice.getByRole('button', { name: '恢复默认' }).click()
+  await practice.keyboard.press('Escape')
+  await absent(practice.locator('.kd-fullscreen'))
+  const follow = practice.getByRole('button', { name: '本题追问', exact: true })
+  const thread = practice.locator('.kd-thread')
+  const paneFrames = node => node.evaluate(el => {
+    const animation = el.getAnimations()[0]
+    if (!animation) throw Error('missing thread slide')
+    animation.pause()
+    const duration = animation.effect.getTiming().duration
+    const frames = [0, .35, 1].map(fraction => {
+      animation.currentTime = duration * fraction
+      const { x, y, width, height } = el.getBoundingClientRect()
+      if (document.documentElement.scrollWidth > innerWidth) throw new Error('Thread overflows the viewport')
+      return { x, y, width, height, transform: getComputedStyle(el).transform }
+    })
+    animation.finish()
+    return frames
+  })
+  for (const width of [1320, 390]) {
+    await practice.setViewportSize({ width, height: 800 })
+    await follow.click()
+    const frames = await paneFrames(thread)
+    assert(frames.every(f => f.transform === 'none' && f.y === frames[0].y && f.height === frames[0].height && f.width === frames[0].width))
+    assert(Math.abs(frames[0].x - width) < 1 && frames[1].x < frames[0].x && Math.abs(frames[2].x + frames[2].width - width) < 1)
+    assert.equal(await practice.locator('.kd-origin-frame').count(), 0)
+    const closeThread = thread.locator('.kd-thread-head .kd-iconbtn')
+    await closeThread.press('Escape')
+    const closing = await paneFrames(thread)
+    assert(Math.abs(closing[2].x - width) < 1 && closing[1].x > closing[0].x)
+    await absent(thread)
+    assert(await focused(follow))
+  }
+  await practice.emulateMedia({reducedMotion:'reduce'})
+  await follow.click()
+  assert.equal(await thread.evaluate(el => el.getAnimations().length), 0)
+  await thread.locator('.kd-thread-head .kd-iconbtn').click()
+  await absent(thread)
   await practice.close()
   assert.deepEqual(errors, [])
   console.log('Anchorback Motion browser checks passed')

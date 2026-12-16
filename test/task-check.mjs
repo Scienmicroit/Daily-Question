@@ -147,9 +147,9 @@ try {
       await started.promise
       const joined = peer.ensureDaily('math1', { manual: true })
       await waitFor(() => peer.tasks.size === 1)
-      assert.deepEqual(await callDaily('dailyProgress'), { progress: {
-        percent: 20, label: '正在生成题目', elapsedSeconds: 0, modelState: 'waiting',
-      } })
+      const { startedAt, elapsedMs, ...writer } = (await callDaily('dailyProgress')).progress
+      assert(Number.isInteger(startedAt) && elapsedMs >= 0 && elapsedMs < 1000)
+      assert.deepEqual(writer, { percent: 20, label: '正在生成题目', elapsedSeconds: 0, modelState: 'waiting' })
       let previousPercent = 20
       for (const chunk of writerOutput) {
         chunk.release.resolve()
@@ -171,14 +171,16 @@ try {
         const { progress } = await callDaily('dailyProgress')
         assert.equal(progress.modelState, 'waiting')
         assert.equal(progress.percent, previousPercent)
-        assert(progress.elapsedSeconds >= 3)
+        assert.equal(progress.startedAt, startedAt, '接收模型输出和等待状态切换不重置阶段起点')
+        assert(progress.elapsedMs >= 3500)
+        assert.equal(progress.elapsedSeconds, Math.floor(progress.elapsedMs / 1000))
       } finally { Date.now = systemNow }
       mode = 'hold-solver'; gate = deferred(); started = deferred()
       writerGate.resolve()
       await started.promise
-      assert.deepEqual(await callDaily('dailyProgress'), { progress: {
-        percent: 45, label: '正在独立解题', elapsedSeconds: 0, modelState: 'waiting',
-      } })
+      const { startedAt: solverStart, elapsedMs: solverMs, ...solver } = (await callDaily('dailyProgress')).progress
+      assert(solverStart > startedAt && solverMs >= 0 && solverMs < 1000)
+      assert.deepEqual(solver, { percent: 45, label: '正在独立解题', elapsedSeconds: 0, modelState: 'waiting' })
       assert.equal(Object.keys((await service.data()).daily).length, 0, '同一次出题尚未完成时，短请求已读到不同阶段')
       await service.store.update((draft) => { draft.settings.activeSubject = 'math1' })
       await waitFor(async () => (await peer.dailyProgress('math1')).progress?.label === '正在独立解题')

@@ -176,7 +176,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-clock-old { position:relative; pointer-events:none; }
 .kd-clock-old:empty { opacity:0; }
 .kd-ghosts > span, .kd-clock-old > span { position:absolute; inset:0; display:grid; place-items:center; }
-.kd-ghosts > span::before, .kd-clock-old > span::before { content:attr(data-glyph); }
+.kd-ghosts > span::before, .kd-clock-old > span:not(:has(svg))::before { content:attr(data-glyph); }
 .kd-place > span:last-child:empty::after { content:"\\200b"; }
 .kd-clock-digit svg { width:.54em; height:1em; display:block; }
 .kd-clock-unit { font-size:12px; color:var(--kd-label-secondary); line-height:1.3; }
@@ -194,6 +194,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-cd-days strong { font-size:40px; line-height:1.1; font-weight:700; }
 .kd-cd-secondary { font-size:12px; color:var(--kd-label-secondary); }
 .kd-cd-target { font-size:11px; font-weight:400; color:var(--kd-label-primary); color:light-dark(#000, var(--kd-label-primary)); }
+.kd-page:has(.kd-thread) { overflow-x:clip; }
 .kd-shell { flex:1 1 auto; min-height:0; display:flex; }
 .kd-nav { width:204px; flex:0 0 204px; background:var(--kd-surface); border-right:1px solid var(--kd-border-l1);
   padding:24px 14px; overflow:auto; display:flex; flex-direction:column; gap:18px; }
@@ -510,7 +511,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-loading { padding:48px 0; text-align:center; color:var(--kd-label-secondary); font-size:13px; }
 .kd-generation { max-width:360px; margin:0 auto; padding-inline:16px; }
 .kd-generation-title { font-size:16px; font-weight:600; color:var(--kd-label-primary); }
-.kd-generation-meter { margin:16px 0; }
+.kd-generation-meter { margin:16px 0; pointer-events:none; user-select:none; }
 .kd-generation-stage { display:flex; gap:12px; margin-bottom:6px; text-align:left; }
 .kd-generation-stage strong { margin-inline-start:auto; color:var(--kd-label-primary); font-variant-numeric:tabular-nums; }
 .kd-generation-meter progress { display:block; width:100%; height:10px; accent-color:var(--kd-brand-primary); }
@@ -740,7 +741,6 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-exam-year { display:grid; justify-items:start; gap:8px; }
 .kd-exam-year .kd-select { min-height:36px; min-width:min(152px,100%); max-width:100%; }
 .kd-clock-controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
-.kd-clock-scroll { width:108px; height:34px; }
 .kd-clock-modes { display:flex; flex-wrap:wrap; max-width:100%; gap:2px; padding:3px; background:var(--kd-bg-layer-2); border-radius:9px; }
 .kd-clock-modes button { flex:1 0 auto; background:transparent; border:0; border-radius:6px; padding:6px 8px;
   color:var(--kd-label-secondary); font-size:13px; line-height:16px; cursor:pointer; }
@@ -816,12 +816,8 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
     backdrop-filter:blur(14px) saturate(1.15);
   }
 }
-/* Release the desktop column before measuring the returning trigger. */
-@media (width > 1180px) {
-  .kd-thread[data-returning] { margin-left:calc(-1 * var(--kd-pane-width)); }
-}
 @media (max-width: 1180px) {
-  .kd-thread { position:absolute; right:0; top:0; bottom:0; width:min(370px,92vw); flex-basis:auto; z-index:30;
+  .kd-thread { --kd-pane-width:min(370px,92%); position:absolute; right:0; top:0; bottom:0; flex-basis:auto; z-index:30;
     box-shadow:-12px 0 32px rgb(18 27 52 / 17%); }
   @supports (backdrop-filter:blur(1px)) {
     .kd-thread { background:var(--kd-glass); backdrop-filter:blur(18px) saturate(1.15); }
@@ -875,17 +871,24 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-motion-line { display:flex; align-items:center; justify-content:space-between; font-weight:600; }
 .kd-motion-hint { color:var(--kd-label-secondary); font-size:13px; line-height:1.6; font-weight:400; }
 .kd-motion-value { font-size:19px; color:var(--kd-brand-primary); font-variant-numeric:tabular-nums; }
-.kd-speed { position:relative; display:grid; align-items:center; height:44px; }
+.kd-speed { position:relative; display:grid; align-items:center; height:44px; margin-bottom:22px; }
 .kd-speed input { appearance:none; position:absolute; inset:0; margin:0; padding:0; border:0;
   width:100%; height:100%; opacity:0; touch-action:pan-y; cursor:pointer; }
 .kd-speed input::-webkit-slider-thumb { appearance:none; width:20px; height:20px; }
 .kd-speed input::-moz-range-thumb { width:20px; height:20px; border:none; }
-.kd-speed-rail { margin:0 10px; height:6px; background:var(--kd-border-l1); border-radius:8px; pointer-events:none; }
+.kd-speed-ticks { position:absolute; inset:14px 0 auto; display:flex; justify-content:space-between; color:var(--kd-label-secondary); }
+.kd-speed-ticks > span { position:relative; width:0; height:5px; }
+.kd-speed-ticks > span::before { content:''; position:absolute; width:1px; height:100%; background:currentColor; opacity:.5; }
+.kd-speed-ticks > span:nth-child(5n+1) { height:8px; }
+.kd-speed-ticks > span[data-selected] { color:var(--kd-brand-primary); height:9px; font-weight:700; }
+.kd-speed-ticks > span[data-selected]::before { width:3px; left:-1px; border-radius:2px; opacity:1; }
+.kd-speed-ticks span span { position:absolute; top:9px; transform:translateX(-50%); font-size:12px; white-space:nowrap; }
+.kd-speed-rail { position:relative; margin:0 10px; height:6px; background:var(--kd-border-l1); border-radius:8px; pointer-events:none; }
 .kd-speed-fill { position:relative; height:100%; background:var(--kd-brand-primary); border-radius:inherit; }
 .kd-speed-fill::after { content:''; position:absolute; right:-10px; top:-7px; box-sizing:border-box; width:20px; height:20px;
   background:white; border:2px solid var(--kd-brand-primary); border-radius:50%; box-shadow:0 1px 4px #152d3933;
   transition:transform 220ms cubic-bezier(.2,1.6,.4,1); }
-.kd-speed input:active + .kd-speed-rail .kd-speed-fill::after { transform:scale(1.25); transition:transform 100ms ease-out; }
+.kd-speed input[data-pressed] + .kd-speed-rail .kd-speed-fill::after { transform:scale(1.25); transition:transform 100ms ease-out; }
 .kd-speed input:focus-visible + .kd-speed-rail .kd-speed-fill::after { outline:2px solid var(--kd-brand-primary); outline-offset:3px; }
 .kd-page[data-motion-off~="cardOpen"] .kd-view { animation:none; }
 .kd-page[data-reduce-motion] *:not(.kd-switch *),

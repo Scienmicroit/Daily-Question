@@ -343,7 +343,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-clock-old { position:relative; pointer-events:none; }
 .kd-clock-old:empty { opacity:0; }
 .kd-ghosts > span, .kd-clock-old > span { position:absolute; inset:0; display:grid; place-items:center; }
-.kd-ghosts > span::before, .kd-clock-old > span::before { content:attr(data-glyph); }
+.kd-ghosts > span::before, .kd-clock-old > span:not(:has(svg))::before { content:attr(data-glyph); }
 .kd-place > span:last-child:empty::after { content:"\\200b"; }
 .kd-clock-digit svg { width:.54em; height:1em; display:block; }
 .kd-clock-unit { font-size:12px; color:var(--kd-label-secondary); line-height:1.3; }
@@ -361,6 +361,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-cd-days strong { font-size:40px; line-height:1.1; font-weight:700; }
 .kd-cd-secondary { font-size:12px; color:var(--kd-label-secondary); }
 .kd-cd-target { font-size:11px; font-weight:400; color:var(--kd-label-primary); color:light-dark(#000, var(--kd-label-primary)); }
+.kd-page:has(.kd-thread) { overflow-x:clip; }
 .kd-shell { flex:1 1 auto; min-height:0; display:flex; }
 .kd-nav { width:204px; flex:0 0 204px; background:var(--kd-surface); border-right:1px solid var(--kd-border-l1);
   padding:24px 14px; overflow:auto; display:flex; flex-direction:column; gap:18px; }
@@ -677,7 +678,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-loading { padding:48px 0; text-align:center; color:var(--kd-label-secondary); font-size:13px; }
 .kd-generation { max-width:360px; margin:0 auto; padding-inline:16px; }
 .kd-generation-title { font-size:16px; font-weight:600; color:var(--kd-label-primary); }
-.kd-generation-meter { margin:16px 0; }
+.kd-generation-meter { margin:16px 0; pointer-events:none; user-select:none; }
 .kd-generation-stage { display:flex; gap:12px; margin-bottom:6px; text-align:left; }
 .kd-generation-stage strong { margin-inline-start:auto; color:var(--kd-label-primary); font-variant-numeric:tabular-nums; }
 .kd-generation-meter progress { display:block; width:100%; height:10px; accent-color:var(--kd-brand-primary); }
@@ -907,7 +908,6 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-exam-year { display:grid; justify-items:start; gap:8px; }
 .kd-exam-year .kd-select { min-height:36px; min-width:min(152px,100%); max-width:100%; }
 .kd-clock-controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
-.kd-clock-scroll { width:108px; height:34px; }
 .kd-clock-modes { display:flex; flex-wrap:wrap; max-width:100%; gap:2px; padding:3px; background:var(--kd-bg-layer-2); border-radius:9px; }
 .kd-clock-modes button { flex:1 0 auto; background:transparent; border:0; border-radius:6px; padding:6px 8px;
   color:var(--kd-label-secondary); font-size:13px; line-height:16px; cursor:pointer; }
@@ -983,12 +983,8 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
     backdrop-filter:blur(14px) saturate(1.15);
   }
 }
-/* Release the desktop column before measuring the returning trigger. */
-@media (width > 1180px) {
-  .kd-thread[data-returning] { margin-left:calc(-1 * var(--kd-pane-width)); }
-}
 @media (max-width: 1180px) {
-  .kd-thread { position:absolute; right:0; top:0; bottom:0; width:min(370px,92vw); flex-basis:auto; z-index:30;
+  .kd-thread { --kd-pane-width:min(370px,92%); position:absolute; right:0; top:0; bottom:0; flex-basis:auto; z-index:30;
     box-shadow:-12px 0 32px rgb(18 27 52 / 17%); }
   @supports (backdrop-filter:blur(1px)) {
     .kd-thread { background:var(--kd-glass); backdrop-filter:blur(18px) saturate(1.15); }
@@ -1042,17 +1038,24 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-motion-line { display:flex; align-items:center; justify-content:space-between; font-weight:600; }
 .kd-motion-hint { color:var(--kd-label-secondary); font-size:13px; line-height:1.6; font-weight:400; }
 .kd-motion-value { font-size:19px; color:var(--kd-brand-primary); font-variant-numeric:tabular-nums; }
-.kd-speed { position:relative; display:grid; align-items:center; height:44px; }
+.kd-speed { position:relative; display:grid; align-items:center; height:44px; margin-bottom:22px; }
 .kd-speed input { appearance:none; position:absolute; inset:0; margin:0; padding:0; border:0;
   width:100%; height:100%; opacity:0; touch-action:pan-y; cursor:pointer; }
 .kd-speed input::-webkit-slider-thumb { appearance:none; width:20px; height:20px; }
 .kd-speed input::-moz-range-thumb { width:20px; height:20px; border:none; }
-.kd-speed-rail { margin:0 10px; height:6px; background:var(--kd-border-l1); border-radius:8px; pointer-events:none; }
+.kd-speed-ticks { position:absolute; inset:14px 0 auto; display:flex; justify-content:space-between; color:var(--kd-label-secondary); }
+.kd-speed-ticks > span { position:relative; width:0; height:5px; }
+.kd-speed-ticks > span::before { content:''; position:absolute; width:1px; height:100%; background:currentColor; opacity:.5; }
+.kd-speed-ticks > span:nth-child(5n+1) { height:8px; }
+.kd-speed-ticks > span[data-selected] { color:var(--kd-brand-primary); height:9px; font-weight:700; }
+.kd-speed-ticks > span[data-selected]::before { width:3px; left:-1px; border-radius:2px; opacity:1; }
+.kd-speed-ticks span span { position:absolute; top:9px; transform:translateX(-50%); font-size:12px; white-space:nowrap; }
+.kd-speed-rail { position:relative; margin:0 10px; height:6px; background:var(--kd-border-l1); border-radius:8px; pointer-events:none; }
 .kd-speed-fill { position:relative; height:100%; background:var(--kd-brand-primary); border-radius:inherit; }
 .kd-speed-fill::after { content:''; position:absolute; right:-10px; top:-7px; box-sizing:border-box; width:20px; height:20px;
   background:white; border:2px solid var(--kd-brand-primary); border-radius:50%; box-shadow:0 1px 4px #152d3933;
   transition:transform 220ms cubic-bezier(.2,1.6,.4,1); }
-.kd-speed input:active + .kd-speed-rail .kd-speed-fill::after { transform:scale(1.25); transition:transform 100ms ease-out; }
+.kd-speed input[data-pressed] + .kd-speed-rail .kd-speed-fill::after { transform:scale(1.25); transition:transform 100ms ease-out; }
 .kd-speed input:focus-visible + .kd-speed-rail .kd-speed-fill::after { outline:2px solid var(--kd-brand-primary); outline-offset:3px; }
 .kd-page[data-motion-off~="cardOpen"] .kd-view { animation:none; }
 .kd-page[data-reduce-motion] *:not(.kd-switch *),
@@ -9533,9 +9536,9 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
     return newNode;
   }
   __name(addAfter, "addAfter");
-  function removeRange(list, node, count) {
+  function removeRange(list, node, count2) {
     var next = node.next;
-    for (var i = 0; i < count && next !== list.tail; i++) {
+    for (var i = 0; i < count2 && next !== list.tail; i++) {
       next = next.next;
     }
     node.next = next;
@@ -10398,7 +10401,7 @@ ${lines[index]}`;
   __name(createMarkdown, "createMarkdown");
 
   // ui/motion-policy.js
-  var motionDefaults = { reduced: false, cardOpen: true, cardClose: true, menuOpen: true, menuClose: true, speed: 1 };
+  var motionDefaults = { reduced: false, cardOpen: true, cardClose: true, menuOpen: true, menuClose: true, numbers: true, speed: 1 };
   var storageKey = "daily-question.motion.v1";
   function loadMotion(window) {
     const result = { ...motionDefaults };
@@ -10430,10 +10433,12 @@ ${lines[index]}`;
       watch(finish2) {
         media.addEventListener("change", finish2);
         page?.addEventListener("kd-reduce-motion", finish2);
+        if (action === "numbers") page?.addEventListener("kd-stop-numbers", finish2);
       },
       unwatch(finish2) {
         media.removeEventListener("change", finish2);
         page?.removeEventListener("kd-reduce-motion", finish2);
+        if (action === "numbers") page?.removeEventListener("kd-stop-numbers", finish2);
       }
     };
   }
@@ -10496,21 +10501,19 @@ ${lines[index]}`;
     slot.firstElementChild?.replaceChildren();
   }
   __name(finish, "finish");
-  function roll(slot, previous, next, sign, timing, policy, dragging) {
+  function roll(slot, previous, next, sign, timing, policy, drawGhost) {
     const live = slot.lastElementChild;
     const ghosts = slot.firstElementChild;
     const view = slot.ownerDocument.defaultView;
     const faces = /* @__PURE__ */ new Map();
-    const track = tracks.get(slot);
-    if (dragging && track?.scrubDirection === sign && track.effects[0].effect.getComputedTiming().progress < 0.4 && ![...ghosts.children].some((face) => face.dataset.glyph === next)) return;
-    if (track) {
+    if (tracks.has(slot)) {
       for (const face of [...ghosts.children, live]) {
         const digit = face === live ? previous : face.dataset.glyph;
         const style2 = view.getComputedStyle(face);
         const matrix = new view.DOMMatrixReadOnly(style2.transform === "none" ? void 0 : style2.transform);
         const em = parseFloat(style2.fontSize) || 1;
         const blur = parseFloat(style2.filter.slice(5)) || 0;
-        if (digit && (+style2.opacity > (dragging ? 1e-3 : 0) || digit === next)) {
+        if (digit && (+style2.opacity > 0 || digit === next)) {
           faces.set(digit, [0, -sign * matrix.m42 / em, matrix.a, Number(style2.opacity), blur / em]);
         }
       }
@@ -10523,6 +10526,7 @@ ${lines[index]}`;
       const face = entering ? live : slot.ownerDocument.createElement("span");
       if (!entering) {
         face.dataset.glyph = digit;
+        if (drawGhost) drawGhost(face, live, digit);
         ghosts.append(face);
       }
       const frames = digitFrames(entering ? digitIn : digitOut, sign, sample);
@@ -10532,25 +10536,25 @@ ${lines[index]}`;
     const complete = /* @__PURE__ */ __name(() => {
       if (tracks.get(slot)?.effects === effects) finish(slot);
     }, "complete");
-    tracks.set(slot, { effects, complete, policy, scrubDirection: dragging ? sign : void 0 });
+    tracks.set(slot, { effects, complete, policy });
     policy.watch(complete);
     effects[0].onfinish = complete;
     effects[0].oncancel = complete;
   }
   __name(roll, "roll");
-  function updateDigits(root, value, direction, dragging = false) {
+  function updateDigits(root, value, direction, drawGhost) {
     if (!root?.animate) return;
     const before = readings.get(root);
     if (before?.value === value) return;
-    const policy = motionPolicy(root);
+    const policy = motionPolicy(root, "numbers");
     const changed = [];
     const places = /* @__PURE__ */ new Map();
     const slots = [...root.querySelectorAll("[data-place]")];
-    const reset = !before || policy.reduced || before.places.size !== slots.length || slots.some((slot) => !before.places.has(slot.dataset.place)) || !root.getClientRects().length;
+    const reset = !before || policy.reduced || before.places.size !== slots.length && !root.classList.contains("kd-clock-face") || slots.some((slot) => !before.places.has(slot.dataset.place)) || !root.getClientRects().length;
     for (const slot of slots) {
       const key = slot.dataset.place;
       const previous = before?.places.get(key) || "";
-      const next = slot.lastElementChild.textContent;
+      const next = slot.lastElementChild.dataset.digit ?? slot.lastElementChild.textContent;
       places.set(key, next);
       if (reset) finish(slot);
       else if (previous !== next) changed.push({ slot, previous, next });
@@ -10558,8 +10562,8 @@ ${lines[index]}`;
     readings.set(root, { value, places });
     if (!changed.length) return;
     const sign = direction ?? (Number(value) > Number(before.value) ? 1 : -1);
-    const spreadFrames = dragging ? Math.min(2, changed.length - 1) : changed.length === 1 ? 0 : changed.length === 2 ? 7 : 10;
-    const spread = spreadFrames * 1e3 / 60;
+    const spreadFrames = changed.length === 1 ? 0 : changed.length === 2 ? 7 : 10;
+    const spread = spreadFrames * 1e3 / 60 * policy.scale;
     changed.forEach(({ slot, previous, next }, i) => {
       const delay = spread && !tracks.has(slot) ? spread * i / (changed.length - 1) : 0;
       roll(
@@ -10567,14 +10571,14 @@ ${lines[index]}`;
         previous,
         next,
         sign,
-        { duration: dragging ? 150 : digitDuration, delay, endDelay: spread - delay, easing: "linear", fill: "both" },
+        { duration: digitDuration * policy.scale, delay, endDelay: spread - delay, easing: "linear", fill: "both" },
         policy,
-        dragging
+        drawGhost
       );
     });
   }
   __name(updateDigits, "updateDigits");
-  function numeric(h2, value, width = 0, calendar = false, dragging = false) {
+  function numeric(h2, value, width = 0, calendar = false) {
     if (value == null) return value;
     const text = String(value);
     if (!/\d/.test(text)) return text;
@@ -10598,7 +10602,7 @@ ${lines[index]}`;
         {
           key: i,
           className: "kd-number",
-          ref: calendar ? void 0 : (node) => updateDigits(node, part, void 0, dragging)
+          ref: calendar ? void 0 : (node) => updateDigits(node, part)
         },
         places(field, -field.length),
         fraction && ".",
@@ -10612,7 +10616,6 @@ ${lines[index]}`;
   // ui/countdown.js
   var STORAGE = "daily-question.countdown.v1";
   var MODES = [["segments", "七段数显"], ["plain", "普通数显"]];
-  var SCROLL = [["down", "滚动"], ["none", "跳变"]];
   var UNITS = ["天", "时", "分", "秒"];
   function loadClock(window) {
     let saved;
@@ -10622,13 +10625,11 @@ ${lines[index]}`;
     }
     if (saved?.mode === "roll") return {
       enabled: saved.enabled !== false,
-      mode: "plain",
-      scroll: "down"
+      mode: "plain"
     };
     return {
       enabled: saved?.enabled !== false,
-      mode: MODES.some(([id]) => id === saved?.mode) ? saved.mode : "segments",
-      scroll: ["up", "down"].includes(saved?.scroll) ? "down" : "none"
+      mode: MODES.some(([id]) => id === saved?.mode) ? saved.mode : "segments"
     };
   }
   __name(loadClock, "loadClock");
@@ -10658,15 +10659,17 @@ ${lines[index]}`;
   __name(examStart, "examStart");
   function clockParts(at, now) {
     const total = Math.max(0, Math.ceil((at - now) / 1e3));
-    return [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60].map((value, i) => String(value).padStart(i === 0 ? 3 : 2, "0"));
+    const parts = [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
+    const first = parts.findIndex((value, i) => value > 0 || i === parts.length - 1);
+    return parts.map((value, i) => i === 0 ? String(value) : String(value).padStart(2, "0")).slice(first);
   }
   __name(clockParts, "clockParts");
   var SEGMENTS = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
   var BARS = ["M3 2H17", "M18 3V17", "M18 19V33", "M17 34H3", "M2 33V19", "M2 17V3", "M3 18H17"];
-  function createClockSettings(React, Dropdown) {
+  function createClockSettings(React) {
     const h2 = React.createElement;
     return /* @__PURE__ */ __name(function ClockSettings({ preferences = {}, onChange }) {
-      const { enabled = true, mode = "segments", scroll = "none" } = preferences;
+      const { enabled = true, mode = "segments" } = preferences;
       return h2(
         "section",
         { className: "kd-exam-card kd-manage-card kd-clock-settings", "aria-label": "实时倒计时" },
@@ -10683,19 +10686,21 @@ ${lines[index]}`;
               "aria-pressed": mode === id,
               onClick: /* @__PURE__ */ __name(() => onChange({ mode: id }), "onClick")
             }, label))
-          ),
-          mode === "plain" ? h2(Dropdown, {
-            className: "kd-select kd-clock-scroll",
-            "aria-label": "数字变化方式",
-            value: scroll,
-            onChange: /* @__PURE__ */ __name((event) => onChange({ scroll: event.target.value }), "onChange")
-          }, SCROLL.map(([id, label]) => h2("option", { key: id, value: id }, label))) : null
+          )
         ) : null,
         h2("p", { className: "kd-meta" }, enabled ? "首页倒计时精确到秒。未公布具体场次时，暂按北京时间 08:30 开考估算。" : "首页仍显示目标日期和剩余天数。")
       );
     }, "ClockSettings");
   }
   __name(createClockSettings, "createClockSettings");
+  function drawSegmentGhost(face, live, digit) {
+    const svg3 = live.firstElementChild.cloneNode(true);
+    Array.from(svg3.children).forEach((path, i) => {
+      path.setAttribute("opacity", SEGMENTS[digit].includes("abcdefg"[i]) ? 1 : 0.065);
+    });
+    face.append(svg3);
+  }
+  __name(drawSegmentGhost, "drawSegmentGhost");
   function createExamClock(React, window, useMediaQuery) {
     const { createElement: h2, useEffect, useLayoutEffect, useRef, useState } = React;
     function Digital({ digit }) {
@@ -10707,7 +10712,7 @@ ${lines[index]}`;
     }
     __name(Digital, "Digital");
     return /* @__PURE__ */ __name(function ExamClock({ target, preferences, reduced }) {
-      const { mode, scroll } = preferences;
+      const { mode } = preferences;
       const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
       const [now, setNow] = useState(Date.now);
       useEffect(() => {
@@ -10729,12 +10734,13 @@ ${lines[index]}`;
         };
       }, [target.at]);
       const values = clockParts(target.at, now);
-      const rolling = mode === "plain" && scroll === "down" && !reduce && !reduced;
+      const units = UNITS.slice(-values.length);
+      const rolling = !reduce && !reduced;
       const face = useRef(null);
       const digits = values.join("");
       useLayoutEffect(() => {
-        if (rolling) updateDigits(face.current, digits, -1);
-      }, [digits, rolling]);
+        if (rolling) updateDigits(face.current, digits, -1, mode === "segments" ? drawSegmentGhost : void 0);
+      }, [digits, rolling, mode]);
       const hint = (target.estimated ? "预计" : "") + "初试首场 · 北京时间 " + target.time;
       return h2(
         "section",
@@ -10742,17 +10748,17 @@ ${lines[index]}`;
         h2(
           "div",
           {
-            key: rolling ? scroll : mode,
+            key: mode + rolling,
             ref: face,
             className: "kd-clock-face",
             role: "timer",
             title: hint,
             "aria-live": "off",
-            "aria-label": hint + "，剩余" + values.map((v, i) => Number(v) + UNITS[i]).join("")
+            "aria-label": hint + "，剩余" + values.map((v, i) => Number(v) + units[i]).join("")
           },
           values.map((value, i) => h2(
             React.Fragment,
-            { key: i },
+            { key: units[i] },
             i ? h2("span", { className: "kd-clock-colon", "aria-hidden": true }) : null,
             h2(
               "span",
@@ -10766,17 +10772,13 @@ ${lines[index]}`;
                   {
                     className: "kd-clock-digit",
                     key: value.length - index,
-                    "data-place": rolling ? index - value.length - (3 - i) * 2 : void 0
+                    "data-place": rolling ? index - value.length - (values.length - 1 - i) * 2 : void 0
                   },
-                  mode === "segments" ? h2(Digital, { digit }) : rolling ? h2(
-                    React.Fragment,
-                    null,
-                    h2("span", { className: "kd-clock-old" }),
-                    h2("span", null, digit)
-                  ) : digit
+                  rolling ? h2("span", { className: "kd-clock-old" }) : null,
+                  h2("span", { "data-digit": digit }, mode === "segments" ? h2(Digital, { digit }) : digit)
                 ))
               ),
-              h2("span", { className: "kd-clock-unit" }, UNITS[i])
+              h2("span", { className: "kd-clock-unit" }, units[i])
             )
           ))
         )
@@ -10796,7 +10798,7 @@ ${lines[index]}`;
     const control = event.target.closest(controls);
     if (!control || control.type === "file") return;
     const scope = control.closest("[aria-modal=true],.kd-page");
-    if (scope) origins.set(scope, { control, rect: visibleRect(control) });
+    if (scope) origins.set(scope, control);
   }
   __name(rememberTrigger, "rememberTrigger");
   function visibleRect(node, { ignoreOpacity = false } = {}) {
@@ -10830,9 +10832,7 @@ ${lines[index]}`;
   __name(signature, "signature");
   function sourceFor(shell, explicit) {
     const scope = shell.parentElement.closest("[aria-modal=true],.kd-page");
-    const saved = origins.get(scope);
-    const original = explicit || saved?.control || shell.ownerDocument.activeElement;
-    const initial = original === saved?.control && shell.matches(".kd-thread") ? saved.rect : null;
+    const original = explicit || origins.get(scope) || shell.ownerDocument.activeElement;
     const label = signature(original);
     const region = original?.closest(".kd-thread,.kd-modal-foot,.kd-modal-body,.kd-settings-nav,.kd-main,.kd-nav,.kd-mobilebar");
     const nearby = ".kd-thread-head button,.kd-modal-head button,.kd-tab.is-active,.kd-nav-item.is-active,.kd-mobilebar .kd-select";
@@ -10845,7 +10845,7 @@ ${lines[index]}`;
     }
     __name(resolve, "resolve");
     return {
-      initial: initial || scope?.contains(original) && visibleRect(original),
+      initial: scope?.contains(original) && visibleRect(original),
       element: resolve,
       // A fallback location may guide the return, but never takes over the
       // trigger's label or hides an unrelated button in the background.
@@ -10960,7 +10960,6 @@ ${lines[index]}`;
   }
   __name(stopMotion, "stopMotion");
   function slideNotice(slot, opening, done) {
-    const view = slot.ownerDocument.defaultView;
     const policy = motionPolicy(slot);
     const from = flights.get(slot)?.progress() ?? (opening ? 0 : 1);
     stopMotion(slot);
@@ -10969,7 +10968,31 @@ ${lines[index]}`;
     const animation = slot.animate({
       gridTemplateRows: [from + "fr", opening ? "1fr" : "0fr"]
     }, { ...timing, fill: "both" });
-    const timer = view.setTimeout(finish2, timing.duration + 80);
+    watchSlide(slot, animation, timing.duration, policy, from, opening, done);
+  }
+  __name(slideNotice, "slideNotice");
+  function slideThread(node, source, opening, done = () => {
+  }) {
+    const policy = motionPolicy(node);
+    const from = flights.get(node)?.progress() ?? (opening ? 0 : 1);
+    stopMotion(node);
+    if (policy.reduced || !node.animate) return done();
+    const timing = opening ? { ...expand, easing: "cubic-bezier(.2,.75,.25,1)" } : collapse;
+    const duration = timing.duration * policy.scale;
+    const margin = /* @__PURE__ */ __name((amount) => "calc(" + (amount - 1) + " * var(--kd-pane-width))", "margin");
+    const animation = node.animate(
+      { marginRight: [margin(from), margin(opening ? 1 : 0)] },
+      { duration, easing: timing.easing, fill: "both" }
+    );
+    watchSlide(node, animation, duration, policy, from, opening, () => {
+      if (!opening) node.style.visibility = "hidden";
+      done();
+    });
+  }
+  __name(slideThread, "slideThread");
+  function watchSlide(slot, animation, duration, policy, from, opening, done) {
+    const view = slot.ownerDocument.defaultView;
+    const timer = view.setTimeout(finish2, duration + 80);
     function cancel() {
       flights.delete(slot);
       view.clearTimeout(timer);
@@ -10983,11 +11006,14 @@ ${lines[index]}`;
       done();
     }
     __name(finish2, "finish");
-    flights.set(slot, { cancel, progress: /* @__PURE__ */ __name(() => Math.min(1, animation.effect.getComputedTiming().progress ?? from), "progress") });
+    flights.set(slot, { cancel, progress: /* @__PURE__ */ __name(() => {
+      const progress = animation.effect.getComputedTiming().progress ?? 0;
+      return from + ((opening ? 1 : 0) - from) * progress;
+    }, "progress") });
     policy.watch(finish2);
     animation.onfinish = finish2;
   }
-  __name(slideNotice, "slideNotice");
+  __name(watchSlide, "watchSlide");
   function surface(node) {
     const { borderRadius, borderColor, backgroundColor, boxShadow } = node.ownerDocument.defaultView.getComputedStyle(node);
     return { borderRadius, borderColor, backgroundColor, boxShadow };
@@ -11851,7 +11877,7 @@ ${lines[index]}`;
   var MEMORY_PREVIEW_NOTE = "此功能仍在开发中。作答记录较少时，可能无法识别薄弱点。AI 给出的分析或知识点归并建议也可能不准确。";
   function createComponents(React, { window, rpc, Markdown, useMathJaxStatus }) {
     const Dropdown = createDropdown(React, window);
-    const ClockSettings = createClockSettings(React, Dropdown);
+    const ClockSettings = createClockSettings(React);
     const { createElement: h2, useState, useEffect, useRef, useMemo, useCallback, useId } = React;
     const useLayoutEffect = React.useLayoutEffect ?? useEffect;
     const inert = inertAttribute(React);
@@ -12566,7 +12592,7 @@ ${lines[index]}`;
               next?.focus();
             }, "onKeyDown")
           },
-          items.map(([value, label, count]) => h2("button", {
+          items.map(([value, label, count2]) => h2("button", {
             key: value,
             type: "button",
             role: "tab",
@@ -12578,7 +12604,7 @@ ${lines[index]}`;
             disabled: value === "today" && todayDisabled,
             onFocus: /* @__PURE__ */ __name(() => setFocusedTab(value), "onFocus"),
             onClick: /* @__PURE__ */ __name(() => onPick(value), "onClick")
-          }, label, count ? h2("span", { className: "kd-tab-count" }, numeric(h2, count, 2)) : null))
+          }, label, count2 ? h2("span", { className: "kd-tab-count" }, numeric(h2, count2, 2)) : null))
         ),
         h2(
           "div",
@@ -13015,7 +13041,7 @@ ${lines[index]}`;
       return h2(tag, { ref, className: "kd-list-summary" + (truncated ? " is-truncated" : "") }, h2(Markdown, { text, inline }));
     }
     __name(QuestionPreview, "QuestionPreview");
-    function usePanel(active, trigger) {
+    function usePanel(active, trigger, animate = move) {
       const pane = useRef(null);
       const origin = useRef(null);
       const [retained, retain] = useState(false);
@@ -13031,11 +13057,11 @@ ${lines[index]}`;
           node.style.visibility = "";
           retain(true);
           origin.current = sourceFor(node, trigger?.current);
-          move(node, origin.current, true);
+          animate(node, origin.current, true);
         } else if (origin.current) {
           const restore = node.contains(node.ownerDocument.activeElement);
           node.inert = true;
-          move(node, origin.current, false, () => {
+          animate(node, origin.current, false, () => {
             const focused = node.ownerDocument.activeElement;
             if (restore && (node.contains(focused) || focused === node.ownerDocument.body)) origin.current.focus();
             retain(false);
@@ -13203,7 +13229,7 @@ ${lines[index]}`;
           setSending(false);
         }
       }, [onSend]);
-      const pane = usePanel(active, trigger);
+      const pane = usePanel(active, trigger, slideThread);
       if (!pane) return null;
       const rows = [];
       for (const message of messages2) {
@@ -14706,36 +14732,120 @@ ${lines[index]}`;
   __name(createComponents, "createComponents");
 
   // ui/motion-settings.js
+  var count = 30;
+  var stops = Array.from({ length: count + 1 }, (_2, i) => 0.5 + i / 20);
+  var indexOfSpeed = /* @__PURE__ */ __name((speed) => Math.round((speed - 0.5) * 20), "indexOfSpeed");
+  function snapIndex(index, position) {
+    while (index < count && position >= index + 0.7) index++;
+    while (index > 0 && position <= index - 0.7) index--;
+    return index;
+  }
+  __name(snapIndex, "snapIndex");
   function createMotionSettings(React, window, useMediaQuery, { Modal, Btn }) {
     const { createElement: h2, useRef, useLayoutEffect } = React;
-    return /* @__PURE__ */ __name(function MotionSettings({ value, onChange }) {
-      const system = useMediaQuery("(prefers-reduced-motion: reduce)");
-      const reduced = system || value.reduced;
+    function SpeedSlider({ speed, onChange }) {
       const fill = useRef(null);
       const pointer = useRef(null);
-      const dragging = useRef(false);
-      const change = /* @__PURE__ */ __name((key, next) => onChange({ ...value, [key]: next }), "change");
-      const toggle2 = /* @__PURE__ */ __name((key, label) => settingSwitch(h2, label, value[key], (next) => change(key, next)), "toggle");
+      const index = indexOfSpeed(speed);
+      const snap = useRef(false);
       useLayoutEffect(() => {
         const bar = fill.current;
-        const target = (value.speed - 0.5) / 1.5 * 100 + "%";
-        if (!reduced && bar.style.width === target) return;
+        const target = index / count * 100 + "%";
         const from = bar.style.width && window.getComputedStyle(bar).width;
         for (const effect of bar.getAnimations()) effect.cancel();
         bar.style.width = target;
-        if (from && !reduced && !dragging.current && from !== window.getComputedStyle(bar).width) {
-          bar.animate(
-            [{ width: from }, { width: bar.style.width }],
-            { duration: 300, easing: "cubic-bezier(.2,.75,.25,1)" }
-          );
+        if (from && from !== window.getComputedStyle(bar).width) {
+          bar.animate([{ width: from }, { width: target }], snap.current ? { duration: 100, easing: "cubic-bezier(.12,.9,.22,1)" } : { duration: 300, easing: "cubic-bezier(.2,.75,.25,1)" });
         }
-      }, [value.speed, reduced]);
-      function release() {
+        snap.current = false;
+      }, [index]);
+      function position(event) {
+        const box = event.currentTarget.getBoundingClientRect();
+        return Math.max(0, Math.min(count, (event.clientX - box.left - 10) * count / Math.max(1, box.width - 20)));
+      }
+      __name(position, "position");
+      function press(event) {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        const input = event.currentTarget;
+        input.focus({ preventScroll: true });
+        input.setPointerCapture(event.pointerId);
+        input.dataset.pressed = "";
+        const next = Math.round(position(event));
+        pointer.current = { id: event.pointerId, index: next };
+        if (next !== index) onChange(stops[next]);
+      }
+      __name(press, "press");
+      function drag(event) {
+        const current = pointer.current;
+        if (!current || current.id !== event.pointerId) return;
+        const next = snapIndex(current.index, position(event));
+        if (next === current.index) return;
+        current.index = next;
+        snap.current = true;
+        onChange(stops[next]);
+      }
+      __name(drag, "drag");
+      function release(event) {
+        if (pointer.current?.id !== event.pointerId) return;
+        delete event.currentTarget.dataset.pressed;
         pointer.current = null;
-        dragging.current = false;
       }
       __name(release, "release");
-      const speed = value.speed.toFixed(2);
+      const text = speed.toFixed(2);
+      return h2(
+        "div",
+        { className: "kd-motion-group" },
+        h2(
+          "div",
+          { className: "kd-motion-line" },
+          "动效速度",
+          h2("span", { className: "kd-motion-value", "aria-hidden": true }, numeric(h2, text), "×")
+        ),
+        h2(
+          "div",
+          { className: "kd-speed" },
+          h2("input", {
+            type: "range",
+            min: 0.5,
+            max: 2,
+            step: 0.05,
+            value: speed,
+            "aria-label": "动效速度",
+            "aria-valuetext": text + " 倍",
+            onPointerDown: press,
+            onPointerMove: drag,
+            onPointerUp: release,
+            onPointerCancel: release,
+            onLostPointerCapture: release,
+            onChange: /* @__PURE__ */ __name((event) => {
+              if (!pointer.current) onChange(event.target.valueAsNumber);
+            }, "onChange")
+          }),
+          h2(
+            "div",
+            { className: "kd-speed-rail" },
+            h2("div", { className: "kd-speed-fill", ref: fill }),
+            h2(
+              "div",
+              { className: "kd-speed-ticks", "aria-hidden": true },
+              stops.map((n, i) => h2(
+                "span",
+                { key: i, "data-selected": i === index ? "" : void 0 },
+                i % 10 === 0 ? h2("span", null, n + "×") : null
+              ))
+            )
+          )
+        ),
+        h2("div", { className: "kd-motion-hint" }, "每档 0.05×，1× 为默认速度。倍率同时调整卡片、菜单、追问侧栏和数字滚动的速度。")
+      );
+    }
+    __name(SpeedSlider, "SpeedSlider");
+    return /* @__PURE__ */ __name(function MotionSettings({ value, onChange }) {
+      const system = useMediaQuery("(prefers-reduced-motion: reduce)");
+      const reduced = system || value.reduced;
+      const change = /* @__PURE__ */ __name((key, next) => onChange({ ...value, [key]: next }), "change");
+      const toggle2 = /* @__PURE__ */ __name((key, label) => settingSwitch(h2, label, value[key], (next) => change(key, next)), "toggle");
       return h2(
         Modal,
         {
@@ -14750,53 +14860,24 @@ ${lines[index]}`;
             "div",
             { className: "kd-motion-group" },
             settingSwitch(h2, "减少动效", reduced, (next) => change("reduced", next), system),
-            h2("div", { className: "kd-motion-hint" }, system ? "系统已开启减少动效。关闭系统选项后，将恢复本页偏好。" : "开启后，卡片、菜单和数字直接切换，保留下方设置。")
+            h2("div", { className: "kd-motion-hint" }, system ? "系统已开启减少动效。关闭系统选项后，将恢复本页偏好。" : reduced ? "已保留其他动效设置，关闭后恢复。" : "开启后，界面和数字直接切换，保留下方设置。")
           ),
-          h2(
-            "div",
-            { className: "kd-motion-groups" },
-            h2("div", { className: "kd-motion-group" }, toggle2("cardOpen", "卡片展开"), toggle2("cardClose", "卡片收回")),
-            h2("div", { className: "kd-motion-group" }, toggle2("menuOpen", "下拉菜单展开"), toggle2("menuClose", "下拉菜单收回"))
-          ),
-          h2(
-            "div",
-            { className: "kd-motion-group" },
+          !reduced && h2(
+            React.Fragment,
+            null,
             h2(
               "div",
-              { className: "kd-motion-line" },
-              "动效速度",
-              h2("span", { className: "kd-motion-value", "aria-hidden": true }, numeric(h2, speed, 0, false, dragging.current), "×")
+              { className: "kd-motion-groups" },
+              h2("div", { className: "kd-motion-group" }, toggle2("cardOpen", "卡片展开"), toggle2("cardClose", "卡片收回")),
+              h2("div", { className: "kd-motion-group" }, toggle2("menuOpen", "下拉菜单展开"), toggle2("menuClose", "下拉菜单收回"))
             ),
             h2(
               "div",
-              { className: "kd-speed" },
-              h2("input", {
-                type: "range",
-                min: 0.5,
-                max: 2,
-                step: 0.05,
-                value: value.speed,
-                "aria-label": "动效速度",
-                "aria-valuetext": speed + " 倍",
-                onPointerDown: /* @__PURE__ */ __name((event) => {
-                  if (!event.isPrimary || event.button !== 0) return;
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  pointer.current = event.clientX;
-                }, "onPointerDown"),
-                onPointerMove: /* @__PURE__ */ __name((event) => {
-                  if (!event.isPrimary || pointer.current == null || dragging.current || Math.abs(event.clientX - pointer.current) < 2) return;
-                  dragging.current = true;
-                  for (const effect of fill.current.getAnimations()) effect.cancel();
-                }, "onPointerMove"),
-                onLostPointerCapture: release,
-                onPointerUp: release,
-                onPointerCancel: release,
-                onChange: /* @__PURE__ */ __name((event) => change("speed", event.target.valueAsNumber), "onChange")
-              }),
-              h2("div", { className: "kd-speed-rail" }, h2("div", { className: "kd-speed-fill", ref: fill }))
+              { className: "kd-motion-group" },
+              toggle2("numbers", "数字滚动"),
+              h2("div", { className: "kd-motion-hint" }, "适用于倒计时、进度、统计等全局数字变化。")
             ),
-            h2("div", { className: "kd-motion-line kd-motion-hint" }, h2("span", null, "0.5×"), h2("span", null, "2×")),
-            h2("div", { className: "kd-motion-hint" }, "仅调整卡片和下拉菜单的开合速度，1× 为默认速度。")
+            h2(SpeedSlider, { speed: value.speed, onChange: /* @__PURE__ */ __name((speed) => change("speed", speed), "onChange") })
           )
         )
       );
@@ -16186,6 +16267,37 @@ ${lines[index]}`;
     const MotionSettings = createMotionSettings(React, window, useMediaQuery, components);
     const ExamClock = createExamClock(React, window, useMediaQuery);
     const QuestionExportPanel = createQuestionExportPanel(React, { window, rpc, Btn, Modal, QuestionPreview });
+    function elapsedLabel(seconds) {
+      const minutes = seconds >= 60 ? Math.floor(seconds / 60) + " 分 " : "";
+      return h2(
+        "span",
+        { className: "kd-generation-elapsed", role: "timer" },
+        numeric(h2, "本阶段已用 " + minutes + seconds % 60 + " 秒", 2, true)
+      );
+    }
+    __name(elapsedLabel, "elapsedLabel");
+    function StageElapsed({ initialMs }) {
+      const [origin] = useState(() => Date.now() - initialMs);
+      const [seconds, setSeconds] = useState(() => Math.floor(initialMs / 1e3));
+      useEffect(() => {
+        let timer;
+        const tick = /* @__PURE__ */ __name(() => {
+          window.clearTimeout(timer);
+          if (window.document.hidden) return;
+          const elapsed = Math.max(0, Date.now() - origin);
+          setSeconds(Math.floor(elapsed / 1e3));
+          timer = window.setTimeout(tick, 1e3 - elapsed % 1e3);
+        }, "tick");
+        tick();
+        window.document.addEventListener("visibilitychange", tick);
+        return () => {
+          window.clearTimeout(timer);
+          window.document.removeEventListener("visibilitychange", tick);
+        };
+      }, [origin]);
+      return elapsedLabel(seconds);
+    }
+    __name(StageElapsed, "StageElapsed");
     function watchDayChange(snapshot, onSnapshot, load = () => rpc("bootstrap", { practiceOnly: true })) {
       let timer, stopped = false, checking = false;
       const schedule = /* @__PURE__ */ __name((retry = false) => {
@@ -17216,6 +17328,9 @@ ${lines[index]}`;
       useScrollEffect(() => {
         if (motion.reduced) pageRef.current?.dispatchEvent(new window.Event("kd-reduce-motion"));
       }, [motion.reduced]);
+      useScrollEffect(() => {
+        if (!motion.numbers) pageRef.current?.dispatchEvent(new window.Event("kd-stop-numbers"));
+      }, [motion.numbers]);
       const noSubjects = !boot?.settings?.subjects?.length;
       const mainContent = (() => {
         if (error) {
@@ -17249,10 +17364,10 @@ ${lines[index]}`;
         }
         if (!subjectVisible) return null;
         if (busy === "daily-complete" || busy === "daily" && !question && (!fail || dailyProgress)) {
-          const { percent = 0, label = "正在连接出题服务", elapsedSeconds, modelState } = dailyProgress || {};
+          const { percent = 0, label = "正在连接出题服务", startedAt, elapsedMs, elapsedSeconds, modelState } = dailyProgress || {};
           const completed = busy === "daily-complete";
           const value = completed ? 100 : percent;
-          const elapsed = Number.isInteger(elapsedSeconds) ? `${elapsedSeconds >= 60 ? `${Math.floor(elapsedSeconds / 60)} 分 ` : ""}${elapsedSeconds % 60} 秒` : "";
+          const elapsed = Number.isFinite(startedAt) && Number.isFinite(elapsedMs) ? h2(StageElapsed, { key: startedAt, initialMs: elapsedMs }) : Number.isInteger(elapsedSeconds) ? elapsedLabel(elapsedSeconds) : null;
           return h2(
             "div",
             { className: "kd-loading kd-generation" },
@@ -17275,7 +17390,7 @@ ${lines[index]}`;
                 "div",
                 { className: "kd-generation-details kd-meta" },
                 modelState ? h2("span", { role: "status" }, modelState === "receiving" ? "正在接收模型输出" : "等待模型返回") : null,
-                elapsed ? h2("span", { className: "kd-generation-elapsed" }, numeric(h2, `本阶段已用 ${elapsed}`, 2, true)) : null
+                elapsed
               ) : null
             ),
             progressRequest !== null && progressUnavailable === progressRequest ? h2(
@@ -17669,7 +17784,7 @@ ${lines[index]}`;
                   boot?.today ? h2("div", { className: "kd-sub" }, numeric(h2, formatDate(boot.today), 0, true)) : null
                 )
               ),
-              target ? h2(ExamClock, { target, preferences: clock, reduced: motion.reduced }) : null,
+              target ? h2(ExamClock, { target, preferences: clock, reduced: motion.reduced || !motion.numbers }) : null,
               boot ? h2(CountdownLines, { countdown: boot.countdown }) : null
             )
           ),
@@ -17951,7 +18066,7 @@ ${lines[index]}`;
           return void 0;
         }, "daily-question.styles");
         ctx.effect(() => {
-          const stops = [
+          const stops2 = [
             slots.inject("sidebar.panellist", () => slots.register({
               name: "sidebar.panellist",
               id: "daily-question",
@@ -17964,7 +18079,7 @@ ${lines[index]}`;
             }, Page))
           ];
           return () => {
-            for (const stop of stops.reverse()) {
+            for (const stop of stops2.reverse()) {
               try {
                 stop?.();
               } catch (error) {

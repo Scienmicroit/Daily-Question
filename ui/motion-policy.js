@@ -1,4 +1,4 @@
-export const motionDefaults = { reduced: false, cardOpen: true, cardClose: true, menuOpen: true, menuClose: true, speed: 1 }
+export const motionDefaults = { reduced: false, cardOpen: true, cardClose: true, menuOpen: true, menuClose: true, numbers: true, speed: 1 }
 const storageKey = 'daily-question.motion.v1'
 
 export function loadMotion(window) {
@@ -28,10 +28,12 @@ export function motionPolicy(node, action) {
     watch(finish) {
       media.addEventListener('change', finish)
       page?.addEventListener('kd-reduce-motion', finish)
+      if (action === 'numbers') page?.addEventListener('kd-stop-numbers', finish)
     },
     unwatch(finish) {
       media.removeEventListener('change', finish)
       page?.removeEventListener('kd-reduce-motion', finish)
+      if (action === 'numbers') page?.removeEventListener('kd-stop-numbers', finish)
     },
   }
 }

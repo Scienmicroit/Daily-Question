@@ -1,7 +1,7 @@
 import { numeric } from './numeric.js'
 import { createClockSettings } from './countdown.js'
 import { createDropdown } from './dropdown.js'
-import { lockDialog, move, panelSource, transitionPanel, slideNotice, sourceFor, stopMotion } from './motion.js'
+import { lockDialog, move, panelSource, transitionPanel, slideNotice, slideThread, sourceFor, stopMotion } from './motion.js'
 import { T, formatDate, formatDateTime, formatClock, methodLabel, statusLabel, isChoiceType, newAttemptId, inertAttribute } from './common.js'
 import { STUDY_FILE_ACCEPT, readStudyFile } from './import-file.js'
 import { typeLabel } from '../lib/paper-types.js'
@@ -12,7 +12,7 @@ const MEMORY_PREVIEW_NOTE = '此功能仍在开发中。作答记录较少时，
 
 export function createComponents(React, { window, rpc, Markdown, useMathJaxStatus }) {
   const Dropdown = createDropdown(React, window)
-  const ClockSettings = createClockSettings(React, Dropdown)
+  const ClockSettings = createClockSettings(React)
   const { createElement: h, useState, useEffect, useRef, useMemo, useCallback, useId } = React
   const useLayoutEffect = React.useLayoutEffect ?? useEffect
   const inert = inertAttribute(React)
@@ -872,7 +872,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
     return h(tag, { ref, className: 'kd-list-summary' + (truncated ? ' is-truncated' : '') }, h(Markdown, { text, inline }))
   }
 
-  function usePanel(active, trigger) {
+  function usePanel(active, trigger, animate = move) {
     const pane = useRef(null)
     const origin = useRef(null)
     const [retained, retain] = useState(false)
@@ -888,11 +888,11 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
         node.style.visibility = ''
         retain(true)
         origin.current = sourceFor(node, trigger?.current)
-        move(node, origin.current, true)
+        animate(node, origin.current, true)
       } else if (origin.current) {
         const restore = node.contains(node.ownerDocument.activeElement)
         node.inert = true
-        move(node, origin.current, false, () => {
+        animate(node, origin.current, false, () => {
           const focused = node.ownerDocument.activeElement
           if (restore && (node.contains(focused) || focused === node.ownerDocument.body)) origin.current.focus()
           retain(false)
@@ -1013,7 +1013,7 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
       }
     }, [onSend])
 
-    const pane = usePanel(active, trigger)
+    const pane = usePanel(active, trigger, slideThread)
     if (!pane) return null
     const rows = []
     for (const message of messages) {
