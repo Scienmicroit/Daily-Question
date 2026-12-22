@@ -87,7 +87,7 @@ check('窗口内每个年份的初试都还没结束', yearOptions('2026-11-04')
 const SystemDate = Date
 for (const [day, expected] of [[1, 2027], [20, 2027], [21, 2028]]) {
   globalThis.Date = class extends SystemDate {
-    constructor(...args) { super(...(args.length ? args : [2026, 11, day, 12])) }
+    constructor(...args) { super(...(args.length ? args : [SystemDate.UTC(2026, 11, day, 4)])) }
   }
   try {
     check(`12 月 ${day} 日初始化默认 ${expected} 考研`, emptyData().settings.targetYear === expected)
@@ -373,7 +373,7 @@ check('旧自定义科目保留独立参考考试身份',
 const olderStore = new Store(join(tmpRoot, 'missing-target'))
 await olderStore.write({ examDates: verifiedDates })
 globalThis.Date = class extends SystemDate {
-  constructor(...args) { super(...(args.length ? args : [2026, 11, 21, 12])) }
+  constructor(...args) { super(...(args.length ? args : [SystemDate.UTC(2026, 11, 21, 4)])) }
 }
 try {
   check('已有核验日期但未设置目标年份时，按核验日期选默认届次', (await new Store(olderStore.dir).read()).settings.targetYear === 2027)

@@ -12,6 +12,7 @@ const { outputFiles } = await build({
       import { createRoot } from 'react-dom/client'
       import { createClient } from './ui/app.js'
       import { numeric } from './ui/numeric.js'
+      import { addDays, computeCountdown, examToday, resolveExamDate, yearOptions } from './lib/exam-dates.js'
       import { flushSync } from 'react-dom'
       if (window.numericTest) {
         const root = createRoot(document.getElementById('digits'))
@@ -22,6 +23,17 @@ const { outputFiles } = await build({
       const memory = { enabled: false, reinforce: false }
       const fetch = async (_, options) => {
         const { op, args } = JSON.parse(options.body)
+        if (op === 'bootstrap' && window.examDates) {
+          const today = examToday()
+          const years = yearOptions(today, window.examDates)
+          const examInfo = resolveExamDate(years[0], window.examDates, today)
+          const midnight = addDays(today, 1) + 'T00:00:00+08:00'
+          return { ok: true, json: async () => ({ ok: true, result: {
+            ...boot, today, now: new Date().toISOString(), nextDayAt: midnight,
+            yearOptions: years, settings: { subjects: [], targetYear: years[0] },
+            examInfo, countdown: computeCountdown(years[0], examInfo, today),
+          } }) }
+        }
         if (op === 'saveMemoryPreferences') {
           await new Promise(resolve => setTimeout(resolve, 60))
           if (window.saveFailure) {
@@ -130,6 +142,59 @@ try {
   assert.equal(await clock.locator('.kd-clock-colon').count(), 1)
   assert.equal(await clock.locator('button,select').count(), 0)
   assert.equal(await clock.evaluate(el => getComputedStyle(el, '::after').width), '1px')
+  // Keep one page open through the first midnight, the first session and the final midnight.
+  const exam = await browser.newPage({ viewport: { width: 1150, height: 760 }, timezoneId: 'America/New_York' })
+  exam.setDefaultTimeout(4000)
+  exam.on('pageerror', error => errors.push(error))
+  await exam.clock.install({ time: new Date('2026-12-18T23:59:50+08:00') })
+  await exam.clock.pauseAt(new Date('2026-12-18T23:59:58+08:00'))
+  await exam.setContent('<style>html,body,#root{height:100%;margin:0}</style><div id="root"></div>')
+  await exam.evaluate(() => { window.examDates = { 2027: { status: 'official', date: '2026-12-19', endDate: '2026-12-20' } } })
+  await exam.addScriptTag({ content: outputFiles[0].text })
+  const summary = exam.locator('.kd-cd-lines')
+  const live = exam.locator('.kd-clock')
+  await live.waitFor()
+  assert.equal(await live.locator('.kd-clock-approx').count(), 0)
+  assert.equal(await exam.locator('.kd-header-top > .kd-clock').count(), 1)
+  assert(await live.evaluate(el => Math.abs(el.getBoundingClientRect().right -
+    el.firstElementChild.getBoundingClientRect().right - 20) < 1))
+  await exam.clock.fastForward(2000)
+  await summary.locator('.kd-clock').waitFor()
+  assert.equal(await live.count(), 1)
+  assert.equal(await summary.locator('.kd-cd-days').count(), 0)
+  assert.equal(await live.evaluate(el => getComputedStyle(el, '::after').content), 'none')
+  await exam.clock.fastForward(30_599_000)
+  await exam.waitForFunction(() => document.querySelector('.kd-clock-face')?.ariaLabel.endsWith('剩余1秒'))
+  await exam.clock.fastForward(1000)
+  await exam.locator('.kd-cd-started').waitFor()
+  assert.equal(await summary.textContent(), '2027考研已开考')
+  assert.equal(await live.count(), 0)
+  await exam.clock.fastForward(39.5 * 3600_000 - 1000)
+  assert.equal(await summary.textContent(), '2027考研已开考')
+  await exam.clock.fastForward(1000)
+  await live.locator('.kd-clock-approx').waitFor()
+  assert.match(await summary.textContent(), /2028/)
+  // Move across the three-to-two digit boundary without changing the smaller units.
+  const hundred = Date.parse('2027-12-18T08:30:00+08:00') - 100 * 86400_000
+  await exam.clock.fastForward(hundred - await exam.evaluate(() => Date.now()))
+  await exam.waitForFunction(() => document.querySelector('.kd-clock-face')?.ariaLabel.includes('剩余100天'))
+  await exam.evaluate(() => document.querySelector('.kd-page').dispatchEvent(new Event('kd-stop-numbers')))
+  const marker = live.locator('.kd-clock-approx')
+  const originalX = (await marker.boundingBox()).x
+  await exam.clock.fastForward(86400_000)
+  await exam.waitForFunction(() => document.querySelector('.kd-clock-face')?.ariaLabel.includes('剩余99天'))
+  const onChange = await live.evaluate(el => {
+    const day = el.querySelector('.kd-clock-digits')
+    for (const a of el.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 0 }
+    const delays = selector => [...day.querySelectorAll(selector)].map(n => n.getAnimations()[0].effect.getTiming().delay)
+    return { x: day.querySelector('.kd-clock-approx').getBoundingClientRect().x,
+      old: delays('[data-glyph]'), next: delays('[data-digit]') }
+  })
+  assert(Math.abs(onChange.x - originalX) < .1)
+  assert.deepEqual(onChange.old, [0, 80, 160])
+  assert.deepEqual(onChange.next, [0, 120])
+  await exam.close()
+
   const sample = await page.evaluate(() => {
     const root = document.getElementById('digits')
     const live = () => [...root.querySelectorAll('.kd-place > span:last-child')]
@@ -154,7 +219,9 @@ try {
     window.reading('131 天')
     const up = live()[2].getAnimations()[0].effect.getKeyframes()[0].transform
     window.reading('1000 天')
-    const reflow = root.getAnimations({ subtree: true }).length
+    const resized = root.getAnimations({ subtree: true })
+    const reflow = resized.length
+    for (const a of resized) a.finish()
     window.reading('1111 天')
     const triple = live().flatMap(el => el.getAnimations().map(a => a.effect.getTiming().delay))
     return { initial, delays, down, up, before, after, resumed, current, reflow, triple }
@@ -164,11 +231,76 @@ try {
   assert.deepEqual(sample.delays.map(frames), [0, 7])
   assert.deepEqual(sample.triple.map(frames), [0, 5, 10])
   assert.deepEqual(sample.resumed, [0, 0])
-  assert.equal(sample.reflow, 0)
+  assert(sample.reflow > 0)
   assert.match(sample.down, /translateY\(-0.44em\)/)
   assert.match(sample.up, /translateY\(0.44em\)/)
   assert.deepEqual(sample.before, sample.after)
   assert.equal(sample.current, '120 天')
+  // MOT-003: old and new integers have independent delays and share an end time.
+  const widths = await page.evaluate(() => {
+    const root = document.getElementById('digits')
+    const animations = () => root.getAnimations({ subtree: true })
+    const glyphs = () => [...root.querySelectorAll('.kd-place > span:last-child')]
+    const finish = () => animations().forEach(a => a.finish())
+    const seek = ms => animations().forEach(a => { a.pause(); a.currentTime = ms })
+    const rects = () => glyphs().map(el => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return [x, y, width, height]
+    })
+    const timing = el => el.getAnimations().map(a => Math.round(a.effect.getTiming().delay))
+    const cases = []
+    for (const [from, to] of [['100','10'], ['100','99'], ['99','100'], ['67','1242'], ['2346','3'], ['123','13']]) {
+      window.reading(from)
+      finish()
+      window.reading(to)
+      const outgoing = [...root.querySelectorAll('[data-glyph]')]
+      const data = { from, to, exit: outgoing.map(el => el.dataset.glyph).join(''),
+        out: outgoing.flatMap(timing), enter: glyphs().flatMap(el => el.getAnimations().filter(a =>
+          a.effect.getKeyframes()[0].transform || a.effect.getKeyframes()[0]['--kd-digit-y']).map(a => Math.round(a.effect.getTiming().delay))),
+        end: Math.round(Math.max(...animations().map(a => a.effect.getComputedTiming().endTime))) }
+      seek(data.end)
+      const last = rects()
+      root.dispatchEvent(new Event('kd-stop-numbers'))
+      data.stable = root.textContent === to && !animations().length && !root.querySelector('[data-glyph]') &&
+        JSON.stringify(last) === JSON.stringify(rects())
+      cases.push(data)
+    }
+    const shifts = []
+    for (const align of ['left', 'center', 'right']) {
+      root.querySelector('.kd-integer').style.textAlign = align
+      window.reading('100')
+      finish()
+      const [[x,, step]] = rects()
+      window.reading('10')
+      seek(150)
+      const mid = rects()[0][0]
+      shifts.push((mid - x) / step)
+      window.reading('100')
+      seek(0)
+      if (Math.abs(rects()[0][0] - mid) > .05) throw new Error('Jump on reversal')
+      root.dispatchEvent(new Event('kd-reduce-motion'))
+      if (animations().length || root.textContent !== '100') throw new Error('Stale digits')
+    }
+    window.reading('9.25 米')
+    finish()
+    const fractionX = rects().at(-1)[0]
+    root.dataset.motionSpeed = '2'
+    window.reading('10.25 米')
+    const decimal = { x: rects().at(-1)[0] - fractionX, moving: glyphs().slice(2).flatMap(timing),
+      end: Math.max(...animations().map(a => a.effect.getComputedTiming().endTime)) }
+    delete root.dataset.motionSpeed
+    return { cases, shifts, decimal }
+  })
+  for (const [i, [exit, out, enter, end]] of [
+    ['0', [0], [], 600], ['100', [0, 80, 160], [0, 120], 720], ['99', [0, 120], [0, 80, 160], 760],
+    ['67', [0, 120], [0, 53, 107, 160], 760], ['2346', [0, 53, 107, 160], [0], 600], ['2', [0], [], 600],
+  ].entries()) {
+    const { from, to, ...actual } = widths.cases[i]
+    assert.deepEqual(actual, { exit, out, enter, end, stable: true }, from + ' → ' + to + ' ' + JSON.stringify(actual))
+  }
+  widths.shifts.forEach((cells, i) => assert(Math.abs(cells - i * .26) < .005))
+  assert.deepEqual(widths.decimal, { x: 0, moving: [], end: 360 })
+
   await source.click()
   await settled(dialog)
   async function checkPath(root, from, to, duration) {

@@ -150,6 +150,9 @@ try {
       const { startedAt, elapsedMs, ...writer } = (await callDaily('dailyProgress')).progress
       assert(Number.isInteger(startedAt) && elapsedMs >= 0 && elapsedMs < 1000)
       assert.deepEqual(writer, { percent: 20, label: '正在生成题目', elapsedSeconds: 0, modelState: 'waiting' })
+      const transaction = service.store.transaction.bind(service.store)
+      let writes = 0
+      service.store.transaction = run => { writes++; return transaction(run) }
       let previousPercent = 20
       for (const chunk of writerOutput) {
         chunk.release.resolve()
@@ -165,6 +168,8 @@ try {
         const { progress } = await peer.dailyProgress('math1')
         return progress?.percent === previousPercent && progress.modelState === 'receiving'
       })
+      service.store.transaction = transaction
+      assert.equal(writes, 0, '跨实例同步进度无需抢占主库锁')
       const systemNow = Date.now
       try {
         Date.now = () => systemNow() + 3500

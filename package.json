@@ -1,6 +1,6 @@
 {
   "name": "daily-question",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "private": false,
   "type": "module",
   "description": "考研每日一题 — DSH 插件：每科每天一道独立校验过的考研题，含倒计时、错题本、收藏与按题隔离的追问。",
@@ -53,7 +53,8 @@
     "CHANGELOG.md",
     "lib/*.js",
     "vendor/mathjax",
-    "vendor/lxgw-wenkai",
+    "vendor/lxgw-wenkai/*.woff2",
+    "vendor/lxgw-wenkai/OFL.txt",
     "vendor/refractor/LICENSE"
   ],
   "dsh": {

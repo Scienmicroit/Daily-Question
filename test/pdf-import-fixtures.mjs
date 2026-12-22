@@ -40,6 +40,7 @@ export async function pdfImportFixtures() {
   const raster = PNG.sync.read(Buffer.from(await renderPdfImportPage(makeImportPdf([{ lines: secondPage }]), 1)))
   return {
     scanned: makeImportPdf([{ raster }]),
+    doubleScan: makeImportPdf([{ raster }, { raster }]),
     mixed: makeImportPdf([{ lines: firstPage }, { raster }]),
   }
 }

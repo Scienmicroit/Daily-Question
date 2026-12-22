@@ -7,6 +7,7 @@ const result = await build({
   absWorkingDir: fileURLToPath(new URL('../', import.meta.url)),
   entryPoints: ['ui/app.js'],
   bundle: true,
+  minify: true,
   write: false,
   format: 'iife',
   globalName: 'DailyQuestionClient',

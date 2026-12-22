@@ -74,6 +74,15 @@ try {
     ]
   })
   const base = { format: 'md', subjects: ['math1', 'math2'] }
+  const writeJob = engine.writeJob
+  engine.writeJob = async (_job, signal) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  })
+  const paused = await freeze(base)
+  await assert.rejects(service.restoreBackup({ confirmed: true }), /任务/)
+  assert.equal((await service.cancelTask({ kind: 'questionExport', jobId: paused.jobId })).cancelled, 1)
+  assert.match((await finish(paused.jobId)).errors[0].message, /取消/)
+  engine.writeJob = writeJob
   const available = await engine.options()
   assert.equal(available.directory, join(root, 'exports'))
   assert.equal(available.subjects.find(({ id }) => id === 'math1').enabled, true)

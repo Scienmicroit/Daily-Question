@@ -65,7 +65,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
   function watchDayChange(snapshot, onSnapshot, load = () => rpc('bootstrap', { practiceOnly: true })) {
     let timer, stopped = false, checking = false
     const schedule = (retry = false) => {
-      const delay = Date.parse(snapshot.nextDayAt) - Date.parse(snapshot.now)
+      const midnight = Math.min(Date.parse(snapshot.nextDayAt), snapshot.nextExamDayAt ? Date.parse(snapshot.nextExamDayAt) : Infinity)
+      const delay = midnight - Date.parse(snapshot.now)
       timer = window.setTimeout(check, retry || !Number.isFinite(delay) ? 60_000 : Math.max(1000, delay))
     }
     const check = async () => {
@@ -1341,7 +1342,7 @@ export function createPage(React, { window, rpc, components, styleState }) {
             onSaved: (pastPapers) => setManagement({ section: 'past-papers', data: { pastPapers } }) })
         case 'exam-date':
           return boot && h(components.Modal, { title: '考研日期', embedded: true },
-            h(ExamDateSettings, { boot, clock, onClockChange: changeClock, busy: busy === 'exam', changingYear: busy === 'year',
+            h(ExamDateSettings, { boot, clock, started, onClockChange: changeClock, busy: busy === 'exam', changingYear: busy === 'year',
               onRefresh: refreshExam, onYearChange: changeYear }))
         case 'question-export':
           return h(QuestionExportPanel, embedded)
@@ -1370,7 +1371,22 @@ export function createPage(React, { window, rpc, components, styleState }) {
       if (sid !== subjectId) rpc('saveSettings', { activeSubject: sid }).catch(() => {})
       loadList(sid, tab, 1, { topic })
     }
-    const target = useMemo(() => clock.enabled ? examStart(boot?.countdown) : null, [clock.enabled, boot?.countdown])
+    const countdown = boot?.countdown
+    const target = useMemo(() => examStart(countdown), [countdown])
+    const firstDay = countdown?.days === 0
+    // The page only needs to wake at the first session. Per-second ticks stay inside ExamClock.
+    const [startedToday, setStartedToday] = useState(false)
+    useScrollEffect(() => {
+      if (!firstDay || !target) return
+      const delay = target.at - Date.now()
+      setStartedToday(delay <= 0)
+      if (delay <= 0) return
+      const timer = window.setTimeout(() => setStartedToday(true), delay)
+      return () => window.clearTimeout(timer)
+    }, [firstDay, target])
+    const started = firstDay ? Boolean(target && startedToday) : countdown?.days < 0 && !countdown.expired
+    const timer = target && clock.enabled && !started
+      ? h(ExamClock, { target, preferences: clock, reduced: motion.reduced || !motion.numbers }) : null
     return h('div', { ref: pageRef, className: questionFocused ? 'kd-page is-question-focus' : 'kd-page',
       'data-reduce-motion': motion.reduced ? '' : undefined,
       'data-motion-off': Object.keys(motion).filter(key => motion[key] === false && key !== 'reduced').join(' '),
@@ -1396,8 +1412,8 @@ export function createPage(React, { window, rpc, components, styleState }) {
             h('div', { style: { minWidth: 0 } },
               h('h1', { className: 'kd-title' }, T.title),
               boot?.today ? h('div', { className: 'kd-sub' }, numeric(h, formatDate(boot.today), 0, true)) : null)),
-          target ? h(ExamClock, { target, preferences: clock, reduced: motion.reduced || !motion.numbers }) : null,
-          boot ? h(CountdownLines, { countdown: boot.countdown }) : null)),
+          firstDay ? null : timer,
+          boot ? h(CountdownLines, { countdown, started, timer: firstDay ? timer : null }) : null)),
       boot ? h(MobileBar, {
         boot,
         subjectId,

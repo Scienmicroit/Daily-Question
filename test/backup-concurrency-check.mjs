@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -13,6 +13,17 @@ const service = new DailyQuestionService({}, { recognizeBank: recognizeFixtureBa
 const store = service.store = new Store(root)
 let childCheck
 try {
+  const crash = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { Store } from '../lib/store.js'
+    await new Store(process.argv[1]).transaction(() => process.exit(17))
+  `, root], { cwd: new URL('.', import.meta.url), windowsHide: true })
+  assert.equal(crash.status, 17, crash.stderr.toString())
+  let writers = 0
+  await Promise.all(Array.from({ length: 4 }, () => new Store(root).transaction(async () => {
+    assert.equal(++writers, 1, '同时接管遗留锁仍须互斥')
+    await new Promise(resolve => setTimeout(resolve, 15))
+    writers--
+  })))
   await service.saveSettings({ subjects: ['math1'] })
   const viewer = new DailyQuestionService({})
   viewer.store = new Store(root)
@@ -156,6 +167,26 @@ try {
   assert.equal(await readFile(store.backupFile('before-restore'), 'utf8'), '{damaged')
   assert.equal((await service.bootstrap()).counts.math1.all, 1)
   assert.equal((await viewer.bootstrap()).counts.math1.all, 1, '从文件恢复后另一个窗口刷新计数')
+
+  let resume, started
+  const waiting = new Promise(resolve => { started = resolve })
+  const response = new Promise(resolve => { resume = resolve })
+  const web = {
+    search: async () => ({ sources: [{ url: 'https://www.moe.gov.cn/notice' }] }),
+    async fetch({ url }) {
+      started()
+      await response
+      return { url, body: { kind: 'html', content: '<title>2028年全国硕士研究生招生工作管理规定</title><p>初试时间为2027年12月25日至26日。</p>' } }
+    },
+  }
+  service.ctx.get = name => name === 'web' ? web : undefined
+  const verifying = service.refreshExamDate({ year: 2028 })
+  await waiting
+  await assert.rejects(service.restoreBackup({ data: exported, confirmed: true }), /任务/)
+  await viewer.restoreBackup({ data: exported, confirmed: true })
+  resume()
+  await assert.rejects(verifying, /已恢复/)
+  assert.deepEqual((await service.data()).examDates, exported.examDates, '旧核验结果不能写入其他实例恢复的数据')
 
   const stalePoint = (await store.recoveryPoints()).find((point) => point.kind === 'before-restore')
   await viewer.restoreBackup({ data: exported, confirmed: true })

@@ -52,6 +52,17 @@ try {
   assert.equal((await bootstrap()).ok, true)
   await store.update((draft) => { draft.settings.activeSubject = 'math2' })
   assert.deepEqual((await new Store(root).read()).attempts, [{ questionId: 'kept' }])
+  const original = await store.read()
+  await assert.rejects(store.update(draft => {
+    assert.equal(draft.banks, undefined)
+    draft.settings.activeSubject = 'math1'
+    throw new Error('取消')
+  }, { fields: ['settings'] }), /取消/)
+  assert.equal(original.settings.activeSubject, 'math2')
+  await store.update(draft => { draft.settings.activeSubject = 'math1' }, { fields: ['settings'] })
+  assert.equal((await store.read()).banks, original.banks, '局部更新不克隆题库')
+  const saved = await originalRead(store.file, 'utf8')
+  assert.equal(saved, JSON.stringify(JSON.parse(saved)))
   console.log('ok   学习数据读取、格式和版本错误阻止覆盖；原文件恢复后可在同一实例重新加载')
 } finally {
   fs.readFile = originalRead

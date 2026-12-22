@@ -240,28 +240,31 @@ export function createComponents(React, { window, rpc, Markdown, useMathJaxStatu
   }
 
   /** 剩余不超过 30 天时省略按年、月拆分的时长。 */
-  function CountdownLines({ countdown }) {
+  function CountdownLines({ countdown, started, timer }) {
     const { year, days, approx, lines = {} } = countdown || {}
-    const showDays = Number.isInteger(days) && days >= 0
-    const duration = days === 0 ? (approx ? '预计今日开考' : '今日开考') : lines.secondary
+    if (started) return h('div', { className: 'kd-cd-lines kd-cd-started', role: 'status' },
+      h('div', { className: 'kd-cd-primary' }, year + '考研已开考'))
+    const showDays = Number.isInteger(days) && days > 0
+    const duration = days === 0 ? '' : lines.secondary
     const spaceDigits = (line = '') => line.replace(/\p{Script=Han}(?=\d)|\d(?=\p{Script=Han})/gu, '$& ')
-    const title = showDays ? `距离 ${year} 考研还剩` : spaceDigits(lines.primary)
+    const title = days === 0 && !timer ? `${year} 考研${approx ? '预计' : ''}今日开考`
+      : showDays || timer ? `距离 ${year} 考研还剩` : spaceDigits(lines.primary)
     return h('div', { className: 'kd-cd-lines' },
       h('div', { className: 'kd-cd-primary' }, title.split(/(\d+)/).map((part, i) =>
         i % 2 ? h('span', { key: i, className: 'kd-cd-number' }, numeric(h, part)) : part)),
-      showDays ? h('div', { className: 'kd-cd-days' }, approx ? '约 ' : null, h('strong', null, numeric(h, days, 3)), ' 天') : null,
+      showDays ? h('div', { className: 'kd-cd-days' }, approx ? '约 ' : null, h('strong', null, numeric(h, days, 3)), ' 天') : timer,
       duration ? h('div', { className: 'kd-cd-secondary' }, numeric(h, spaceDigits(duration))) : null,
       h('div', { className: 'kd-cd-target' }, numeric(h, spaceDigits(lines.target), 0, true)))
   }
 
-  function ExamDateSettings({ boot, clock, onClockChange, busy, changingYear, onRefresh, onYearChange }) {
+  function ExamDateSettings({ boot, clock, started, onClockChange, busy, changingYear, onRefresh, onYearChange }) {
     const cd = boot.countdown || {}
     const statusTone = cd.status === 'official' ? 'ok' : cd.status === 'estimated' ? 'warn' : 'bad'
     const statusText = cd.status === 'official' ? '官方公布'
       : cd.status === 'estimated' ? '官方未公布 · 估算' : '尚未核实'
     const sourceUrl = cd.status === 'official' ? safeHttpUrl(cd.sourceUrl) : ''
     const endDate = boot.examInfo?.endDate
-    const daySummary = cd.days > 0 ? `${cd.approx ? '约 ' : ''}${cd.days} 天后开考`
+    const daySummary = started ? `${cd.year}考研已开考` : cd.days > 0 ? `${cd.approx ? '约 ' : ''}${cd.days} 天后开考`
       : cd.days === 0 ? (cd.approx ? '预计今日开考' : '今日开考')
         : cd.expired ? '目标日期已过，请选择新的目标年份。' : cd.lines?.primary
     const verifiedAt = cd.status === 'official' && cd.verifiedAt

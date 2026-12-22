@@ -1,7 +1,7 @@
 export const CSS = `
 @font-face {
   font-family:"DQ LXGW WenKai";
-  src:url("/api/daily-question/vendor/lxgw-wenkai-regular-v1.530.ttf") format("truetype");
+  src:url("/api/daily-question/vendor/lxgw-wenkai-regular-v1.530.woff2") format("woff2");
   font-style:normal; font-weight:400; font-display:swap;
 }
 .kd-page {
@@ -155,10 +155,12 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-dropdown-list [aria-disabled=true] { color:var(--kd-label-secondary); cursor:default; opacity:.65; }
 @media (pointer:coarse) { .kd-dropdown-list [role=option] { min-height:44px; } }
 .kd-select-sm { height:26px; font-size:12px; padding:0 6px; }
-.kd-header-top:has(.kd-clock) .kd-header-left { flex:1 1 0; }
-.kd-header-top:has(.kd-clock) .kd-cd-lines { align-items:flex-end; text-align:right; }
-.kd-clock { position:relative; width:min(338px,100%); flex:none; container-type:inline-size; display:grid; justify-items:center; }
-.kd-clock::after { content:""; position:absolute; top:0; bottom:0; right:0; width:1px; background:var(--kd-border-l2); }
+.kd-header-top:has(.kd-clock, .kd-cd-started) .kd-header-left { flex:1 1 0; }
+.kd-clock { position:relative; flex:none; container-type:inline-size; display:grid; justify-items:end; }
+.kd-header-top > .kd-clock { width:min(338px,100%); padding-inline-end:20px; }
+.kd-header-top > .kd-clock::after { content:""; position:absolute; top:0; bottom:0; right:0; width:1px; background:var(--kd-border-l2); }
+.kd-cd-lines > .kd-clock { width:216px; }
+.kd-cd-lines .kd-clock-face { font-size:min(16cqi,36px); }
 .kd-clock-face:has(.kd-clock-approx) { padding-inline-start:.76em; }
 .kd-clock-face { display:flex; align-items:flex-start; color:var(--kd-brand-primary); font-variant-numeric:tabular-nums;
   font-family:var(--kd-ui-font);
@@ -170,9 +172,21 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
 .kd-clock-digit { display:grid; place-items:center; width:.64em; height:1.16em; }
 .kd-clock-digit > span { grid-area:1/1; display:grid; place-items:center; width:100%; height:100%; }
 .kd-number { display:inline-block; white-space:nowrap; font-variant-numeric:tabular-nums; }
+/* Keep variable-width transitions in the same text rasterization grid as the static glyphs. */
+@property --kd-digit-y { syntax:"<length>"; inherits:false; initial-value:0px; }
+@property --kd-digit-scale { syntax:"<number>"; inherits:false; initial-value:1; }
+@property --kd-digit-alpha { syntax:"<number>"; inherits:false; initial-value:1; }
+@property --kd-digit-blur { syntax:"<length>"; inherits:false; initial-value:0px; }
+@property --kd-digit-x { syntax:"<length-percentage>"; inherits:false; initial-value:0%; }
+.kd-digit-label-transition { translate:var(--kd-digit-x) 0; }
+.kd-digit-transition, .kd-clock-digit > span:last-child:has(svg) {
+  transform:translateY(var(--kd-digit-y)) scale(var(--kd-digit-scale));
+  opacity:var(--kd-digit-alpha); filter:blur(var(--kd-digit-blur)); translate:var(--kd-digit-x) 0;
+}
+.kd-integer { display:inline-block; text-align:right; }
 .kd-place { display:inline-block; position:relative; width:1ch; text-align:center; vertical-align:baseline; }
 .kd-place > span:last-child { display:inline-block; width:100%; }
-.kd-ghosts { position:absolute; inset:0; pointer-events:none; }
+.kd-ghosts { position:absolute; inset:0; pointer-events:none; user-select:none; }
 .kd-clock-old { position:relative; pointer-events:none; }
 .kd-clock-old:empty { opacity:0; }
 .kd-ghosts > span, .kd-clock-old > span { position:absolute; inset:0; display:grid; place-items:center; }
@@ -831,7 +845,7 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
   .kd-main-scroll { padding:0 14px 40px; }
   .kd-header { padding:14px 14px 12px; gap:10px; }
   .kd-header-left { flex-basis:100%; }
-  .kd-cd-lines { align-items:flex-start; text-align:left; }
+  .kd-cd-lines { margin-inline-start:auto; }
   .kd-title, .kd-stats-heading h1 { font-size:20px; }
   .kd-stats-metric { padding-inline:12px; }
   .kd-cd-primary { font-size:19px; }
@@ -846,21 +860,22 @@ button.kd-select[aria-expanded=true] { border-color:var(--kd-brand-primary); }
   .kd-settings-section > .kd-modal-body, .kd-settings-section > .kd-modal-foot { padding:12px; }
 }
 @container kd-header (max-width: 775px) {
-  .kd-header-top:has(.kd-clock) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; }
-  .kd-clock { grid-row:2; grid-column:1 / -1; justify-self:center; padding-top:11px; }
-  .kd-clock::after { bottom:auto; width:100%; height:1px; }
-  .kd-header-top:has(.kd-clock) .kd-cd-primary { font-size:16px; }
-  .kd-header-top:has(.kd-clock) .kd-cd-days strong { font-size:28px; }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; }
+  .kd-header-top > .kd-clock { grid-row:2; grid-column:1 / -1; justify-self:end; padding:11px 0 0; }
+  .kd-header-top > .kd-clock::after { bottom:auto; width:100%; height:1px; }
+  .kd-cd-lines > .kd-clock { width:min(216px,52cqi); }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) .kd-cd-primary { font-size:16px; }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) .kd-cd-days strong { font-size:28px; }
 }
 @container kd-header (max-width: 420px) {
-  .kd-header-top:has(.kd-clock) .kd-title { font-size:16px; }
-  .kd-header-top:has(.kd-clock) .kd-brand { flex-basis:30px; width:30px; height:30px; }
-  .kd-header-top:has(.kd-clock) .kd-header-left { gap:6px; }
-  .kd-header-top:has(.kd-clock) .kd-cd-primary { font-size:14px; }
-  .kd-header-top:has(.kd-clock) .kd-cd-target { font-size:10px; }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) .kd-title { font-size:16px; }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) .kd-brand { flex-basis:30px; width:30px; height:30px; }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) .kd-header-left { gap:6px; }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) .kd-cd-primary { font-size:14px; }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) .kd-cd-target { font-size:10px; }
 }
 @container kd-header (max-width: 320px) {
-  .kd-header-top:has(.kd-clock) .kd-brand { display:none; }
+  .kd-header-top:has(.kd-clock, .kd-cd-started) .kd-brand { display:none; }
 }
 .kd-motion-options { display:grid; gap:16px; }
 .kd-motion-groups { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); }

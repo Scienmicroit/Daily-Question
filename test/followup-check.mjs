@@ -64,10 +64,17 @@ try {
   assert.deepEqual((await service.data()).threads.q.messages,[])
   assert.equal(service.inflightFollowups.size,0)
 
+  const persist = service.store.persist.bind(service.store)
+  let writes = 0
+  service.store.persist = (...args) => { writes++; return persist(...args) }
   gate=null;fail=true
   await assert.rejects(service.followup(args),/模拟断网/)
   assert.equal((await service.data()).threads.q.messages[0].status,'failed')
+  assert.equal(writes, 2, '失败只保存待回复、失败两个状态')
+  writes = 0
   fail=false;await service.followup(args)
+  assert.equal(writes, 2, '重试只保存待回复、成功两个状态')
+  service.store.persist = persist
   const messages=(await service.data()).threads.q.messages
   assert.equal(messages.length,2);assert.equal(messages[0].status,'sent')
   modelText = '### 选用定理\n这是下一轮回复。\n<<<追问建议>>>\n{'
@@ -85,6 +92,20 @@ try {
     if (route.path === '/api/daily-question/rpc') followupRpc = route.fetch
     return () => {}
   } } }, service, {})
+  for (const [op, params, expected] of [
+    ['followup', { qid: 'q', message: '' }, 400],
+    ['ensureDaily', { subjectId: 'unknown' }, 404],
+    ['commitBank', { importId: 'expired' }, 409],
+    ['commitStudyImport', { importId: 'expired' }, 409],
+    ['getQuestion', { qid: 'missing' }, 404],
+    ['importBank', { kind: 'md', mode: 'local', text: '' }, 400],
+  ]) {
+    const response = await followupRpc(new Request('http://localhost/api/daily-question/rpc', {
+      method: 'POST', body: JSON.stringify({ op, args: params }),
+    }))
+    assert.equal(response.status, expected, op)
+    assert.equal((await response.json()).ok, false)
+  }
   const openStream = async (clientMessageId) => {
     const response = await followupRpc(new Request('http://localhost/api/daily-question/rpc', {
       method: 'POST',

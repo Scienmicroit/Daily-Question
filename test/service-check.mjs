@@ -7,7 +7,7 @@ const tmpRoot = await mkdtemp(join(tmpdir(), 'daily-question-service-'))
 process.env.DSH_PROFILE_DIR = join(tmpRoot, 'profile')
 
 const { DailyQuestionService } = await import('../lib/service.js')
-const { daysBetween, resolveExamDate, todayISO, yearOptions } = await import('../lib/exam-dates.js')
+const { daysBetween, examToday, resolveExamDate, yearOptions } = await import('../lib/exam-dates.js')
 
 let failures = 0
 function check(name, condition, detail = '') {
@@ -49,7 +49,7 @@ const saved = await service.saveSettings({ subjects: ['math1', 'math2'], targetY
 check('保存科目与年份', saved.settings.subjects.length === 2 && saved.settings.targetYear === targetYear)
 const targetExam = resolveExamDate(targetYear)
 check('倒计时与目标日期一致',
-  saved.countdown.days === daysBetween(todayISO(), targetExam.date)
+  saved.countdown.days === daysBetween(examToday(), targetExam.date)
   && saved.countdown.status === targetExam.status,
   JSON.stringify(saved.countdown.lines))
 check('可选年份只有 3 个', yearWindow.length === 3, JSON.stringify(yearWindow))
@@ -382,6 +382,32 @@ const reopenedAfterDelete=new DailyQuestionService({get:()=>undefined})
 const restored=await reopenedAfterDelete.bootstrap()
 check('删除重试和过期草稿不能恢复已删除科目',
   !restored.subjects.some((s)=>['math1','custom_demo'].includes(s.id)) && restored.settings.subjects.join()==='math2')
+
+// Keep a verified session through its final day, then advance the saved selection once.
+const SystemDate = Date
+let instant = '2026-12-27T15:59:59.999Z'
+try {
+  globalThis.Date = class extends SystemDate {
+    constructor(...args) { super(...(args.length ? args : [instant])) }
+    static now() { return SystemDate.parse(instant) }
+  }
+  await service.store.update(draft => {
+    draft.examDates[2027] = { status: 'official', date: '2026-12-26', endDate: '2026-12-27' }
+    draft.settings.targetYear = 2027
+  })
+  const lastDay = await service.bootstrap({ practiceOnly: true })
+  check('已核实末日仍保留本届', lastDay.settings.targetYear === 2027 && !lastDay.countdown.expired
+    && lastDay.countdown.days === -1 && lastDay.yearOptions.join() === '2027,2028,2029')
+  instant = '2026-12-27T16:00:00Z'
+  const next = await service.bootstrap({ practiceOnly: true })
+  check('北京时间次日零点自动切换并保存下一届', next.countdown.year === 2028 && next.countdown.days > 0
+    && next.settings.targetYear === 2028 && next.yearOptions.join() === '2028,2029,2030'
+    && (await new DailyQuestionService({get:()=>undefined}).data()).settings.targetYear === 2028)
+  await service.saveSettings({ targetYear: 2030 })
+  check('保留已选的有效未来年份', (await service.bootstrap()).settings.targetYear === 2030)
+} finally {
+  globalThis.Date = SystemDate
+}
 
 await rm(tmpRoot, { recursive: true, force: true })
 console.log(failures ? `\n${failures} 个检查未通过` : '\n全部通过')

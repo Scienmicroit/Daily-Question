@@ -60,16 +60,21 @@ for (const asset of ['tex-svg.js', 'a11y/assistive-mml.js', 'newcm/svg/dynamic/a
   assert(head.headers.get('content-length') > 0)
   assert.equal(await head.text(), '')
 }
-const fontUrl = 'http://localhost/api/daily-question/vendor/lxgw-wenkai-regular-v1.530.ttf'
+const fontUrl = 'http://localhost/api/daily-question/vendor/lxgw-wenkai-regular-v1.530.woff2'
 const fontRoute = registrations.get(new URL(fontUrl).pathname)
 const fontHead = await fontRoute.fetch(new Request(fontUrl, { method: 'HEAD' }))
 assert.equal(fontHead.status, 200)
-assert.equal(fontHead.headers.get('content-type'), 'font/ttf')
+assert.equal(fontHead.headers.get('content-type'), 'font/woff2')
 assert.equal(await fontHead.text(), '')
 const fontResponse = await fontRoute.fetch(new Request(fontUrl))
 const fontBytes = new Uint8Array(await fontResponse.arrayBuffer())
 assert.equal(fontBytes.length, Number(fontHead.headers.get('content-length')))
-assert.deepEqual([...fontBytes.subarray(0, 4)], [0, 1, 0, 0])
+assert.equal(new TextDecoder().decode(fontBytes.subarray(0, 4)), 'wOF2')
+const etag = fontHead.headers.get('etag')
+assert(etag)
+const cached = await fontRoute.fetch(new Request(fontUrl, { headers: { 'if-none-match': etag } }))
+assert.equal(cached.status, 304)
+assert.equal(cached.body, null)
 await dispose()
 assert.equal(registrations.size, 0)
 let injected

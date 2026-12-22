@@ -74,6 +74,23 @@ check('\\[ \\] 定界符按公式块处理', bracketDelim && bracketDelim.displa
 const dangling = inlineNodes('价格 $5 与 $6 不是公式')
 check('不闭合的 $ 不会吃掉正文', textOf(dangling).includes('价格'), textOf(dangling))
 
+const prefix = renderBlocks('解 $x^2$。')
+const appended = renderBlocks('解 $x^2$。接着')
+check('追加文字复用父段落与已完成公式', prefix[0].props.key === appended[0].props.key && texOf(prefix).key === texOf(appended).key)
+const afterMath = renderBlocks('\\[x\\]后文')
+check('块公式同行后文单独渲染', texOf(afterMath)?.tex === 'x' && textOf(afterMath) === '后文')
+const linked = inlineNodes('[词条](https://example.org/A_(B))')
+check('保留 URL 成对括号', linked[0].props?.href === 'https://example.org/A_(B)' && textOf(linked) === '词条')
+const cells = []
+walk(renderBlocks('| 代码 | 公式 | 转义 |\n| --- | --- | --- |\n| `a|b` | $|x|$ | A\\|B |'), node => {
+  if (node.type === 'td') cells.push(node)
+})
+check('表格保护代码、绝对值和转义竖线', cells.length === 3 && textOf(cells[0]) === 'a|b'
+  && texOf(cells[1])?.tex === '|x|' && textOf(cells[2]) === 'A|B')
+const nested = renderBlocks('- 父\n  1. 子\n     - 孙\n- 同级')[0]
+check('多级有序和无序列表嵌套', nested.children.length === 2 && nested.children[0].children[1]?.type === 'ol'
+  && nested.children[0].children[1]?.children[0].children[1]?.type === 'ul')
+
 // ---- Markdown ----
 const doc = renderBlocks([
   '# 标题',
@@ -354,8 +371,14 @@ check('倒计时标题与天数分行，只有天数使用加粗节点',
 check('倒计时时长与目标日期的数字、汉字之间加空格',
   textOf(countdownDuration) === '约 1 年 1 个月 12 天'
   && textOf(countdownTarget) === '目标日：约 2027 年 12 月 19 日')
-const examDay = components.CountdownLines({ countdown: { year: 2027, days: 0, approx: false } })
-check('正式日期省略约字，开考当天保留提示', textOf(examDay.children[1]) === '0 天' && textOf(examDay.children[2]) === '今日开考')
+const examDay = { year: 2027, days: 0, approx: false, lines: { target: '目标日：2026年12月19日' } }
+const liveClock = { type: 'timer', children: ['01:23:45'] }
+const beforeStart = components.CountdownLines({ countdown: examDay, timer: liveClock })
+check('首日开考前以实时时钟替换零天', beforeStart.children[1] === liveClock && !textOf(beforeStart).includes('0 天'))
+const withoutClock = components.CountdownLines({ countdown: examDay })
+check('关闭实时倒计时时不显示零天', textOf(withoutClock.children[0]) === '2027 考研今日开考' && !withoutClock.children[1])
+const started = components.CountdownLines({ countdown: examDay, started: true })
+check('开考后仅保留已开考提示', textOf(started) === '2027考研已开考' && started.children.length === 1)
 const expiredCountdown = components.CountdownLines({ countdown: { days: -1, lines: { primary: '2027考研的考试日期已过' } } })
 check('已过期时保留原提示并给年份加空格', textOf(expiredCountdown.children[0]) === '2027 考研的考试日期已过' && !expiredCountdown.children[1])
 function resolve(node) {
@@ -1187,6 +1210,10 @@ mockWindow.document = { visibilityState: 'visible', addEventListener: (name, fn)
 const beforeMidnight = { today: '2026-11-04', now: '2026-11-04T15:59:50Z', nextDayAt: '2026-11-04T16:00:00Z' }
 const afterMidnight = { today: '2026-11-05', now: '2026-11-04T16:00:00Z', nextDayAt: '2026-11-05T16:00:00Z', counts: { math1: { all: 3 } } }
 const snapshots = []
+const stopExamWatch = components.watchDayChange({ ...beforeMidnight, nextDayAt: '2026-11-05T00:00:00Z',
+  nextExamDayAt: '2026-11-05T00:00:00+08:00' })
+check('宿主时区不同也在北京时间零点刷新考试日期', [...timers.values()][0].delay === 10_000)
+stopExamWatch()
 const stopWatch = components.watchDayChange(beforeMidnight, (value) => snapshots.push(value))
 check('按宿主的零点安排检查，不使用浏览器当前时区', [...timers.values()][0].delay === 10_000)
 rpcResult = afterMidnight

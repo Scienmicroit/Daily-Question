@@ -3,6 +3,7 @@ import { cleanMathOutput } from '../lib/math-output.js'
 import { bareMathAt, hasBareMath, BARE_MATH_BOUNDARY, BARE_MATH_FUNCTION } from '../lib/markdown-math.js'
 
 const CODE_FENCE = /^\s{0,3}(```+|~~~+)\s*([^\s`]*)\s*$/
+const LIST_ITEM = /^([ \t]*)([-*+]|\d{1,3}[.)])\s+(.*)$/
 const QUOTE_PREFIX = /^\s{0,3}>\s?/
 
 function codeFenceEnd(marker) {
@@ -37,8 +38,6 @@ const BARE_CODE_ACCESS = /[A-Za-z_]\w*(?:(?:->(?=[A-Za-z_]\w)|::)[A-Za-z_]\w*)+/
 
 export function createMarkdown(React, { window = globalThis.window } = {}) {
   const { createElement: h, useState, useEffect, useMemo } = React
-  let uid = 0
-  const nextKey = (prefix) => prefix + (++uid)
 
   const MATHJAX_PATH = '/api/daily-question/vendor/mathjax-4.1.3'
   const mathState = { status: 'idle' }
@@ -179,7 +178,8 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
     }, [tex, display])
     const tag = display ? 'div' : 'span'
     const className = display ? 'kd-mathblock' : 'kd-math'
-    return output ? h(tag, { className, key: 'svg', ref: (element) => element?.replaceChildren(output) })
+    const ref = useMemo(() => element => element?.replaceChildren(output), [output])
+    return output ? h(tag, { className, key: 'svg', ref })
       : h(tag, { className, key: 'fallback' }, mathFallback(tex, output === false ? '公式无法渲染' : ''))
   }
 
@@ -191,9 +191,9 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
     }, tex)
   }
 
-  function renderMath(source, display) {
+  function renderMath(source, display, position) {
     const tex = normalizeTeX(source, display)
-    const key = nextKey('math')
+    const key = position + ':' + (display ? 'block:' : 'inline:') + tex
     return mathState.status === 'ready' ? h(MathFormula, { tex, display: Boolean(display), key })
       : mathFallback(tex, mathState.status === 'failed' ? '公式引擎加载失败。若刚更新插件，请重启 DSH 应用和宿主。' : '', key)
   }
@@ -213,8 +213,13 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
     if (text[index] !== '[') return null
     const close = text.indexOf(']', index + 1)
     if (close < 0 || text[close + 1] !== '(') return null
-    const paren = text.indexOf(')', close + 2)
-    if (paren < 0) return null
+    let depth = 1
+    let paren = close + 2
+    for (; paren < text.length; paren++) {
+      if (text[paren] === '(') depth++
+      if (text[paren] === ')' && --depth === 0) break
+    }
+    if (depth) return null
     return {
       text: text.slice(index + 1, close),
       url: text.slice(close + 2, paren).trim(),
@@ -254,7 +259,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         const code = BARE_CODE_ACCESS.exec(text)?.[0]
         if (code) {
           flush()
-          out.push(h('code', { className: 'kd-inline-code', key: nextKey('ic') }, code))
+          out.push(h('code', { className: 'kd-inline-code', key: index }, code))
           index += code.length
           continue
         }
@@ -262,7 +267,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
       const bareMath = recoverFormulas && bareMathAt(text, index)
       if (bareMath) {
         flush()
-        out.push(renderMath(bareMath.replace(BARE_MATH_FUNCTION, '\\$&'), false))
+        out.push(renderMath(bareMath.replace(BARE_MATH_FUNCTION, '\\$&'), false, index))
         index += bareMath.length
         continue
       }
@@ -273,7 +278,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         const end = text.indexOf(closing, index + 2)
         if (end > index + 2) {
           flush()
-          out.push(renderMath(text.slice(index + 2, end), display && !inline))
+          out.push(renderMath(text.slice(index + 2, end), display && !inline, index))
           index = end + 2
           continue
         }
@@ -295,7 +300,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         const end = text.indexOf('`', index + 1)
         if (end > index + 1) {
           flush()
-          out.push(h('code', { className: 'kd-inline-code', key: nextKey('ic') }, text.slice(index + 1, end)))
+          out.push(h('code', { className: 'kd-inline-code', key: index }, text.slice(index + 1, end)))
           index = end + 1
           continue
         }
@@ -307,7 +312,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         const end = text.indexOf(marker, from)
         if (end > from) {
           flush()
-          out.push(renderMath(text.slice(from, end), display && !inline))
+          out.push(renderMath(text.slice(from, end), display && !inline, index))
           index = end + marker.length
           continue
         }
@@ -318,7 +323,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
           flush()
           const url = inline ? null : markdownUrl(link.url, true)
           out.push(url ? h(MarkdownImage, {
-            key: nextKey('img'),
+            key: index + ':' + url,
             alt: link.text,
             url,
             raw: text.slice(index, link.end),
@@ -335,7 +340,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
           const label = inlineNodes(link.text, options)
           if (url) out.push(h('a', {
             className: 'kd-link',
-            key: nextKey('a'),
+            key: index,
             href: url,
             target: '_blank',
             rel: 'noreferrer noopener',
@@ -350,7 +355,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         const end = text.indexOf(marker, index + 2)
         if (end > index + 2) {
           flush()
-          out.push(h('strong', { key: nextKey('b') }, inlineNodes(text.slice(index + 2, end), options)))
+          out.push(h('strong', { key: index }, inlineNodes(text.slice(index + 2, end), options)))
           index = end + 2
           continue
         }
@@ -359,7 +364,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         const end = text.indexOf('~~', index + 2)
         if (end > index + 2) {
           flush()
-          out.push(h('del', { key: nextKey('del') }, inlineNodes(text.slice(index + 2, end), options)))
+          out.push(h('del', { key: index }, inlineNodes(text.slice(index + 2, end), options)))
           index = end + 2
           continue
         }
@@ -371,7 +376,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
           const end = text.indexOf(c, index + 1)
           if (end > index + 1 && text[end + 1] !== c) {
             flush()
-            out.push(h('em', { key: nextKey('em') }, inlineNodes(text.slice(index + 1, end), options)))
+            out.push(h('em', { key: index }, inlineNodes(text.slice(index + 1, end), options)))
             index = end + 1
             continue
           }
@@ -379,7 +384,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
       }
       if (c === '\n') {
         flush()
-        out.push(h('br', { key: nextKey('br') }))
+        out.push(h('br', { key: index }))
         index += 1
         continue
       }
@@ -397,16 +402,17 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
   function isBlockStart(line) {
     return isFence(line)
       || /^\s{0,3}#{1,6}\s+/.test(line)
+      || /^\s{0,3}\\\[/.test(line)
       || QUOTE_PREFIX.test(line)
       || /^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(line)
       || /^\s{0,3}([-*+]|\d{1,3}[.)])\s+/.test(line)
       || /^\s{0,3}\|/.test(line)
   }
 
-  function renderTable(rows, options) {
+  function renderTable(rows, options, key) {
     const header = rows[0].map((cell) => inlineNodes(cell, options))
     const body = rows.slice(1).map((row) => row.map((cell) => inlineNodes(cell, options)))
-    return h('div', { className: 'kd-table-wrap', key: nextKey('tb') },
+    return h('div', { className: 'kd-table-wrap', key },
       h('table', { className: 'kd-table' },
         h('thead', null, h('tr', null, header.map((cell, index) => h('th', { key: index }, cell)))),
         h('tbody', null, body.map((row, rowIndex) => h('tr', { key: rowIndex },
@@ -416,8 +422,24 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
   function splitRow(line) {
     let text = line.trim()
     if (text.startsWith('|')) text = text.slice(1)
-    if (text.endsWith('|')) text = text.slice(0, -1)
-    return text.split('|').map((cell) => cell.trim())
+    const cells = []
+    let start = 0
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i]
+      if (c === '|') {
+        cells.push(text.slice(start, i).trim())
+        start = i + 1
+        continue
+      }
+      const marker = c === '`' ? c : c === '$' ? (text[i + 1] === '$' ? '$$' : '$')
+        : text.startsWith('\\(', i) ? '\\)' : text.startsWith('\\[', i) ? '\\]' : null
+      if (marker) {
+        const end = text.indexOf(marker, i + marker.length)
+        if (end >= 0) i = end + marker.length - 1
+      } else if (c === '\\') i++
+    }
+    if (start < text.length) cells.push(text.slice(start).trim())
+    return cells
   }
 
   function codeTokens(nodes) {
@@ -455,7 +477,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
           index += 1
         }
         index += 1
-        out.push(h('div', { className: 'kd-code-wrap', key: nextKey('code') },
+        out.push(h('div', { className: 'kd-code-wrap', key: out.length },
           lang ? h('div', { className: 'kd-code-lang' }, lang) : null,
           h('pre', { className: 'kd-code' }, h('code', null, highlightCode(body.join('\n'), lang)))))
         continue
@@ -468,22 +490,27 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
           body += `\n${lines[index]}`
           index += 1
         }
-        body = body.replace(/\\\]\s*$/, '')
-        out.push(renderMath(body, true))
+        const end = body.indexOf('\\]')
+        if (end >= 0) {
+          const tail = body.slice(end + 2)
+          if (tail.trim()) lines[--index] = tail
+          body = body.slice(0, end)
+        }
+        out.push(renderMath(body, true, out.length))
         continue
       }
 
       const heading = /^\s{0,3}(#{1,6})\s+(.*)$/.exec(line)
       if (heading) {
         const level = Math.min(6, heading[1].length + 2)
-        out.push(h(`h${level}`, { className: `kd-h kd-h${heading[1].length}`, key: nextKey('hd') },
+        out.push(h(`h${level}`, { className: `kd-h kd-h${heading[1].length}`, key: out.length },
           inlineNodes(heading[2].trim(), options)))
         index += 1
         continue
       }
 
       if (/^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
-        out.push(h('hr', { className: 'kd-hr', key: nextKey('hr') }))
+        out.push(h('hr', { className: 'kd-hr', key: out.length }))
         index += 1
         continue
       }
@@ -494,7 +521,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
           body.push(lines[index].replace(QUOTE_PREFIX, ''))
           index += 1
         }
-        out.push(h('blockquote', { className: 'kd-quote', key: nextKey('q') }, renderBlocks(body.join('\n'), options)))
+        out.push(h('blockquote', { className: 'kd-quote', key: out.length }, renderBlocks(body.join('\n'), options)))
         continue
       }
 
@@ -506,26 +533,34 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
           rows.push(splitRow(lines[index]))
           index += 1
         }
-        out.push(renderTable(rows, options))
+        out.push(renderTable(rows, options, out.length))
         continue
       }
 
-      const listItem = /^(\s{0,3})([-*+]|\d{1,3}[.)])\s+(.*)$/.exec(line)
-      if (listItem) {
+      const listItem = LIST_ITEM.exec(line)
+      if (listItem && listItem[1].length <= 3) {
         const ordered = /\d/.test(listItem[2])
         const items = []
         while (index < lines.length) {
-          const current = /^(\s{0,3})([-*+]|\d{1,3}[.)])\s+(.*)$/.exec(lines[index])
-          if (!current) break
+          const current = LIST_ITEM.exec(lines[index])
+          if (!current || current[1] !== listItem[1] || /\d/.test(current[2]) !== ordered) break
           const parts = [current[3]]
-          index += 1
-          while (index < lines.length && lines[index].trim() && !/^\s{0,3}([-*+]|\d{1,3}[.)])\s+/.test(lines[index]) && !isFence(lines[index])) {
-            parts.push(lines[index].trim())
-            index += 1
+          index++
+          while (index < lines.length && lines[index].trim() && !LIST_ITEM.test(lines[index]) && !isFence(lines[index])) {
+            parts.push(lines[index++].trim())
           }
-          items.push(h('li', { key: nextKey('li') }, inlineNodes(parts.join('\n'), options)))
+          const children = inlineNodes(parts.join('\n'), options)
+          const nested = LIST_ITEM.exec(lines[index] || '')
+          if (nested && nested[1].length > current[1].length) {
+            const body = []
+            while (index < lines.length && lines[index].trim() && lines[index].startsWith(nested[1])) {
+              body.push(lines[index++].slice(nested[1].length))
+            }
+            children.push(...renderBlocks(body.join('\n'), options))
+          }
+          items.push(h('li', { key: items.length }, children))
         }
-        out.push(h(ordered ? 'ol' : 'ul', { className: 'kd-list', key: nextKey('ls') }, items))
+        out.push(h(ordered ? 'ol' : 'ul', { className: 'kd-list', key: out.length }, items))
         continue
       }
 
@@ -535,7 +570,7 @@ export function createMarkdown(React, { window = globalThis.window } = {}) {
         index += 1
       }
       if (!paragraph.length) { index += 1; continue }
-      out.push(h('p', { className: 'kd-p', key: nextKey('p') }, inlineNodes(paragraph.join('\n'), options)))
+      out.push(h('p', { className: 'kd-p', key: out.length }, inlineNodes(paragraph.join('\n'), options)))
     }
     return out
   }

@@ -62,9 +62,29 @@ const dir = await mkdtemp(join(tmpdir(), 'dq-pdf-import-'))
 const service = new DailyQuestionService({ get: (name) => host[name] })
 service.store = new Store(dir)
 try {
+  let resume, started
+  const waiting = new Promise(resolve => { started = resolve })
+  const slow = new DailyQuestionService({}, { recognizeBank: async () => {
+    started()
+    await new Promise(resolve => { resume = resolve })
+    return { items: [], warnings: [], usable: 0 }
+  } })
+  slow.store = service.store
+  const importing = slow.importBank({ kind: 'md', text: '测试' })
+  await waiting
+  await assert.rejects(slow.restoreBackup({ confirmed: true }), /任务/)
+  const cancelled = assert.rejects(importing, { code: 'TASK_CANCELLED' })
+  assert.equal((await slow.cancelTask({ kind: 'importBank' })).cancelled, 1)
+  resume()
+  await cancelled
+  for (let i = 0; i < 10; i++) await slow.importBank({ kind: 'md', text: '' })
+  assert.equal(slow.imports.size, 8)
+  slow.dispose()
+  assert.equal(slow.imports.size, 0)
+
   for (const [name, bytes] of Object.entries(fixtures)) {
     const args = { kind: 'pdf', base64: bytes.toString('base64'), fileName: name + '.pdf', subjectId: 'math1' }
-    const expectedSources = name === 'mixed' ? ['text', 'ocr'] : ['ocr']
+    const expectedSources = name === 'mixed' ? ['text', 'ocr'] : name === 'doubleScan' ? ['ocr', 'ocr'] : ['ocr']
     const before = calls
     const reviewsBefore = reviews
     const bank = await service.importBank(args)
@@ -74,7 +94,7 @@ try {
       assert.deepEqual(preview.pages.map((page) => page.source), expectedSources, JSON.stringify(preview.pages.map((page) => page.reason)))
       assert(preview.pages.at(-1).text.includes('Compute the limit'))
     }
-    assert.equal(calls - before, 3, '每份文件只调用一次 OCR，对有文字的页直接提取')
+    assert.equal(calls - before, 3 * expectedSources.filter(source => source === 'ocr').length, '仅无文字的页面逐页识别')
     assert.equal(reviews - reviewsBefore, 3, '每份 PDF 提取后还会由模型通读整份正文')
     const previous = await service.exportBackup()
     await service.commitBank({ importId: bank.importId, subjectId: 'math1' })

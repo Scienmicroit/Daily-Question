@@ -36,7 +36,11 @@ export function examStart(countdown) {
     }
   }
   const time = starts.sort()[0] || '08:30'
-  return { at: Date.parse(date + 'T' + time + ':00+08:00'), time, estimated: countdown.approx || !starts.length }
+  return {
+    at: Date.parse(date + 'T' + time + ':00+08:00'), time,
+    estimated: countdown.status !== 'official' && Boolean(countdown.approx),
+    assumedTime: !starts.length,
+  }
 }
 
 export function clockParts(at, now) {
@@ -114,19 +118,19 @@ export function createExamClock(React, window, useMediaQuery) {
     const face = useRef(null)
     const digits = values.join('')
     useLayoutEffect(() => {
-      if (rolling) updateDigits(face.current, digits, -1, mode === 'segments' ? drawSegmentGhost : undefined)
+      if (rolling) updateDigits(face.current, digits, undefined, mode === 'segments' ? drawSegmentGhost : undefined)
     }, [digits, rolling, mode])
-    const hint = (target.estimated ? '预计' : '') + '初试首场 · 北京时间 ' + target.time
+    const hint = (target.estimated ? '预计' : '') + '初试首场 · 北京时间 ' + target.time + (target.assumedTime ? '（暂定）' : '')
     return h('section', { className: 'kd-clock', 'aria-label': '初试实时倒计时' },
       h('div', { key: mode + rolling, ref: face, className: 'kd-clock-face', role: 'timer', title: hint, 'aria-live': 'off',
         'aria-label': hint + '，剩余' + values.map((v, i) => Number(v) + units[i]).join('') },
       values.map((value, i) => h(React.Fragment, { key: units[i] },
         i ? h('span', { className: 'kd-clock-colon', 'aria-hidden': true }) : null,
         h('span', { className: 'kd-clock-part', 'aria-hidden': true },
-          h('span', { className: 'kd-clock-digits' },
+          h('span', { className: 'kd-clock-digits', 'data-field': units[i] },
             !i && target.estimated ? h('span', { className: 'kd-clock-approx' }, '约') : null,
             ...Array.from(value, (digit, index) => h('span', { className: 'kd-clock-digit', key: value.length - index,
-              'data-place': rolling ? index - value.length - (values.length - 1 - i) * 2 : undefined },
+              'data-place': rolling ? index : undefined },
               rolling ? h('span', { className: 'kd-clock-old' }) : null,
               h('span', { 'data-digit': digit }, mode === 'segments' ? h(Digital, { digit }) : digit)))),
           h('span', { className: 'kd-clock-unit' }, units[i]))))))

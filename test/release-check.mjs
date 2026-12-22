@@ -51,9 +51,9 @@ for (const file of [
   'README.md', 'CHANGELOG.md', 'LICENSE', 'vendor/refractor/LICENSE', 'vendor/mathjax/LICENSE',
   'vendor/mathjax/tex-svg.js', 'vendor/mathjax/a11y/assistive-mml.js',
   'vendor/mathjax/input/tex/extensions/ams.js', 'vendor/mathjax/newcm/svg/dynamic/latin.js',
-  'vendor/lxgw-wenkai/LXGWWenKai-Regular.ttf', 'vendor/lxgw-wenkai/OFL.txt',
+  'vendor/lxgw-wenkai/LXGWWenKai-Regular.woff2', 'vendor/lxgw-wenkai/OFL.txt',
 ]) assert(files.includes(`package/${file}`), `安装包缺少文件：${file}`)
-for(const file of ['lib/research.js','lib/reference-reader.js','lib/reference-sources.js']) assert(!files.includes('package/'+file))
+for(const file of ['vendor/lxgw-wenkai/LXGWWenKai-Regular.ttf','lib/research.js','lib/reference-reader.js','lib/reference-sources.js']) assert(!files.includes('package/'+file))
 const root=await fs.mkdtemp(path.join(os.tmpdir(),'dq-release-check-'))
 try {
   assert.equal(spawnSync('tar',['-xf',archive,'-C',root]).status,0)

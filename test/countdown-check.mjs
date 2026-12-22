@@ -1,16 +1,19 @@
 import { loadMotion, motionDefaults, saveMotion } from '../ui/motion-policy.js'
+import { digitDelay, retainedDigits } from '../ui/numeric.js'
 import { snapIndex } from '../ui/motion-settings.js'
 import assert from 'node:assert/strict'
-import { computeCountdown, OFFICIAL_EXAM_DATES } from '../lib/exam-dates.js'
+import { computeCountdown, examToday, OFFICIAL_EXAM_DATES } from '../lib/exam-dates.js'
 import { examStart, clockParts, loadClock, saveClock } from '../ui/countdown.js'
 
 const official = computeCountdown(2027, OFFICIAL_EXAM_DATES[2027], '2026-12-12')
 const at = Date.parse('2026-12-19T00:30:00Z')
-assert.deepEqual(examStart(official), { at, time: '08:30', estimated: false })
+assert.deepEqual(examStart(official), { at, time: '08:30', estimated: false, assumedTime: false })
 assert.deepEqual(examStart({ ...official, schedule: ['12月20日 7:00', '12月19日 13:00', '12月19日 9：15'] }),
-  { at: Date.parse('2026-12-19T01:15:00Z'), time: '09:15', estimated: false })
-assert.deepEqual(examStart({ ...official, schedule: [] }), { at, time: '08:30', estimated: true })
-assert.equal(examStart({ ...official, approx: true }).estimated, true)
+  { at: Date.parse('2026-12-19T01:15:00Z'), time: '09:15', estimated: false, assumedTime: false })
+assert.deepEqual(examStart({ ...official, schedule: [] }), { at, time: '08:30', estimated: false, assumedTime: true })
+assert.equal(examStart({ ...official, status: 'estimated', approx: true }).estimated, true)
+assert.equal(examToday(new Date('2026-12-20T15:59:59.999Z')), '2026-12-20')
+assert.equal(examToday(new Date('2026-12-20T16:00:00.000Z')), '2026-12-21')
 for (const input of [undefined, {}, { targetDate: '2027-02-29' }, { ...official, days: -1 }, { ...official, expired: true }]) {
   assert.equal(examStart(input), null)
 }
@@ -30,6 +33,16 @@ for (const [seconds, expected] of [
   [0, ['00']],
   [-1, ['00']],
 ]) assert.deepEqual(clockParts(at, at - seconds * 1000), expected)
+
+assert.deepEqual([...retainedDigits('100', '10')], [[0, 0], [1, 1]])
+assert.deepEqual([...retainedDigits('123', '13')], [[0, 0], [1, 2]])
+assert.deepEqual([...retainedDigits('2346', '3')], [])
+assert.deepEqual([...retainedDigits('23', '3', false)], [], '小数部分按小数点定位，不匹配末尾重复字')
+assert.deepEqual([...retainedDigits('120', '119')], [[0, 0]])
+assert.deepEqual([...retainedDigits('762', '1762')].sort(), [[1, 0], [2, 1], [3, 2]])
+assert.deepEqual([1, 2, 3, 4, 5].map(n => digitDelay(n - 1, n, true)), [0, 120, 160, 160, 160])
+assert.equal(digitDelay(2, 4, true), 320 / 3)
+assert.equal(digitDelay(1, 2, false), 7000 / 60)
 
 const defaults = { enabled: true, mode: 'segments' }
 const window = { localStorage: { getItem(key) { return this[key] }, setItem(key, value) { this[key] = value } } }
