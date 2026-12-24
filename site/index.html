@@ -13,9 +13,9 @@
   <link rel="icon" href="assets/icon.svg">
   <link rel="preload" href="assets/wenkai.woff2?v=2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/serif.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=3">
-  <script defer src="motion.js"></script>
-  <script defer src="site.js"></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script defer src="motion.js?v=4"></script>
+  <script defer src="site.js?v=4"></script>
 </head>
 <body id="top">
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -52,31 +52,51 @@
             <div class="paper">
               <div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
               <div class="page-top"><span id="subject">数学一 · 单选题</span><span class="count" id="number" role="img" aria-label="第 1 题，共 3 题">0<span class="digit">1</span> / 03</span></div>
-              <div id="quiz">
-                <h2 id="question" tabindex="-1">直线 <var>y = x</var> 与抛物线 <var>y = x²</var> 围成的区域面积是多少？</h2>
-                <div class="art">
-                  <svg viewBox="0 0 286 144" role="img" aria-label="直线和抛物线相交于原点与 (1,1)，阴影部分为两线之间的区域">
-                    <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M0 0V6" stroke="#687fff" stroke-width="2.6"/></pattern></defs>
-                    <g class="axis"><path d="M21 122H263l-7-3m7 3-7 3M58 136V6l-3 7m3-7 3 7"/><path stroke-dasharray="3 4" opacity=".45" d="M58 33H198V122"/></g>
-                    <path d="M58 122L198 33Q128 122 58 122" fill="#d9e1ff"/>
-                    <path d="M58 122L198 33Q128 122 58 122" fill="url(#hatch)"/>
-                    <path class="curve" d="M42 132L231 12M36 119.8Q126 137.78 216 8.64"/>
-                    <circle cx="198" cy="33" r="3.6" fill="#3858ec"/>
-                    <g class="legend"><text x="267" y="127">x</text><text x="41" y="16">y</text><text x="40" y="139">O</text><text x="194" y="140">1</text><text x="44" y="38">1</text><text x="120" y="47">y = x</text><text x="209" y="65">y = x²</text></g>
-                  </svg>
-                  <svg viewBox="0 0 286 144" role="img" aria-label="二叉树，根节点 A，左子树 B 的两个孩子是 D、E，右子树 C 只有右孩子 F" hidden>
-                    <path class="curve" d="M42 120 76 73 110 120M76 73 143 24 210 73 244 120"/>
-                    <g fill="#ecf1ff" stroke="#4564ec" stroke-width="2"><circle cx="143" cy="24" r="18"/><circle cx="76" cy="73" r="18"/><circle cx="210" cy="73" r="18"/><circle cx="42" cy="120" r="18"/><circle cx="110" cy="120" r="18"/><circle cx="244" cy="120" r="18"/></g>
-                    <g class="legend" text-anchor="middle"><text x="143" y="30">A</text><text x="76" y="79">B</text><text x="210" y="79">C</text><text x="42" y="126">D</text><text x="110" y="126">E</text><text x="244" y="126">F</text></g>
-                  </svg>
-                  <svg viewBox="0 0 286 144" role="img" aria-label="盒子中有三个蓝球与两个黄球" hidden>
-                    <path class="curve" d="M34 29l8 89q1 10 11 10h180q10 0 11-10l8-89"/>
-                    <g fill="#ffcf57" stroke="#ca8317" stroke-width="2"><circle cx="119" cy="46" r="23"/><circle cx="170" cy="46" r="23"/></g>
-                    <g fill="#6580ff" stroke="#304dd2" stroke-width="2"><circle cx="93" cy="96" r="23"/><circle cx="145" cy="96" r="23"/><circle cx="197" cy="96" r="23"/></g>
-                    <path d="M108 43q1-6 7-7m44 7q1-6 7-7M82 93q1-6 7-7m45 7q1-6 7-7m45 7q1-6 7-7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-                  </svg>
-                </div>
-                <div class="choices" role="group" aria-labelledby="question"></div>
+              <div class="deck">
+                <article class="card">
+                  <div class="quiz">
+                    <h2 id="question" tabindex="-1">直线 <var>y = x</var> 与抛物线 <var>y = x²</var> 围成的区域面积是多少？</h2>
+                    <div class="art">
+                      <svg viewBox="0 0 286 144" role="img" aria-label="直线和抛物线相交于原点与 (1,1)，阴影部分为两线之间的区域">
+                        <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M0 0V6" stroke="#687fff" stroke-width="2.6"/></pattern></defs>
+                        <g class="axis"><path d="M21 122H263l-7-3m7 3-7 3M58 136V6l-3 7m3-7 3 7"/><path stroke-dasharray="3 4" opacity=".45" d="M58 33H198V122"/></g>
+                        <path d="M58 122L198 33Q128 122 58 122" fill="#d9e1ff"/>
+                        <path d="M58 122L198 33Q128 122 58 122" fill="url(#hatch)"/>
+                        <path class="curve" d="M42 132L231 12M36 119.8Q126 137.78 216 8.64"/>
+                        <circle cx="198" cy="33" r="3.6" fill="#3858ec"/>
+                        <g class="legend"><text x="267" y="127">x</text><text x="41" y="16">y</text><text x="40" y="139">O</text><text x="194" y="140">1</text><text x="44" y="38">1</text><text x="120" y="47">y = x</text><text x="209" y="65">y = x²</text></g>
+                      </svg>
+                    </div>
+                    <div class="choices" role="group" aria-labelledby="question"></div>
+                  </div>
+                </article>
+                <article class="card" inert>
+                  <div class="quiz">
+                    <h2 id="question-2" tabindex="-1">按中序遍历图中的二叉树，第 4 个访问的节点是哪一个？</h2>
+                    <div class="art">
+                      <svg viewBox="0 0 286 144" role="img" aria-label="二叉树，根节点 A，左子树 B 的两个孩子是 D、E，右子树 C 只有右孩子 F">
+                        <path class="curve" d="M42 120 76 73 110 120M76 73 143 24 210 73 244 120"/>
+                        <g fill="#ecf1ff" stroke="#4564ec" stroke-width="2"><circle cx="143" cy="24" r="18"/><circle cx="76" cy="73" r="18"/><circle cx="210" cy="73" r="18"/><circle cx="42" cy="120" r="18"/><circle cx="110" cy="120" r="18"/><circle cx="244" cy="120" r="18"/></g>
+                        <g class="legend" text-anchor="middle"><text x="143" y="30">A</text><text x="76" y="79">B</text><text x="210" y="79">C</text><text x="42" y="126">D</text><text x="110" y="126">E</text><text x="244" y="126">F</text></g>
+                      </svg>
+                    </div>
+                    <div class="choices" role="group" aria-labelledby="question-2"></div>
+                  </div>
+                </article>
+                <article class="card" inert>
+                  <div class="quiz">
+                    <h2 id="question-3" tabindex="-1">盒中有 3 个蓝球和 2 个黄球，随机不放回地取出两个，同色的概率是多少？</h2>
+                    <div class="art">
+                      <svg viewBox="0 0 286 144" role="img" aria-label="盒子中有三个蓝球与两个黄球">
+                        <path class="curve" d="M34 29l8 89q1 10 11 10h180q10 0 11-10l8-89"/>
+                        <g fill="#ffcf57" stroke="#ca8317" stroke-width="2"><circle cx="119" cy="46" r="23"/><circle cx="170" cy="46" r="23"/></g>
+                        <g fill="#6580ff" stroke="#304dd2" stroke-width="2"><circle cx="93" cy="96" r="23"/><circle cx="145" cy="96" r="23"/><circle cx="197" cy="96" r="23"/></g>
+                        <path d="M108 43q1-6 7-7m44 7q1-6 7-7M82 93q1-6 7-7m45 7q1-6 7-7m45 7q1-6 7-7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+                      </svg>
+                    </div>
+                    <div class="choices" role="group" aria-labelledby="question-3"></div>
+                  </div>
+                </article>
               </div>
               <div id="answer" hidden>
                 <h2 tabindex="-1" id="verdict"></h2>

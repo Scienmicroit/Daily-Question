@@ -17,7 +17,7 @@ try {
     const fonts = await page.evaluate(() => ({
       loaded: [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family),
       question: getComputedStyle(document.querySelector('#question')).fontFamily,
-      exceptions: [...document.querySelectorAll('body :not(#quiz, #quiz *, #verdict, #why, code, svg, svg *)')]
+      exceptions: [...document.querySelectorAll('body :not(.quiz, .quiz *, #verdict, #why, code, svg, svg *)')]
         .filter(el => !getComputedStyle(el).fontFamily.startsWith('WenKai')).map(el => el.id || el.tagName)
     }))
     assert(fonts.loaded.includes('WenKai') && fonts.loaded.includes('StudySerif'))
@@ -57,9 +57,15 @@ try {
     assert(await dialog.isVisible())
     await page.keyboard.press('Escape')
     await closed('watch')
+    const order = () => page.locator('.card .quiz h2').evaluateAll(nodes => nodes.map(n => n.id))
+    const front = page.locator('.card:not([inert])')
+    const settledDeck = () => page.waitForFunction(() =>
+      [...document.querySelectorAll('.card')].every(card => !card.getAnimations().length))
+    const initialOrder = await order()
+    assert.equal(initialOrder.length, 3)
     for (const answer of [2,1,3]) {
-      assert.equal(await page.locator('.art svg:visible').count(), 1)
-      await page.locator('.choices button').nth(answer).click()
+      assert.equal(await front.locator('.art svg:visible').count(), 1)
+      await front.locator('.choices button').nth(answer).click()
       await page.click('#submit')
       assert.match(await page.textContent('#verdict'), /答对了/)
       assert.equal(await fontOf('#verdict'), fonts.question)
@@ -68,12 +74,49 @@ try {
       assert(await page.isVisible('#reply'))
       await page.click('#submit')
       assert(await page.isDisabled('#submit'))
+      const before = await order()
       await page.click('#next')
+      assert.deepEqual(await order(), [...before.slice(1),before[0]])
+      await settledDeck()
+      assert.equal(await page.evaluate(() => document.activeElement.id), before[1])
     }
+    assert.deepEqual(await order(), initialOrder)
     await page.waitForFunction(() => document.querySelector('.digit').textContent === '1')
-    await page.locator('.choices button').first().click()
+    await front.locator('.choices button').first().click()
     await page.click('#submit')
     assert.match(await page.textContent('#verdict'), /答案是 C/)
+    // Inspect a turn from the explanation. Change layers only once clear of the next card.
+    const turn = await page.evaluate(() => {
+      const [old, next] = document.querySelectorAll('.card')
+      const swap = document.querySelector('#next')
+      const y = swap.getBoundingClientRect().top
+      swap.click()
+      const [slide] = old.getAnimations()
+      slide.pause()
+      const sample = t => {
+        slide.currentTime = t
+        return [old.getBoundingClientRect().right, Number(getComputedStyle(old).zIndex)]
+      }
+      return {out: sample(140), far: sample(276), back: sample(420), next: next.getBoundingClientRect().left,
+        moved: Math.abs(swap.getBoundingClientRect().top-y), top: Number(getComputedStyle(next).zIndex)}
+    })
+    assert(turn.out[1] > turn.top && turn.back[1] < turn.top)
+    assert(turn.far[0] < turn.next && turn.out[0] > turn.far[0] && turn.back[0] > turn.far[0])
+    assert(turn.moved < 1)
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await settledDeck()
+    await page.click('#next')
+    await page.click('#next')
+    assert.deepEqual(await order(), initialOrder)
+    assert.equal(await page.locator('.deck').evaluate(el=>el.getAnimations({subtree:true}).length), 0)
+    assert(await page.isDisabled('#submit'))
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.evaluate(() => {
+      for (let i = 0; i < 3; i++) document.querySelector('#next').click()
+    })
+    await settledDeck()
+    assert.deepEqual(await order(), initialOrder)
+    assert.equal(await page.evaluate(() => document.activeElement.id), initialOrder[0])
     for (const tab of await page.locator('.tour button').all()) {
       await tab.click()
       await page.locator('#screen').evaluate(img => img.decode())
