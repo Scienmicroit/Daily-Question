@@ -324,7 +324,7 @@ node test/pdf-check.mjs <PDF文件路径>
 
 静态网站源码在 `site/`。预览时在项目根目录运行 `python3 -m http.server 8080 --bind 127.0.0.1 --directory site`。提交并推送主分支后，用 `git subtree push --prefix=site origin gh-pages` 同步网站。GitHub Pages 仅发布该分支的根目录。更新示例时请始终使用虚构数据。
 
-官网动效以 [Anchorback Motion v1.0.6](https://github.com/Scienmicroit/anchorback-motion/tree/v1.0.6) 为准。官网界面、解析和追问使用霞鹜文楷。试做题干使用 Noto Serif SC，选项、公式和图表保留各自的字体。两款字体均为网页子集，新增字符时应补齐字形并保留各自的 OFL 许可。启动上述本地服务器并安装 Playwright Chromium 后，执行 `node scripts/check-site.mjs` 检查桌面和手机端的试做、弹窗、截图、安装命令和常见问题。
+官网动效以 [Anchorback Motion v1.0.6](https://github.com/Scienmicroit/anchorback-motion/tree/v1.0.6) 为准。官网界面和追问使用霞鹜文楷。试做题干和答案标题使用 Noto Serif SC，解析正文使用系统无衬线字体，代码块使用浏览器默认等宽字体。选项、公式和图表保留各自的字体。霞鹜文楷和 Noto Serif SC 均为网页子集，新增字符时应补齐字形并保留各自的 OFL 许可。启动上述本地服务器并安装 Playwright Chromium 后，执行 `node scripts/check-site.mjs` 检查桌面和手机端的试做、弹窗、截图、安装命令和常见问题。
 
 ## 许可与反馈
 

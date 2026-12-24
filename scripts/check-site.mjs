@@ -17,12 +17,14 @@ try {
     const fonts = await page.evaluate(() => ({
       loaded: [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family),
       question: getComputedStyle(document.querySelector('#question')).fontFamily,
-      exceptions: [...document.querySelectorAll('body :not(#quiz, #quiz *, svg, svg *)')]
+      exceptions: [...document.querySelectorAll('body :not(#quiz, #quiz *, #verdict, #why, code, svg, svg *)')]
         .filter(el => !getComputedStyle(el).fontFamily.startsWith('WenKai')).map(el => el.id || el.tagName)
     }))
     assert(fonts.loaded.includes('WenKai') && fonts.loaded.includes('StudySerif'))
     assert.match(fonts.question, /^StudySerif/)
     assert.deepEqual(fonts.exceptions, [])
+    const fontOf = selector => page.locator(selector).evaluate(el => getComputedStyle(el).fontFamily)
+    assert.match(await fontOf('code'), /monospace/)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     const dialog = page.locator('dialog')
     const settled = () => page.waitForSelector('.shell.moving', {state:'detached'})
@@ -60,6 +62,8 @@ try {
       await page.locator('.choices button').nth(answer).click()
       await page.click('#submit')
       assert.match(await page.textContent('#verdict'), /答对了/)
+      assert.equal(await fontOf('#verdict'), fonts.question)
+      assert.match(await fontOf('#why'), /^-apple-system,.*sans-serif$/)
       await page.click('#ask')
       assert(await page.isVisible('#reply'))
       await page.click('#submit')

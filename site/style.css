@@ -55,8 +55,7 @@ h1 svg{position:absolute;left:-2%;width:107%;bottom:-9%;height:23%;stroke:#ffbd3
 .page-top{color:var(--brand);font-size:14px;font-weight:650}
 .count{font-size:16px;line-height:normal;font-weight:400;font-variant-numeric:tabular-nums;color:#757f9b}
 #quiz,#answer{min-height:316px;padding-top:16px}
-.paper h2{text-wrap:balance;font-size:21px;letter-spacing:.01em}
-#question{font-family:var(--serif)}
+.paper h2{text-wrap:balance;font:750 21px/1.65 var(--serif);letter-spacing:.01em}
 var,.math,.legend{font:italic 1.02em Georgia,"Times New Roman",serif}
 .art{display:grid;place-items:center;background:linear-gradient(#c4d1f53d 1px,transparent 1px),linear-gradient(90deg,#c4d1f53d 1px,transparent 1px),#f9fbff;background-size:16px 16px;border-radius:10px;margin:13px auto 17px;padding:5px 0}
 .art svg{width:100%;height:134px;stroke:none;fill:#344268}
@@ -78,6 +77,7 @@ var,.math,.legend{font:italic 1.02em Georgia,"Times New Roman",serif}
 #answer{font-size:15px}
 #answer h2{color:#314ccf;margin-bottom:8px}
 #answer p{line-height:1.8}
+#why{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 #ask{display:block;color:#354fd8;text-align:left;font-weight:600;margin:16px 0 8px}
 #reply{overflow:hidden;border-radius:10px;background:var(--tint);padding:10px 14px}
 .scribble{position:absolute;display:flex;align-items:center;gap:5px;left:-14%;bottom:-6%;font-size:21px;line-height:normal;transform:rotate(-9deg);color:#405ae1}
@@ -116,7 +116,7 @@ figcaption{margin-top:18px;color:#66718b;font-size:13px}
 .steps h3{font-size:19px;margin-bottom:6px}
 .steps p,.questions p{color:var(--muted);line-height:1.85}
 .command{margin:16px 0 10px;justify-content:space-between;gap:10px;padding:11px 13px 11px 20px;background:white;border:1px solid #dfe5f6;border-radius:12px}
-code{font-family:inherit;font-size:15px;overflow-wrap:anywhere;user-select:all}
+code{font-size:15px;overflow-wrap:anywhere;user-select:all}
 .command button{font-size:14px;color:#344fce;background:#edf1ff;padding:7px 12px;gap:7px;white-space:nowrap;border-radius:8px}
 .small{font-size:14px}
 .manual{width:fit-content;margin-left:54px;gap:8px;font-weight:600;text-decoration:none}
