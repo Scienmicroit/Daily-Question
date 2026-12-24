@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>考研每日一题 · DeepSeek Harness 考研练习插件</title>
+  <meta name="description" content="每天每科一道考研题。在线试做数学一和计算机 408 例题，了解如何在 DeepSeek Harness 中导入题库、逐题追问、复习错题和导出 PDF。">
+  <meta name="theme-color" content="#fafbff">
+  <link rel="canonical" href="https://scienmicroit.github.io/Daily-Question/">
+  <meta property="og:title" content="考研每日一题 · 每天一题，把考点学透。">
+  <meta property="og:description" content="在 DeepSeek Harness 中练习、追问和复习。打开网页，先试做一道题。">
+  <meta property="og:image" content="https://scienmicroit.github.io/Daily-Question/assets/practice.png">
+  <link rel="icon" href="assets/icon.svg">
+  <link rel="preload" href="assets/serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="motion.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" stroke-width="1" fill="currentColor"/></symbol>
+    <symbol id="reload" viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m6 0H3v6"/></symbol>
+    <symbol id="git" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
+  </svg>
+  <header class="mast">
+    <nav class="wrap" aria-label="主导航">
+      <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="37" height="37">考研每日一题</a>
+      <div class="navlinks"><a href="#try">在线试做</a><a href="#preview">功能预览</a><a href="#install">安装指南</a><a href="#faq">常见问题</a></div>
+      <a class="github" href="https://github.com/Scienmicroit/Daily-Question"><svg><use href="#git"/></svg>GitHub<svg class="up"><use href="#arrow"/></svg></a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="wrap intro">
+        <div class="pitch">
+          <div class="eyebrow"><span></span> DeepSeek Harness 插件</div>
+          <h1>每天一题，<br>把考点<em>学透<svg viewBox="0 0 180 22" preserveAspectRatio="none" aria-hidden="true"><path d="M3 18Q65 -2 176 8M24 19Q106 7 161 12"/></svg></em>。</h1>
+          <p>每科每天一道题，用自己的题库或让 AI 出题。<br>看解析、追问解题思路，按计划重练错题。</p>
+          <div class="actions">
+            <a class="primary" href="#install">安装插件 <svg><use href="#arrow"/></svg></a>
+            <button class="secondary" id="watch" aria-haspopup="dialog"><svg><use href="#play"/></svg>观看演示</button>
+          </div>
+          <div class="meta"><a href="https://github.com/Scienmicroit/Daily-Question/releases/tag/v3.0.5">v3.0.5</a><i></i>MIT 开源<i></i>学习记录保存在本机</div>
+        </div>
+        <div class="desk" id="try" tabindex="-1">
+          <div class="notebook">
+            <div class="cover" aria-hidden="true"></div>
+            <div class="paper">
+              <div class="rings" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="page-top"><span id="subject">数学一 · 单选题</span><span class="count" id="number" role="img" aria-label="第 1 题，共 3 题">0<span class="digit">1</span> / 03</span></div>
+              <div id="quiz">
+                <h2 id="question" tabindex="-1">直线 <var>y = x</var> 与抛物线 <var>y = x²</var> 围成的区域面积是多少？</h2>
+                <div class="art">
+                  <svg viewBox="0 0 286 144" role="img" aria-label="直线和抛物线相交于原点与 (1,1)，阴影部分为两线之间的区域">
+                    <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M0 0V6" stroke="#687fff" stroke-width="2.6"/></pattern></defs>
+                    <g class="axis"><path d="M21 122H263l-7-3m7 3-7 3M58 136V6l-3 7m3-7 3 7"/><path stroke-dasharray="3 4" opacity=".45" d="M58 33H198V122"/></g>
+                    <path d="M58 122L198 33Q128 122 58 122" fill="#d9e1ff"/>
+                    <path d="M58 122L198 33Q128 122 58 122" fill="url(#hatch)"/>
+                    <path class="curve" d="M42 132L231 12M36 119.8Q126 137.78 216 8.64"/>
+                    <circle cx="198" cy="33" r="3.6" fill="#3858ec"/>
+                    <g class="legend"><text x="267" y="127">x</text><text x="41" y="16">y</text><text x="40" y="139">O</text><text x="194" y="140">1</text><text x="44" y="38">1</text><text x="120" y="47">y = x</text><text x="209" y="65">y = x²</text></g>
+                  </svg>
+                  <svg viewBox="0 0 286 144" role="img" aria-label="二叉树，根节点 A，左子树 B 的两个孩子是 D、E，右子树 C 只有右孩子 F" hidden>
+                    <path class="curve" d="M42 120 76 73 110 120M76 73 143 24 210 73 244 120"/>
+                    <g fill="#ecf1ff" stroke="#4564ec" stroke-width="2"><circle cx="143" cy="24" r="18"/><circle cx="76" cy="73" r="18"/><circle cx="210" cy="73" r="18"/><circle cx="42" cy="120" r="18"/><circle cx="110" cy="120" r="18"/><circle cx="244" cy="120" r="18"/></g>
+                    <g class="legend" text-anchor="middle"><text x="143" y="30">A</text><text x="76" y="79">B</text><text x="210" y="79">C</text><text x="42" y="126">D</text><text x="110" y="126">E</text><text x="244" y="126">F</text></g>
+                  </svg>
+                  <svg viewBox="0 0 286 144" role="img" aria-label="盒子中有三个蓝球与两个黄球" hidden>
+                    <path class="curve" d="M34 29l8 89q1 10 11 10h180q10 0 11-10l8-89"/>
+                    <g fill="#ffcf57" stroke="#ca8317" stroke-width="2"><circle cx="119" cy="46" r="23"/><circle cx="170" cy="46" r="23"/></g>
+                    <g fill="#6580ff" stroke="#304dd2" stroke-width="2"><circle cx="93" cy="96" r="23"/><circle cx="145" cy="96" r="23"/><circle cx="197" cy="96" r="23"/></g>
+                    <path d="M108 43q1-6 7-7m44 7q1-6 7-7M82 93q1-6 7-7m45 7q1-6 7-7m45 7q1-6 7-7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <div class="choices" role="group" aria-labelledby="question"></div>
+              </div>
+              <div id="answer" hidden>
+                <h2 tabindex="-1" id="verdict"></h2>
+                <p id="why"></p>
+                <button id="ask" aria-expanded="false" aria-controls="reply"></button>
+                <p id="reply" hidden></p>
+              </div>
+              <div class="page-bottom">
+                <button id="next"><svg><use href="#reload"/></svg>换一题</button>
+                <button class="primary" id="submit" disabled>提交答案</button>
+              </div>
+              <noscript>请开启 JavaScript 试做，或查看下方的插件截图。</noscript>
+            </div>
+            <span class="pencil" aria-hidden="true"></span>
+          </div>
+          <div class="scribble" aria-hidden="true">试做一道题
+            <svg viewBox="0 0 78 36"><path d="M2 3q19 42 69 12m-17-3 19 2-9 16"/></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section" id="preview" tabindex="-1">
+      <div class="section-title">
+        <h2>从做题到复习</h2>
+        <p>选一项查看插件截图，点击图片可放大。</p>
+      </div>
+      <div class="showcase">
+        <div class="tour" role="group" aria-label="选择功能截图">
+          <button aria-pressed="true" data-img="practice"><b>01</b><strong>今日题目</strong><span>选好科目，从自己的题库抽题，或用默认模型出题并独立复核。</span></button>
+          <button aria-pressed="false" data-img="explain"><b>02</b><strong>本题追问</strong><span>看完解析，针对没看懂的那一步继续提问。每道题有独立的对话记录。</span></button>
+          <button aria-pressed="false" data-img="review"><b>03</b><strong>错题复习</strong><span>答错的题自动进入错题本。按计划连续答对三次后，移出错题本。</span></button>
+          <button aria-pressed="false" data-img="stats"><b>04</b><strong>学习统计</strong><span>对比分科正确率和待复习题数，看看下一次该把时间用在哪一科。</span></button>
+        </div>
+        <figure>
+          <button id="enlarge" aria-haspopup="dialog" aria-label="放大当前截图">
+            <img id="screen" src="assets/practice.png" alt="今日题目，数学一单选题及考研倒计时" width="1950" height="1320">
+            <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+          </button>
+          <figcaption>v3.0.5 界面截图 · 题目、对话与统计均为示例数据</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="install" id="install" tabindex="-1">
+      <div class="wrap section">
+        <div class="section-title"><h2>开始你的第一题</h2><p>需要 <a href="https://www.deepseek.com/zh/harness/">DeepSeek Harness ↗</a> 和 Node.js ≥ 20.3.0</p></div>
+        <div class="steps">
+          <div class="hosts" role="group" aria-label="选择安装环境">
+            <button aria-pressed="true">桌面端</button><button aria-pressed="false">Web 端</button>
+          </div>
+          <ol>
+            <li><h3>添加插件</h3>
+              <p id="how">在桌面端打开「插件」，选择添加插件，粘贴下方包名并确认安装。</p>
+              <div class="command"><code>daily-question</code><button id="copy"><svg><use href="#icon-copy"/></svg><span aria-live="polite">复制</span></button></div>
+              <p class="small">也可以<a href="https://github.com/Scienmicroit/Daily-Question/releases/latest">下载 .tgz 安装包</a>，在桌面端填写本地文件的绝对路径。</p>
+            </li>
+            <li><h3>选好科目和出题来源</h3><p>刷新客户端或重启宿主，从侧栏打开「考研每日一题」。进入「设置 → 科目管理」，勾选科目、选择出题来源，点击「保存」。</p></li>
+            <li><h3>点击「开始出题」</h3><p>在「今日题目」首次手动出题。以后打开插件，就会自动安排当天的练习。在线出题和追问需要在宿主中配置默认模型。</p></li>
+          </ol>
+          <a class="manual" href="https://github.com/Scienmicroit/Daily-Question/blob/main/docs/guide.md">查看完整使用手册 <svg><use href="#arrow"/></svg></a>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section questions" id="faq" tabindex="-1">
+      <h2>常见问题</h2>
+      <div>
+        <details><summary>不配置 AI 模型也能练习吗？</summary><p>可以。在「设置 → 题库管理」选择「本地解析 Markdown」，导入并确认入库，再把科目的出题来源选为「题库出题」。模型出题、资料识别、答案修订和追问需要默认模型，调用可能产生费用。</p></details>
+        <details><summary>可以练习计算机 408 或自命题科目吗？</summary><p>在科目管理中添加自定义科目，可参考「计算机学科专业基础综合（408）」或自己填写练习范围。首页的三道题是网页试做样例，追问回复为预设文本，刷新页面就会重置。</p></details>
+        <details><summary>独立校验能保证答案正确吗？</summary><p>模型会在看不到原答案的情况下再解一次，并比对结果。即使通过复核也可能有错，遇到疑问请对照教材或官方资料。导入的答案也需要自行核对。</p></details>
+        <details><summary>学习记录存在哪里？</summary><p>插件把学习记录保存在本机。换设备前可到「设置 → 备份与恢复」下载备份。使用在线功能时，相关题目、资料或对话会发给你配置的模型服务。网页试做不发送答案。</p></details>
+        <details><summary>可以打印我的错题吗？</summary><p>可以。在「设置 → 题目导出」选择科目、错题范围和排版，导出 PDF 或 Markdown。PDF 排版需要本机安装 Playwright Chromium，详见<a href="https://github.com/Scienmicroit/Daily-Question/blob/main/docs/guide.md#题目导出">导出指南</a>。</p></details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap"><a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="28" height="28">考研每日一题</a>
+      <span>© Scienmicroit</span>
+      <a href="https://github.com/Scienmicroit/Daily-Question">GitHub</a><a href="https://www.npmjs.com/package/daily-question">npm</a><a href="https://github.com/Scienmicroit/Daily-Question/blob/main/CHANGELOG.md">更新记录</a><a href="https://github.com/Scienmicroit/Daily-Question/issues">反馈问题</a><a href="assets/NotoSerifSC-OFL.txt">Noto Serif SC</a><a href="assets/OFL.txt">霞鹜文楷</a>
+    </div>
+  </footer>
+  <dialog aria-labelledby="viewer-title">
+    <span class="before" tabindex="0"></span>
+    <div class="shade"></div>
+    <div class="bounds">
+      <div class="shell">
+        <div class="source-face" aria-hidden="true" inert></div>
+        <div class="media">
+          <div class="bar"><strong id="viewer-title"></strong><button aria-label="关闭" autofocus><svg><use href="#close"/></svg></button></div>
+          <div class="zoom" tabindex="0" role="region" aria-label="放大的插件截图"><img hidden alt=""></div>
+          <video hidden controls playsinline preload="none" src="assets/demo.mp4" poster="assets/practice.png" aria-label="插件操作演示，使用样例数据，依次展示答题、解析、追问、错题和统计，无声"></video>
+        </div>
+      </div>
+    </div>
+    <span class="after" tabindex="0"></span>
+  </dialog>
+</body>
+</html>

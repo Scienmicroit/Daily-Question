@@ -1,0 +1,105 @@
+// Start the static server as described in docs/guide.md or pass a deployed URL.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const browser = await chromium.launch()
+const base = process.argv[2] || 'http://127.0.0.1:8080/'
+try {
+  for (const width of [1360, 390]) {
+    const page = await browser.newPage({viewport:{width, height:850}, permissions:['clipboard-write','clipboard-read']})
+    const failures = []
+    page.on('pageerror', e => failures.push(e.message))
+    page.on('response', r => { if (r.status() >= 400) failures.push(r.url()) })
+    page.setDefaultTimeout(8000)
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.goto(base)
+    await page.evaluate(() => document.fonts.ready)
+    assert(await page.evaluate(() => document.fonts.check('750 44px StudySerif','每天一题') &&
+      document.documentElement.scrollWidth <= innerWidth))
+    assert(await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return ids.length === new Set(ids).size }))
+    const dialog = page.locator('dialog')
+    const settled = () => page.waitForSelector('.shell.moving', {state:'detached'})
+    const closed = async id => {
+      await dialog.waitFor({state:'hidden'})
+      assert.equal(await page.evaluate(() => document.activeElement.id), id)
+      assert.equal(await page.locator('.origin-away').count(), 0)
+    }
+    // Inspect the handoff before the first frame, including the early end of dimming.
+    const handoff = await page.evaluate(() => {
+      const entry = document.querySelector('#watch')
+      const box = el => {
+        const r = el.getBoundingClientRect()
+        return [r.x,r.y,r.width,r.height].map(Math.round)
+      }
+      const before = box(entry)
+      entry.click()
+      const shell = document.querySelector('.shell')
+      const first = box(shell)
+      const duration = shell.getAnimations()[0].effect.getTiming().duration
+      const shade = document.querySelector('.shade').getAnimations()[0].effect.getTiming().duration
+      return { before, first, duration, shade }
+    })
+    assert.deepEqual(handoff.first, handoff.before)
+    assert.equal(handoff.duration, 400)
+    assert.equal(handoff.shade, 200)
+    await settled()
+    await page.waitForFunction(() => document.querySelector('video').currentTime > 0)
+    await page.mouse.click(3,3)
+    assert(await dialog.isVisible())
+    await page.keyboard.press('Escape')
+    await closed('watch')
+    for (const answer of [2,1,3]) {
+      assert.equal(await page.locator('.art svg:visible').count(), 1)
+      await page.locator('.choices button').nth(answer).click()
+      await page.click('#submit')
+      assert.match(await page.textContent('#verdict'), /答对了/)
+      await page.click('#ask')
+      assert(await page.isVisible('#reply'))
+      await page.click('#submit')
+      assert(await page.isDisabled('#submit'))
+      await page.click('#next')
+    }
+    await page.waitForFunction(() => document.querySelector('.digit').textContent === '1')
+    await page.locator('.choices button').first().click()
+    await page.click('#submit')
+    assert.match(await page.textContent('#verdict'), /答案是 C/)
+    for (const tab of await page.locator('.tour button').all()) {
+      await tab.click()
+      await page.locator('#screen').evaluate(img => img.decode())
+      assert((await page.getAttribute('#screen','src')).endsWith((await tab.getAttribute('data-img'))+'.png'))
+    }
+    await page.click('#enlarge')
+    await settled()
+    assert(await page.isVisible('dialog img'))
+    const duration = await page.evaluate(() => {
+      document.querySelector('dialog button').click()
+      return document.querySelector('.shell').getAnimations()[0].effect.getTiming().duration
+    })
+    assert.equal(duration, 300)
+    await closed('enlarge')
+    await page.emulateMedia({reducedMotion:'reduce'})
+    assert(await page.evaluate(() => {
+      document.querySelector('#enlarge').click()
+      const open = document.querySelector('dialog').open && !document.querySelector('.moving')
+      document.querySelector('dialog button').click()
+      return open && !document.querySelector('dialog').open
+    }))
+    await closed('enlarge')
+    await page.locator('.hosts button').last().click()
+    await page.click('#copy')
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()),'dsh plugin --profile web add daily-question')
+    await page.locator('.hosts button').first().click()
+    assert.equal(await page.textContent('code'),'daily-question')
+    for (const summary of await page.locator('summary').all()) {
+      await summary.click()
+      assert(await summary.evaluate(el=>el.parentElement.open))
+      await summary.click()
+      assert(!await summary.evaluate(el=>el.parentElement.open))
+    }
+    assert.deepEqual(failures,[])
+    await page.close()
+    console.log(width, 'OK')
+  }
+} finally {
+  await browser.close()
+}
