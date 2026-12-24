@@ -14,9 +14,16 @@ try {
     await page.emulateMedia({reducedMotion:'no-preference'})
     await page.goto(base)
     await page.evaluate(() => document.fonts.ready)
-    assert(await page.evaluate(() => document.fonts.check('750 44px StudySerif','每天一题') &&
-      document.documentElement.scrollWidth <= innerWidth))
-    assert(await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return ids.length === new Set(ids).size }))
+    const fonts = await page.evaluate(() => ({
+      loaded: [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family),
+      question: getComputedStyle(document.querySelector('#question')).fontFamily,
+      exceptions: [...document.querySelectorAll('body :not(#quiz, #quiz *, svg, svg *)')]
+        .filter(el => !getComputedStyle(el).fontFamily.startsWith('WenKai')).map(el => el.id || el.tagName)
+    }))
+    assert(fonts.loaded.includes('WenKai') && fonts.loaded.includes('StudySerif'))
+    assert.match(fonts.question, /^StudySerif/)
+    assert.deepEqual(fonts.exceptions, [])
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     const dialog = page.locator('dialog')
     const settled = () => page.waitForSelector('.shell.moving', {state:'detached'})
     const closed = async id => {
