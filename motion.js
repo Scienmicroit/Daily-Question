@@ -181,34 +181,28 @@ const digitIn = [
 ]
 
 
-// Keep the old face in front until its trailing edge clears the stack.
-function sendToBack(deck, outgoing) {
-  const cards = [...deck.children]
-  const start = cards.map(card => getComputedStyle(card).transform)
-  deck.append(outgoing)
-  if (reduce.matches || !outgoing.animate) return
+// The front turns around the holes. Once edge-on, the lined back curls over the rings.
+const pageTurn = [
+  [0, 0, 1, 0], [.18, 22, .98, .04], [.41, 58, .96, .12],
+  [.60, 90, 1, .22], [.76, 139, .38, .18], [.86, 185, .24, .12], [1, 270, .24, 0]
+].map(([offset, degrees, curl, shade]) => ({
+  offset, transform:'perspective(2200px) rotateX('+degrees+'deg) scaleY('+curl+')',
+  boxShadow:'0 14px 30px rgba(26,44,87,'+shade+')', visibility:'visible'
+}))
 
-  const clear = {transform:'translate(-106%, -3%) rotate(-5deg) scale(.95)', offset:.46}
-  cards.forEach((card, i) => {
-    const layer = Number(getComputedStyle(card).zIndex)
-    // A rapid second turn must let the previous card clear the edge first.
-    if (card !== outgoing && layer > 3) {
-      const frames = card.turn.effect.getKeyframes()
-      frames[0].zIndex = frames[1].zIndex = layer + 1
-      frames[2].zIndex = frames[3].zIndex = cards.length - i + 1
-      card.turn.effect.setKeyframes(frames)
-      return
-    }
-    card.turn?.cancel()
-    const from = {transform:start[i]}
-    // The implicit end transform tracks the card's current place in the deck.
-    card.turn = card === outgoing ? card.animate([
-      {...from, zIndex:4, easing:'cubic-bezier(.32,0,.34,1)'},
-      {...clear, zIndex:4},
-      {...clear, zIndex:0, easing:'cubic-bezier(.24,0,.2,1)'},
-      {zIndex:0}
-    ], 600) : card.animate([from, {}], expand)
+function turnSheet(sheet, back, delay = 0) {
+  sheet.flip?.cancel()
+  sheet.classList.toggle('turned', !back)
+  const animate = !reduce.matches && !!sheet.animate
+  sheet.classList.toggle('flipping', animate)
+  if (!animate) return
+  sheet.flip = sheet.animate(pageTurn, {
+    duration:back ? 490 : 600, delay, direction:back ? 'reverse' : 'normal',
+    fill:'backwards', easing:'cubic-bezier(.32,0,.44,1)'
   })
+  sheet.flip.onfinish = event => {
+    if (event.target === sheet.flip) sheet.classList.remove('flipping')
+  }
 }
 
 function pageNumber(value) {
