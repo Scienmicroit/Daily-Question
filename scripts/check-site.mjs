@@ -57,13 +57,10 @@ try {
     assert(await dialog.isVisible())
     await page.keyboard.press('Escape')
     await closed('watch')
-    const order = () => page.locator('.card .quiz h2').evaluateAll(nodes => nodes.map(n => n.id))
-    const front = page.locator('.card:not([inert])')
-    const settledDeck = () => page.waitForFunction(() =>
-      [...document.querySelectorAll('.card')].every(card => !card.getAnimations().length))
-    const initialOrder = await order()
-    assert.equal(initialOrder.length, 3)
-    for (const answer of [2,1,3]) {
+    const front = page.locator('.sheet:not([inert])')
+    const settledPages = () => page.waitForFunction(() => !document.querySelector('.flipping'))
+    const expected = ['question-2','question-3','question']
+    for (const [index, answer] of [2,1,3].entries()) {
       assert.equal(await front.locator('.art svg:visible').count(), 1)
       await front.locator('.choices button').nth(answer).click()
       await page.click('#submit')
@@ -74,49 +71,55 @@ try {
       assert(await page.isVisible('#reply'))
       await page.click('#submit')
       assert(await page.isDisabled('#submit'))
-      const before = await order()
-      await page.click('#next')
-      assert.deepEqual(await order(), [...before.slice(1),before[0]])
-      await settledDeck()
-      assert.equal(await page.evaluate(() => document.activeElement.id), before[1])
+      const turns = await page.evaluate(() => {
+        document.querySelector('#next').click()
+        return [...document.querySelectorAll('.sheet')].flatMap((sheet,i) =>
+          sheet.getAnimations().map(animation => {
+            const {direction,delay} = animation.effect.getTiming()
+            return [i,direction,delay]
+          }))
+      })
+      assert.deepEqual(turns, index < 2 ? [[index,'normal',0]] : [[0,'reverse',385],[1,'reverse',0]])
+      await settledPages()
+      assert.equal(await front.locator('.quiz h2').getAttribute('id'), expected[index])
+      assert.equal(await page.evaluate(() => document.activeElement.id), expected[index])
+      assert.equal(await page.locator('.turned').count(), (index+1)%3)
     }
-    assert.deepEqual(await order(), initialOrder)
-    await page.waitForFunction(() => document.querySelector('.digit').textContent === '1')
+    await page.waitForFunction(() => document.querySelector('#number .digit').textContent === '1')
     await front.locator('.choices button').first().click()
     await page.click('#submit')
     assert.match(await page.textContent('#verdict'), /答案是 C/)
-    // Inspect a turn from the explanation. Change layers only once clear of the next card.
-    const turn = await page.evaluate(() => {
-      const [old, next] = document.querySelectorAll('.card')
-      const swap = document.querySelector('#next')
-      const y = swap.getBoundingClientRect().top
-      swap.click()
-      const [slide] = old.getAnimations()
-      slide.pause()
-      const sample = t => {
-        slide.currentTime = t
-        return [old.getBoundingClientRect().right, Number(getComputedStyle(old).zIndex)]
-      }
-      return {out: sample(140), far: sample(276), back: sample(420), next: next.getBoundingClientRect().left,
-        moved: Math.abs(swap.getBoundingClientRect().top-y), top: Number(getComputedStyle(next).zIndex)}
-    })
-    assert(turn.out[1] > turn.top && turn.back[1] < turn.top)
-    assert(turn.far[0] < turn.next && turn.out[0] > turn.far[0] && turn.back[0] > turn.far[0])
-    assert(turn.moved < 1)
+    // The page lifts from the top binding, with the rings fixed to the notebook.
+    assert(await page.evaluate(() => {
+      const sheet = document.querySelector('.sheet')
+      const rings = document.querySelector('.rings')
+      const top = rings.getBoundingClientRect().top
+      const flat = sheet.getBoundingClientRect()
+      document.querySelector('#next').click()
+      const [turn] = sheet.getAnimations()
+      turn.pause()
+      turn.currentTime = 240
+      const lifted = sheet.getBoundingClientRect()
+      return Math.abs(top-rings.getBoundingClientRect().top)<1 &&
+        Math.abs(flat.top-lifted.top)<16 && lifted.height<flat.height*.65
+    }))
     await page.emulateMedia({reducedMotion:'reduce'})
-    await settledDeck()
+    await settledPages()
     await page.click('#next')
     await page.click('#next')
-    assert.deepEqual(await order(), initialOrder)
-    assert.equal(await page.locator('.deck').evaluate(el=>el.getAnimations({subtree:true}).length), 0)
+    assert.equal(await front.locator('.quiz h2').getAttribute('id'), 'question')
+    assert.equal(await page.locator('.pages').evaluate(el=>el.getAnimations({subtree:true}).length), 0)
     assert(await page.isDisabled('#submit'))
     await page.emulateMedia({reducedMotion:'no-preference'})
     await page.evaluate(() => {
       for (let i = 0; i < 3; i++) document.querySelector('#next').click()
     })
-    await settledDeck()
-    assert.deepEqual(await order(), initialOrder)
-    assert.equal(await page.evaluate(() => document.activeElement.id), initialOrder[0])
+    await settledPages()
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'question')
+    assert(await page.evaluate(() => {
+      const ids = [...document.querySelectorAll('[id]')].map(el => el.id)
+      return ids.length === new Set(ids).size && document.querySelectorAll('.page-top').length === 3
+    }))
     for (const tab of await page.locator('.tour button').all()) {
       await tab.click()
       await page.locator('#screen').evaluate(img => img.decode())

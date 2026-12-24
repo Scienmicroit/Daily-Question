@@ -21,18 +21,21 @@ const samples = [
   }
 ]
 const letters = 'ABCD'
-const deck = $('.deck')
+const pages = $('.pages')
+const header = $('.page-top')
+const footer = $('.page-bottom')
 const answer = $('#answer')
 const submit = $('#submit')
-const cards = all('.card')
+const sheets = all('.sheet')
+let current = 0
 let chosen = -1
 
 reduce.addEventListener('change', () => {
-  if (reduce.matches) for (const effect of deck.getAnimations({subtree:true})) effect.finish()
+  if (reduce.matches) for (const effect of pages.getAnimations({subtree:true})) effect.finish()
 })
 
-cards.forEach((card, index) => {
-  const choices = card.querySelector('.choices')
+sheets.forEach((sheet, index) => {
+  const choices = sheet.querySelector('.choices')
   samples[index].choices.forEach((value, i) => {
     const option = document.createElement('button')
     const label = document.createElement('span')
@@ -48,35 +51,64 @@ cards.forEach((card, index) => {
   })
 })
 
-function resetQuestion(card) {
+function resetQuestion(sheet) {
   chosen = -1
   submit.disabled = true
   submit.textContent = '提交答案'
-  if (card.contains(answer)) answer.hidden = true
-  card.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
-  card.querySelector('h2').focus({ preventScroll: true })
+  if (sheet.contains(answer)) answer.hidden = true
+  sheet.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
+  sheet.querySelector('h2').focus({ preventScroll: true })
 }
 
+// Every sheet keeps its own printed page number. Move only the live controls.
+function printBars(sheet, index) {
+  const face = sheet.querySelector('.face')
+  const top = header.cloneNode(true)
+  const bottom = footer.cloneNode(true)
+  for (const bar of [top, bottom]) bar.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'))
+  top.firstElementChild.textContent = samples[index].subject + ' · 单选题'
+  top.querySelector('.digit').textContent = index + 1
+  face.prepend(top)
+  face.append(bottom)
+}
+sheets.forEach((sheet, i) => { if (i) printBars(sheet, i) })
+
 $('#next').onclick = () => {
-  const outgoing = deck.firstElementChild
-  outgoing.inert = true
-  sendToBack(deck, outgoing)
-  const card = deck.firstElementChild
-  card.inert = false
-  const index = cards.indexOf(card)
-  $('#subject').textContent = samples[index].subject + ' · 单选题'
-  pageNumber(index + 1)
-  resetQuestion(card)
+  const next = (current + 1) % sheets.length
+  const sheet = sheets[next]
+  sheets[current].inert = true
+  printBars(sheets[current], current)
+  sheet.querySelector('.page-top').replaceWith(header)
+  sheet.querySelector('.page-bottom').replaceWith(footer)
+  if (next === 0) {
+    // Lay page 2 down before covering it with page 1.
+    for (let i = current - 1; i >= 0; i--) {
+      const returning = sheets[i]
+      if (returning.contains(answer)) answer.hidden = true
+      returning.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
+      const button = returning.querySelector('.submit')
+      button.disabled = true
+      button.textContent = '提交答案'
+      turnSheet(returning, true, (current - 1 - i) * 385)
+    }
+  } else {
+    turnSheet(sheets[current], false)
+  }
+  current = next
+  sheet.inert = false
+  $('#subject').textContent = samples[current].subject + ' · 单选题'
+  pageNumber(current + 1)
+  resetQuestion(sheet)
 }
 submit.onclick = () => {
-  const card = deck.firstElementChild
-  const quiz = card.querySelector('.quiz')
-  if (card.contains(answer) && !answer.hidden) {
-    resetQuestion(card)
+  const sheet = sheets[current]
+  const quiz = sheet.querySelector('.quiz')
+  if (sheet.contains(answer) && !answer.hidden) {
+    resetQuestion(sheet)
     return revealInline(quiz)
   }
-  const { correct, why, ask, reply, choices } = samples[cards.indexOf(card)]
-  card.append(answer)
+  const { correct, why, ask, reply, choices } = samples[current]
+  sheet.querySelector('.face').append(answer)
   answer.hidden = false
   $('#verdict').textContent = (chosen === correct ? '答对了！' : '你选了 ' + letters[chosen] + '，') + '答案是 ' + letters[correct] + '（' + choices[correct] + '）'
   $('#why').textContent = why

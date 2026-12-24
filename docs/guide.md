@@ -324,7 +324,7 @@ node test/pdf-check.mjs <PDF文件路径>
 
 静态网站源码在 `site/`。预览时在项目根目录运行 `python3 -m http.server 8080 --bind 127.0.0.1 --directory site`。提交并推送主分支后，用 `git subtree push --prefix=site origin gh-pages` 同步网站。GitHub Pages 仅发布该分支的根目录。更新示例时请始终使用虚构数据。
 
-点击「换一题」时，最上面的题卡向左滑出，完全离开卡片堆后从底层滑回，整个过程与页码动效同为 600 ms。三张题卡循环排列，只有最上面的题卡可以作答。开启系统「减少动效」后立即换题。
+点击「换一题」时，纸页绕顶部线圈向上翻动，每页用时 600 ms。在第三题再次点击时，第二页先从背面翻回，第一页随后盖到最上方。两页各用时 490 ms，起始时间相隔 385 ms。只有当前页可以作答，开启系统「减少动效」后直接切换到目标页。
 
 官网动效以 [Anchorback Motion v1.0.6](https://github.com/Scienmicroit/anchorback-motion/tree/v1.0.6) 为准。官网界面和追问使用霞鹜文楷。试做题干和答案标题使用 Noto Serif SC，解析正文使用系统无衬线字体，代码块使用浏览器默认等宽字体。选项、公式和图表保留各自的字体。霞鹜文楷和 Noto Serif SC 均为网页子集，新增字符时应补齐字形并保留各自的 OFL 许可。启动上述本地服务器并安装 Playwright Chromium 后，执行 `node scripts/check-site.mjs` 检查桌面和手机端的试做、弹窗、截图、安装命令和常见问题。
 
